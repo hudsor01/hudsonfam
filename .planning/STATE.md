@@ -1,33 +1,33 @@
 ---
 gsd_state_version: 1.0
-milestone: v6.0
-milestone_name: — Photo Management Overhaul
-status: Awaiting next milestone
-last_updated: "2026-06-27T19:12:17.889Z"
-last_activity: 2026-06-27 — Milestone v6.0 completed and archived
+milestone: v7.0
+milestone_name: Security & Dependency Hardening
+status: planning
+last_updated: "2026-12-06T23:50:11.912Z"
+last_activity: 2026-12-06
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 8
-  completed_plans: 8
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # State
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-06-03)
+See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Milestone complete
+**Current focus:** v7.0 Security & Dependency Hardening — defining requirements
 
 ## Current Position
 
-Phase: Milestone v6.0 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-06-27 — Milestone v6.0 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-06 — Milestone v7.0 started
 
 ## What's Done
 
