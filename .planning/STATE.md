@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-07T14:36:57.506Z"
-last_activity: 2026-12-07 -- Phase 41 execution started
+last_updated: "2026-12-07T14:42:27.563Z"
+last_activity: 2026-12-07 -- Completed 41-01-PLAN.md
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 9
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 41 (Auth & Access Lockdown) — EXECUTING
-Plan: 1 of 9
-Status: Executing Phase 41
-Last activity: 2026-12-07 -- Phase 41 execution started
+Plan: 2 of 9
+Status: Ready to execute
+Last activity: 2026-12-07 -- Completed 41-01-PLAN.md (invite gate + admin lockdown)
 
 ## What's Done
 
@@ -64,6 +64,13 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - "All Photos" = query for photos with no collectionId — no separate table or flag
 - Publish toggle removed from dashboard UI; `published` column kept as always-true plumbing
 - Filenames/titles hidden on all public surfaces; no rename/edit UI needed (owner confirmed)
+
+## Key Decisions (v7.0)
+
+- 41-01: Better Auth hook logic lives in `src/lib/auth-hooks.ts` (exports `HookCtx`); `auth.ts` casts ctx at the wiring site
+- 41-01: Invite claim is a reservation (`usedAt`) via one conditional `updateMany`, finalized (`usedById`) in the after hook; reclaimable after 5 min
+- 41-01: All `/admin/*` Better Auth endpoints blocked for every caller; server code must use Prisma directly for ban/role/session ops
+- 41-01: `session.cookieCache` removed; `onAPIError.errorURL` = `/login`; owner bypass/promotion requires `emailVerified === true`
 
 ## Blockers
 

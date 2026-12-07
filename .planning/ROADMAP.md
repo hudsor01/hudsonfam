@@ -280,7 +280,7 @@
 Plans:
 **Wave 1**
 
-- [ ] 41-01-PLAN.md — Better Auth invite gate (user.create.before, atomic claim), /admin/* block, cookieCache removed, error-code/copy module
+- [x] 41-01-PLAN.md — Better Auth invite gate (user.create.before, atomic claim), /admin/* block, cookieCache removed, error-code/copy module
 - [ ] 41-02-PLAN.md — Collection.createdById schema + hand-authored migration (unapplied), permission helpers, typed ActionResult contract + code→copy map (D-19), surface/ownership rules in collection actions
 
 **Wave 2** *(blocked on Wave 1 completion)*
@@ -443,7 +443,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 41. Auth & Access Lockdown | 0/TBD | Not started | - |
+| 41. Auth & Access Lockdown | 1/9 | In Progress|  |
 | 42. Security Dependency Upgrades & Package Hygiene | 0/TBD | Not started | - |
 | 43. Upload Pipeline | 0/TBD | Not started | - |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
