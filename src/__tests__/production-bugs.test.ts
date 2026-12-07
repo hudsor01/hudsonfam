@@ -215,7 +215,7 @@ describe('Invite token security', () => {
 
     expect(body.valid).toBe(true);
     expect(body.email).toBe('test@test.com');
-    expect(body.role).toBe('member');
+    expect(body).not.toHaveProperty('role');
   });
 
   it('rejects already-used token even if not expired', async () => {

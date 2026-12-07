@@ -74,7 +74,7 @@ describe('GET /api/invite/validate', () => {
     expect(body.error).toBe('Invite expired');
   });
 
-  it('returns { valid: true } with email and role for valid token', async () => {
+  it('returns { valid: true } with email and no role for valid token', async () => {
     prismaMock.inviteToken.findUnique.mockResolvedValue({
       id: '1',
       token: 'valid-token',
@@ -91,6 +91,6 @@ describe('GET /api/invite/validate', () => {
     const body = await response.json();
     expect(body.valid).toBe(true);
     expect(body.email).toBe('test@example.com');
-    expect(body.role).toBe('member');
+    expect(body).not.toHaveProperty('role');
   });
 });
