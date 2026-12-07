@@ -77,9 +77,8 @@ describe('readInviteCookie', () => {
   });
 
   it('falls back to the request cookie header (URL-decoded)', () => {
-    const request = new Request('http://localhost/api/auth/sign-up/email', {
-      headers: { cookie: 'other=1; hf_invite=a%2Bb' },
-    });
+    // happy-dom's Request drops the forbidden `cookie` header; use a structural stub.
+    const request = { headers: new Headers({ cookie: 'other=1; hf_invite=a%2Bb' }) } as Request;
     expect(readInviteCookie({ request })).toBe('a+b');
   });
 
