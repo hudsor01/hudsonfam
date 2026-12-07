@@ -218,7 +218,7 @@ export default async function RichardHudsonSrMemorialPage() {
         ) : (
           <div className="relative overflow-hidden">
             <div className="relative max-w-3xl mx-auto text-center px-5 py-16 sm:py-24">
-              <div className="size-20 rounded-full bg-linear-to-br/oklch from-accent/20 to-accent/5 border border-accent/20 flex items-center justify-center mx-auto mb-8">
+              <div className="size-20 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-8">
                 <span className="text-3xl font-serif text-accent">R</span>
               </div>
               <p className="text-xs tracking-[5px] text-accent/80 uppercase mb-4 font-sans">
