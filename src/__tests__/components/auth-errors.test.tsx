@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { AUTH_COPY } from '@/lib/auth-errors';
 
@@ -43,7 +43,7 @@ import { SignupForm } from '@/app/(auth)/signup/signup-form';
 
 // ---- helpers ----------------------------------------------------------------
 
-let fetchSpy: ReturnType<typeof vi.spyOn>;
+let fetchSpy: MockInstance<typeof fetch>;
 
 beforeEach(() => {
   nav.push.mockReset();

@@ -1,22 +1,36 @@
 "use client";
 
 import { authClient } from "@/lib/auth-client";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { AUTH_COPY, AUTH_ERROR_CODES, getAuthErrorMessage } from "@/lib/auth-errors";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AuthAlert } from "../auth-alert";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Branded copy only; the raw ?error= value is never rendered (D-13, D-15).
+  const [alert, setAlert] = useState<string | null>(() => {
+    if (searchParams.get("reason") === "banned") return AUTH_COPY.banned;
+    const code = searchParams.get("error");
+    return code ? getAuthErrorMessage(code) : null;
+  });
 
   async function handleGoogleSignIn() {
-    await authClient.signIn.social({ provider: "google", callbackURL: "/dashboard" });
+    await authClient.signIn.social({
+      provider: "google",
+      callbackURL: "/dashboard",
+      errorCallbackURL: "/login",
+    });
   }
 
   async function handleEmailSignIn(e: React.FormEvent) {
     e.preventDefault();
+    setAlert(null);
     setError("");
     setLoading(true);
     const result = await authClient.signIn.email({
@@ -25,7 +39,11 @@ export default function LoginPage() {
     });
     setLoading(false);
     if (result.error) {
-      setError(result.error.message || "Sign in failed");
+      if ((result.error.code ?? "").toUpperCase() === AUTH_ERROR_CODES.BANNED_USER) {
+        setAlert(AUTH_COPY.banned);
+      } else {
+        setError("Sign in failed");
+      }
     } else {
       router.push("/dashboard");
     }
@@ -35,6 +53,8 @@ export default function LoginPage() {
     <div>
       <h1 className="text-xl font-serif text-foreground mb-1">Sign In</h1>
       <p className="text-sm text-muted-foreground mb-6">Welcome back to The Hudsons</p>
+
+      {alert && <AuthAlert message={alert} />}
 
       <button
         onClick={handleGoogleSignIn}
@@ -68,5 +88,13 @@ export default function LoginPage() {
         <a href="/forgot" className="text-primary hover:underline">Forgot password?</a>
       </p>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
   );
 }
