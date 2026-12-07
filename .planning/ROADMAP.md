@@ -286,7 +286,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [x] 41-03-PLAN.md — Invite cookie server action, server-validated /signup, branded /login refusal/banned alerts, mark-used POST removed
-- [ ] 41-04-PLAN.md — Role validation, owner/self guards, session revocation on ban/role change, banned requireSession, email-required member-only invites, typed action results + Members UI
+- [x] 41-04-PLAN.md — Role validation, owner/self guards, session revocation on ban/role change, banned requireSession, email-required member-only invites, typed action results + Members UI
 - [ ] 41-05-PLAN.md — Upload route surface/Featured-cap/album-ownership checks before processing; placeholder SVG XSS fix (SEC-01)
 - [ ] 41-06-PLAN.md — Role-aware photo actions menu (result-code toasts), photos page and upload selector (no owner-only controls for members)
 - [ ] 41-07-PLAN.md — Album page/collections list gating, read-only photo grid, result-code toasts in grid/picker/collection form
@@ -443,7 +443,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 41. Auth & Access Lockdown | 3/9 | In Progress|  |
+| 41. Auth & Access Lockdown | 4/9 | In Progress|  |
 | 42. Security Dependency Upgrades & Package Hygiene | 0/TBD | Not started | - |
 | 43. Upload Pipeline | 0/TBD | Not started | - |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
