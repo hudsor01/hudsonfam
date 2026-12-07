@@ -198,12 +198,19 @@ describe('src/lib/auth.ts wiring (source assertions)', () => {
     expect(src).not.toMatch(/cookieCache\s*:/);
   });
 
-  it.each(['inviteGateBefore', 'inviteFinalizeAfter', 'guardAuthPaths', 'ownerPromoteOnSession', 'createAuthMiddleware'])(
+  it.each(['inviteGateBefore', 'inviteFinalizeAfter', 'guardAuthPaths', 'guardOAuthProxyCallback', 'ownerPromoteOnSession', 'createAuthMiddleware'])(
     'references %s',
     (id) => {
       expect(src).toContain(id);
     },
   );
+
+  it('takes baseURL, trustedOrigins and disabledPaths from resolveAuthOrigins (D-20)', () => {
+    expect(src).toMatch(/baseURL:\s*authOrigins\.baseURL/);
+    expect(src).toMatch(/trustedOrigins:\s*authOrigins\.trustedOrigins/);
+    expect(src).toMatch(/disabledPaths:\s*authOrigins\.disabledPaths/);
+    expect(src).not.toMatch(/process\.env\.BETTER_AUTH_URL/);
+  });
 
   it('routes API errors to /login', () => {
     expect(src).toMatch(/errorURL:\s*"\/login"/);

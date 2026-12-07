@@ -318,7 +318,7 @@ Plans:
 
 **Plans**: TBD
 **Owner decisions**: none (DEPS-01 plan must be first). Respects Aikido 48h age; wait rather than bypass.
-**Notes**: Better Auth schema migration (if any) is an owner-confirmed step.
+**Notes**: Better Auth schema migration (if any) is an owner-confirmed step. The better-auth 1.6 -> 1.7 upgrade is coupled to production (41 D-20): the oAuthProxy state/profile encryption and hand-off path differ between versions, so preview Google sign-in fails while preview and production run different versions. Test 1.7 previews with email/password only until 1.7 is on production, re-verify `guardOAuthProxyCallback` against the 1.7 plugin (`/callback/:id/oauth-proxy`, hashed verification identifiers), and update the 1.6.x version tripwire in `src/__tests__/lib/auth-oauth-proxy.test.ts`.
 
 ### Phase 43: Upload Pipeline
 

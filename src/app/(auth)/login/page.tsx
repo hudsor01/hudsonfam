@@ -24,7 +24,9 @@ function LoginForm() {
     await authClient.signIn.social({
       provider: "google",
       callbackURL: "/dashboard",
-      errorCallbackURL: "/login",
+      // Absolute: on a preview, Google errors are raised by production's
+      // callback leg (D-20), where a relative URL would resolve to production.
+      errorCallbackURL: window.location.origin + "/login",
     });
   }
 

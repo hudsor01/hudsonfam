@@ -74,7 +74,10 @@ export function SignupForm({
     const result = await authClient.signIn.social({
       provider: "google",
       callbackURL: "/dashboard",
-      errorCallbackURL: "/signup?token=" + encodeURIComponent(token),
+      // Absolute: on a preview, Google errors are raised by production's
+      // callback leg (D-20), where a relative URL would resolve to production.
+      errorCallbackURL:
+        window.location.origin + "/signup?token=" + encodeURIComponent(token),
     });
     // Success navigates away; only a failed redirect start lands here.
     if (result?.error) {

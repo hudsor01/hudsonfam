@@ -121,14 +121,15 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('passes errorCallbackURL /login to Google sign-in', async () => {
+  it('passes an absolute errorCallbackURL on this origin (/login) to Google sign-in', async () => {
+    expect(window.location.origin).toMatch(/^https?:\/\/[^/]+$/);
     renderLogin();
     fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
     await waitFor(() =>
       expect(authMocks.social).toHaveBeenCalledWith({
         provider: 'google',
         callbackURL: '/dashboard',
-        errorCallbackURL: '/login',
+        errorCallbackURL: `${window.location.origin}/login`,
       }),
     );
   });
@@ -274,7 +275,7 @@ describe('SignupForm', () => {
     expect(authMocks.social).toHaveBeenCalledWith({
       provider: 'google',
       callbackURL: '/dashboard',
-      errorCallbackURL: `/signup?token=${encodeURIComponent('tok/+=')}`,
+      errorCallbackURL: `${window.location.origin}/signup?token=${encodeURIComponent('tok/+=')}`,
     });
   });
 

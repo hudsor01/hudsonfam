@@ -1,8 +1,10 @@
 // Better Auth hook functions, kept out of auth.ts so they are unit-testable
 // without initializing a Better Auth instance. Do not import "@/lib/auth" here.
 import { APIError } from "better-auth/api";
+import { symmetricDecrypt, type SymmetricDecryptOptions } from "better-auth/crypto";
 import prisma from "@/lib/prisma";
 import { AUTH_ERROR_CODES } from "@/lib/auth-errors";
+import { OAUTH_PROXY_CALLBACK_PATH } from "@/lib/auth-origins";
 import {
   INVITE_COOKIE,
   INVITE_COOKIE_PATH,
@@ -80,6 +82,62 @@ export async function guardAuthPaths(ctx: HookCtx): Promise<void> {
   if (typeof email !== "string" || normalizeEmail(email) !== state.email) {
     throw inviteError(AUTH_ERROR_CODES.INVITE_EMAIL_MISMATCH);
   }
+}
+
+export type ProxyCallbackCtx = {
+  path?: string;
+  query?: unknown;
+  getSignedCookie: (key: string, secret: string) => Promise<string | false | null>;
+  redirect: (url: string) => unknown;
+  context: {
+    secret: string;
+    secretConfig: SymmetricDecryptOptions["key"];
+    createAuthCookie: (name: string) => { name: string };
+    internalAdapter: { findVerificationValue: (identifier: string) => Promise<unknown> };
+    options: { onAPIError?: { errorURL?: string } };
+  };
+};
+
+/**
+ * hooks.before guard for the oAuthProxy hand-off (D-20). Better Auth 1.6.12's
+ * /oauth-proxy-callback turns any unexpired encrypted profile into a session:
+ * it skips the state-cookie check and swallows the "state already used" error.
+ * This restores what the core /callback/:id enforces: the profile's OAuth
+ * state must still be pending (single use) and must match the signed state
+ * cookie this browser got when it started the sign-in (no replay from another
+ * browser, no login CSRF). Undecryptable profiles fall through to the plugin,
+ * which rejects them.
+ */
+export async function guardOAuthProxyCallback(ctx: ProxyCallbackCtx): Promise<void> {
+  if (ctx.path !== OAUTH_PROXY_CALLBACK_PATH) return;
+  const profile = (ctx.query as { profile?: unknown } | undefined)?.profile;
+  if (typeof profile !== "string" || !profile) return;
+
+  let payload: { state?: unknown; errorURL?: unknown };
+  try {
+    payload = JSON.parse(
+      await symmetricDecrypt({ key: ctx.context.secretConfig, data: profile }),
+    ) as typeof payload;
+  } catch {
+    return;
+  }
+
+  const state = typeof payload?.state === "string" ? payload.state : "";
+  const stateCookie = ctx.context.createAuthCookie("state");
+  const bound = state
+    ? await ctx.getSignedCookie(stateCookie.name, ctx.context.secret)
+    : null;
+  const pending = bound === state
+    ? await ctx.context.internalAdapter.findVerificationValue(state)
+    : null;
+  if (state && bound === state && pending) return;
+
+  const errorURL =
+    (typeof payload?.errorURL === "string" && payload.errorURL) ||
+    ctx.context.options.onAPIError?.errorURL ||
+    "/login";
+  const sep = errorURL.includes("?") ? "&" : "?";
+  throw ctx.redirect(`${errorURL}${sep}error=state_mismatch`);
 }
 
 /**
