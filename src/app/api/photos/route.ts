@@ -4,6 +4,13 @@ import { headers } from "next/headers";
 import prisma from "@/lib/prisma";
 import { processImage } from "@/lib/images";
 import { randomUUID } from "crypto";
+import { PERMISSION_DENIED_MESSAGE } from "@/lib/action-result";
+import { actorFromSession, canMutateCollection } from "@/lib/permissions";
+import {
+  FEATURED_SLUG,
+  FEATURED_MAX,
+  FEATURED_FULL_MESSAGE,
+} from "@/lib/featured";
 
 // Max file size: 20MB
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
@@ -43,7 +50,9 @@ export function resolvePublished(
  * POST /api/photos
  *
  * Upload a photo via multipart form data.
- * Auth required (any role: owner, admin, member).
+ * Auth required (owner, admin, member; not banned). collectionId requires
+ * permission to change that collection: surfaces owner-only, albums
+ * creator/admin/owner. Featured capped at FEATURED_MAX.
  *
  * Form fields:
  *   - file: image file (required)
@@ -62,6 +71,17 @@ export async function POST(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // Banned users' residual sessions cannot upload (sessions are also deleted on ban)
+  if ((session.user as { banned?: boolean | null }).banned === true) {
+    return NextResponse.json(
+      { error: PERMISSION_DENIED_MESSAGE },
+      { status: 403 }
+    );
+  }
+
+  // Role defaults to member; owner/admin/member may all upload without a collection
+  const actor = actorFromSession(session);
 
   // Parse multipart form data
   let formData: FormData;
@@ -104,16 +124,40 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Validate collectionId if provided
+  // Validate collectionId if provided. All checks run before the buffer read and
+  // processImage so a rejected request never creates R2 objects.
   if (collectionId) {
     const collection = await prisma.collection.findUnique({
       where: { id: collectionId },
+      select: { id: true, kind: true, slug: true, createdById: true },
     });
     if (!collection) {
       return NextResponse.json(
         { error: "Collection not found" },
         { status: 404 }
       );
+    }
+
+    // Surfaces are owner-only; albums require creator/admin/owner (D-06, D-07)
+    if (!canMutateCollection(actor, collection)) {
+      return NextResponse.json(
+        { error: PERMISSION_DENIED_MESSAGE },
+        { status: 403 }
+      );
+    }
+
+    // Featured cap (D-06). Best-effort under two concurrent owner uploads:
+    // acceptable for a single-owner surface (RESEARCH Pattern 6).
+    if (collection.slug === FEATURED_SLUG) {
+      const count = await prisma.collectionPhoto.count({
+        where: { collectionId },
+      });
+      if (count >= FEATURED_MAX) {
+        return NextResponse.json(
+          { error: FEATURED_FULL_MESSAGE },
+          { status: 409 }
+        );
+      }
     }
   }
 
