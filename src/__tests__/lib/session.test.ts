@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({
 import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
 
-import { requireSession, requireRole } from '@/lib/session';
+import { requireSession, requireRole, getActiveSession, isBannedSession } from '@/lib/session';
 
 function makeSession(user: Record<string, unknown>) {
   return {
@@ -98,6 +98,42 @@ describe('session', () => {
       mockGetSession.mockResolvedValue(session);
 
       await expect(requireRole(['member'])).resolves.toBe(session);
+    });
+  });
+  describe('getActiveSession', () => {
+    it('returns null when there is no session', async () => {
+      mockGetSession.mockResolvedValue(null);
+
+      await expect(getActiveSession()).resolves.toBeNull();
+      expect(prismaMock.session.deleteMany).not.toHaveBeenCalled();
+      expect(mockRedirect).not.toHaveBeenCalled();
+    });
+
+    it('returns null and revokes sessions for a banned user without redirecting', async () => {
+      mockGetSession.mockResolvedValue(makeSession({ role: 'member', banned: true }));
+
+      await expect(getActiveSession()).resolves.toBeNull();
+      expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+      expect(mockRedirect).not.toHaveBeenCalled();
+    });
+
+    it.each([false, null, undefined])('returns the session when banned is %s', async (banned) => {
+      const session = makeSession({ role: 'member', banned });
+      mockGetSession.mockResolvedValue(session);
+
+      await expect(getActiveSession()).resolves.toBe(session);
+      expect(prismaMock.session.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('isBannedSession', () => {
+    it.each([
+      [true, true],
+      [false, false],
+      [null, false],
+      [undefined, false],
+    ])('banned=%s -> %s', (banned, expected) => {
+      expect(isBannedSession(makeSession({ banned }) as never)).toBe(expected);
     });
   });
 });

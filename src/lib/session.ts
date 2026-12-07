@@ -10,16 +10,42 @@ export async function getSession(): Promise<Session | null> {
   return session;
 }
 
+export function isBannedSession(session: Session): boolean {
+  return (session.user as { banned?: boolean | null }).banned === true;
+}
+
+/**
+ * D-14/D-15: defense in depth for any residual session of a banned user
+ * (e.g. a session that predates the ban-deletes-sessions change, or one
+ * created while the ban transaction was committing). Deleting the rows is
+ * enough because cookieCache is off (41-01): the next request finds no session.
+ */
+async function revokeBannedSessions(session: Session): Promise<void> {
+  await prisma.session.deleteMany({ where: { userId: session.user.id } });
+}
+
+/**
+ * Session for route handlers and other non-redirecting call sites.
+ * Returns null when there is no session or the user is banned (and revokes
+ * the banned user's residual sessions), so callers treat both as signed out.
+ */
+export async function getActiveSession(): Promise<Session | null> {
+  const session = await getSession();
+  if (!session) return null;
+  if (isBannedSession(session)) {
+    await revokeBannedSessions(session);
+    return null;
+  }
+  return session;
+}
+
 export async function requireSession(): Promise<Session> {
   const session = await getSession();
   if (!session) {
     redirect("/login");
   }
-  // D-14/D-15: defense in depth for any residual session of a banned user.
-  // A Server Component cannot clear cookies; deleting the rows is enough
-  // because cookieCache is off (41-01), so the next request finds no session.
-  if ((session.user as { banned?: boolean | null }).banned === true) {
-    await prisma.session.deleteMany({ where: { userId: session.user.id } });
+  if (isBannedSession(session)) {
+    await revokeBannedSessions(session);
     redirect("/login?reason=banned");
   }
   return session;
