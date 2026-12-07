@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-07T15:20:18.440Z"
-last_activity: 2026-12-07 -- Completed 41-05-PLAN.md
+last_updated: "2026-12-07T15:26:19.118Z"
+last_activity: 2026-12-07 -- Completed 41-06-PLAN.md
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 9
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 41 (Auth & Access Lockdown) — EXECUTING
-Plan: 6 of 9
+Plan: 7 of 9
 Status: Ready to execute
-Last activity: 2026-12-07 -- Completed 41-05-PLAN.md (upload route banned/surface/album-ownership/Featured-cap checks, constant placeholder SVG with nosniff + sandbox CSP)
+Last activity: 2026-12-07 -- Completed 41-06-PLAN.md (role-aware photo dropdown via pure buildPhotoMenu, ActionResult-code toasts, owner-only Manage Featured, upload selector filtered by canMutateCollection)
 
 ## What's Done
 
@@ -80,6 +80,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 41-04: `checkManageableUser` (NOT_FOUND / SELF_ACCOUNT_LOCKED / OWNER_ACCOUNT_LOCKED) precedes every member write; roles limited to member/admin; invites email-bound, lower-cased, always member
 - 41-05: `POST /api/photos` runs banned (403) -> `canMutateCollection` (403) -> Featured cap (409) before the buffer read and `processImage`; route handlers return UI-SPEC copy strings in `{ error }`, not ActionResult codes
 - 41-05: Placeholder SVG `GET()` takes no arguments and returns constant markup (`--muted`/`--text-dim` hex) with nosniff + `default-src 'none'; style-src 'unsafe-inline'; sandbox`
+- 41-06: Photo dropdown is driven by pure `buildPhotoMenu` (photos/photo-menu.ts); the server page pre-filters collections per photo with `canAddPhotoToCollection` and passes `deleteAction` only when `canDeletePhoto`; Manage Featured link owner-only
+- 41-06: Radix DropdownMenu tests under happy-dom: open the root with `pointerDown` only (adding Enter toggles it closed), open sub-menus with `keyDown ArrowRight` on the sub-trigger
 
 ## Blockers
 
