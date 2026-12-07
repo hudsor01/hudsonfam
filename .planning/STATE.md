@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: planning
-last_updated: "2026-12-07T00:53:25.609Z"
+last_updated: "2026-12-07T00:55:43.949Z"
 last_activity: 2026-12-06 — Milestone v7.0 started
 progress:
   total_phases: 9
