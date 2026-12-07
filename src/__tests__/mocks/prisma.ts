@@ -48,6 +48,9 @@ export const prismaMock = {
     deleteMany: vi.fn(),
     count: vi.fn(),
   },
+  session: {
+    deleteMany: vi.fn(),
+  },
   $transaction: vi.fn(),
   $disconnect: vi.fn(),
 };
