@@ -255,7 +255,17 @@
   3. An admin or member calling set-role, impersonate, set-user-password, remove-user, ban or list-users gets 403, and an admin cannot promote themselves to owner or act on the owner
   4. A member cannot add, remove or reorder photos in memorial/featured (actions or upload route), Featured respects the 9-photo cap, and members see no owner-only controls
   5. Banning or demoting a user revokes their sessions immediately, role changes accept only valid roles and cannot target the owner or self, and `/api/images/placeholder/[id]` with a `<script>` payload returns safe output with `nosniff` and a restrictive CSP
-**Plans**: TBD
+**Plans**: 9 plans
+Plans:
+- [ ] 41-01-PLAN.md — Better Auth invite gate (user.create.before, atomic claim), /admin/* block, cookieCache removed, error-code/copy module
+- [ ] 41-02-PLAN.md — Collection.createdById schema + hand-authored migration (unapplied), permission helpers, surface/ownership rules in collection actions
+- [ ] 41-03-PLAN.md — Invite cookie server action, server-validated /signup, branded /login refusal/banned alerts, mark-used POST removed
+- [ ] 41-04-PLAN.md — Role validation, owner/self guards, session revocation on ban/role change, banned requireSession, email-required member-only invites + Members UI
+- [ ] 41-05-PLAN.md — Upload route surface/Featured-cap/album-ownership checks before processing; placeholder SVG XSS fix (SEC-01)
+- [ ] 41-06-PLAN.md — Role-aware photo actions menu, photos page and upload selector (no owner-only controls for members)
+- [ ] 41-07-PLAN.md — Album page/collections list gating, read-only photo grid, safe error toasts
+- [ ] 41-08-PLAN.md — [BLOCKING] owner applies D-08 migration; build gate; branch push + Vercel preview
+- [ ] 41-09-PLAN.md — Human UAT of Google invite round trip on preview (D-17); post-deploy production user audit (D-01)
 **Owner decisions**: none
 **Notes**: May need a deliberate migration step for invite consumption if schema changes; owner-confirmed, never auto-applied.
 **UI hint**: yes

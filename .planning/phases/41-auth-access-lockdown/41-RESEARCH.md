@@ -389,14 +389,18 @@ export async function startInviteSignup(token: string) {
 | A4 | SameSite=Lax cookie with `path=/api/auth` is sent on the Google redirect back (standard browser behavior; not tested in a live browser here) | Pattern 5 | Google signup would fail with INVITE_REQUIRED; needs human UAT on a Vercel preview |
 | A5 | Disabling `cookieCache` has acceptable latency for this site | Pattern 4 | Slightly slower auth checks; low |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Banned user next request -> `/login?reason=banned`?**
    - Known: AUTHZ-06 requires deleting sessions; after deletion the request has no session, so no reason is available server-side.
    - Recommendation: deletion wins; banned alert shown on `?reason=banned` (residual session path) and on `BANNED_USER` at the next login attempt. If the owner needs the message on the very next navigation, the alternative is to keep rows until the next request (violates "immediately"). Surface to owner at plan time.
+   - **RESOLVED:** D-15 (owner chose session deletion wins; banned copy on `?reason=banned` and `BANNED_USER`).
 2. **Owner bypass in the invite gate** (A1): confirm preserved behavior.
+   - **RESOLVED:** D-16 (bypass only when `emailVerified === true`; promotion hooks tightened).
 3. **Legacy invites with `role=admin`**: production has 0 invites; hook forces `member` regardless of `invite.role`. `createInvite` stops accepting role; optionally drop reading `role` from the validate route.
+   - **RESOLVED:** D-10 / plan 41-01 (hook forces `member`); plan 41-03 drops `role` from the validate response.
 4. **Migration execution**: owner runs it (human checkpoint). Plan order: schema+SQL+code tolerant of null -> owner applies -> deploy.
+   - **RESOLVED:** plan 41-08 (owner applies before any push/deploy, since the regenerated client selects `createdById`).
 
 ## Environment Availability
 
