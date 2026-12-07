@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-07T15:13:42.884Z"
-last_activity: 2026-12-07 -- Completed 41-04-PLAN.md
+last_updated: "2026-12-07T15:20:18.440Z"
+last_activity: 2026-12-07 -- Completed 41-05-PLAN.md
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 9
-  completed_plans: 4
+  completed_plans: 5
   percent: 0
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 41 (Auth & Access Lockdown) — EXECUTING
-Plan: 5 of 9
+Plan: 6 of 9
 Status: Ready to execute
-Last activity: 2026-12-07 -- Completed 41-04-PLAN.md (role guards, session revocation, banned requireSession, member-only email invites)
+Last activity: 2026-12-07 -- Completed 41-05-PLAN.md (upload route banned/surface/album-ownership/Featured-cap checks, constant placeholder SVG with nosniff + sandbox CSP)
 
 ## What's Done
 
@@ -78,6 +78,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 41-03: Auth pages render only `AUTH_COPY` via `AuthAlert`; raw `?error=` values and Better Auth messages are never displayed; `/login?reason=banned` + `BANNED_USER` show banned copy
 - 41-04: Every role change and ban runs `$transaction([user.update, session.deleteMany])`; `requireSession` deletes a banned user's sessions and redirects `/login?reason=banned`
 - 41-04: `checkManageableUser` (NOT_FOUND / SELF_ACCOUNT_LOCKED / OWNER_ACCOUNT_LOCKED) precedes every member write; roles limited to member/admin; invites email-bound, lower-cased, always member
+- 41-05: `POST /api/photos` runs banned (403) -> `canMutateCollection` (403) -> Featured cap (409) before the buffer read and `processImage`; route handlers return UI-SPEC copy strings in `{ error }`, not ActionResult codes
+- 41-05: Placeholder SVG `GET()` takes no arguments and returns constant markup (`--muted`/`--text-dim` hex) with nosniff + `default-src 'none'; style-src 'unsafe-inline'; sandbox`
 
 ## Blockers
 

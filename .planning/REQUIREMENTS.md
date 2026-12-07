@@ -24,7 +24,7 @@
 
 ### Data Exposure & HTTP Hardening — SEC
 
-- [ ] **SEC-01**: `/api/images/placeholder/[id]` can't reflect attacker-controlled markup. A request with a `<script>` payload returns safe output, and the response carries `X-Content-Type-Options: nosniff` and a restrictive CSP. _(audit SEC-02)_
+- [x] **SEC-01**: `/api/images/placeholder/[id]` can't reflect attacker-controlled markup. A request with a `<script>` payload returns safe output, and the response carries `X-Content-Type-Options: nosniff` and a restrictive CSP. _(audit SEC-02)_
 - [ ] **SEC-02**: Photo responses that require auth are sent `private, no-store` with no CDN cache header. Public photo responses aren't `immutable`, so delete and unpublish take effect within a bounded time. _(audit SEC-08)_
 - [ ] **SEC-03**: Every public photo query filters `published: true`. Public client components receive only the fields they render: no user IDs and no R2 object keys. _(audit SEC-08)_
 - [ ] **SEC-04**: Every response carries `X-Content-Type-Options`, `X-Frame-Options: DENY` / `frame-ancestors 'none'`, `Referrer-Policy` and `Permissions-Policy`. A site-wide CSP runs in Report-Only mode with no violations on the main pages, and the dormant `src/proxy.ts` is either deleted or wired up deliberately. _(audit SEC-09)_
@@ -121,7 +121,7 @@ Deferred — tracked, not in this milestone.
 | AUTHZ-04 | Phase 41 | Pending |
 | AUTHZ-05 | Phase 41 | Complete |
 | AUTHZ-06 | Phase 41 | Complete |
-| SEC-01 | Phase 41 | Pending |
+| SEC-01 | Phase 41 | Complete |
 | DEPS-01 | Phase 42 | Pending |
 | DEPS-02 | Phase 42 | Pending |
 | DEPS-03 | Phase 42 | Pending |
