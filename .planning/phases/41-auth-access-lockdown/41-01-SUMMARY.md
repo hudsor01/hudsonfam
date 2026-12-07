@@ -138,3 +138,14 @@ None. No env or schema changes. Google signup via invite cookie (SameSite=Lax, p
 `npm test` (19 files, 320 tests), `npm run lint`, `npm run typecheck` all green.
 
 ## Self-Check: PASSED
+
+## Review Fixes
+
+**Fixed**
+
+1. **Sign-up enumeration oracle with a made-up `hf_invite` cookie (T-41-05, D-13), major.** Two reviewers reported this separately. `guardAuthPaths` only checked that the cookie was present. Better Auth 1.6.12 runs `findUserByEmail` before `databaseHooks`, so `Cookie: hf_invite=x` returned 422 `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` for an existing email and 403 `INVITE_REQUIRED` for an unknown one. A memory-adapter test reproduced this before the fix. `guardAuthPaths` is now async. It runs `classifyInvite` on the cookie token, throws `INVITE_REQUIRED` / `INVITE_USED` / `INVITE_EXPIRED` unless the result is valid, and throws `INVITE_EMAIL_MISMATCH` unless the normalized body email equals the invite email. A non-string email fails closed. The invite is not claimed here; `inviteGateBefore` still does the atomic claim. After this change, only the holder of a valid invite for email X can reach the user-exists response, and only for X. New tests: memory-adapter cases (a bogus cookie gives the same `INVITE_REQUIRED` code for existing and new emails; a valid invite used to probe another email gives `INVITE_EMAIL_MISMATCH` for both; used and expired invites return their own codes before the user-exists check) and unit cases for every branch. Commit `ca308c6`.
+2. **An abandoned invite claim still works but is missing from Pending Invites, minor.** The claim logic and `classifyInvite` treat a reservation older than 5 minutes (`usedAt` set, `usedById` null) as valid, but the members page filtered on `usedAt: null`. Added `pendingInviteWhere()` (`usedById: null`, unexpired) to `src/lib/invite.ts`, and the members page now uses it. This is a one-line filter change. The list layout and copy are unchanged, so the 41-04 instruction "leave the pending-invite list as-is" still holds for its UI. No "in progress" label was added, because the 41-UI-SPEC copy is locked. New tests: the filter shape, a check that the filter includes a stale reservation, and a check that the page is wired to the filter. Commit `9474d0c`.
+
+**Rejected:** none.
+
+**Gate after fixes:** `npm test` (19 files, 332 tests), `npm run lint`, and `npm run typecheck` all pass.
