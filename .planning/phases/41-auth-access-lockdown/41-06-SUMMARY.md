@@ -104,3 +104,15 @@ None.
 ## Self-Check: PASSED
 
 All 3 created/summary files exist; commits fde1230, a64dbc0, 5a35fc2 are in git log.
+
+## Review Fixes
+
+**Fixed**
+
+- **[minor] Dead `kind` prop on UploadForm** (commit 1d7286a). After the `(Memorial)` suffix was removed, `UploadForm` no longer read `kind`, but the upload page still sent it to the client. `upload/page.tsx` now maps eligible collections to `{ id, title }`. The Prisma `select` still includes `kind` because `canMutateCollection` needs it on the server. The `kind` field was removed from the `Collection` interface in `upload-form.tsx`. New test `src/__tests__/components/upload-page.test.tsx` renders `UploadPage` as owner and as member. It checks that the props passed to `UploadForm` are role-filtered (members get only their own albums, and surfaces are hidden) and contain only `id` and `title`.
+
+**Rejected**
+
+None.
+
+**Gate after fixes:** `npm test` 31 files / 577 tests passed; `npm run lint` exit 0; `npm run typecheck` exit 0.
