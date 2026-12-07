@@ -57,7 +57,6 @@ describe('inviteCookieMaxAge', () => {
 describe('classifyInvite', () => {
   beforeEach(() => {
     prismaMock.inviteToken.findUnique.mockReset();
-    prismaMock.inviteToken.updateMany?.mockReset?.();
   });
 
   it('returns none for null token without querying', async () => {
