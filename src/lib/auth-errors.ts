@@ -13,6 +13,24 @@ export const AUTH_ERROR_CODES = {
 
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
 
+/**
+ * Codes /signup renders as a branded alert. Any other code (Google's
+ * `access_denied`, Better Auth's `state_mismatch`, ...) is an ordinary sign-up
+ * failure, never the invite-only refusal: the visitor already holds an invite.
+ */
+export const SIGNUP_ALERT_CODES: ReadonlySet<string> = new Set<string>([
+  AUTH_ERROR_CODES.INVITE_REQUIRED,
+  AUTH_ERROR_CODES.INVITE_USED,
+  AUTH_ERROR_CODES.INVITE_EXPIRED,
+  AUTH_ERROR_CODES.INVITE_EMAIL_MISMATCH,
+  AUTH_ERROR_CODES.BANNED_USER,
+]);
+
+/** Normalize a `?error=` / `error.code` value for lookups (trimmed, upper-case). */
+export function normalizeAuthErrorCode(code: string | null | undefined): string {
+  return (code ?? "").trim().toUpperCase();
+}
+
 const INVITE_ONLY = "This site is for the Hudson family. Ask Richard for an invite.";
 
 export const AUTH_COPY = {
@@ -31,7 +49,7 @@ export function getAuthErrorMessage(
   code: string | null | undefined,
   fallback: string = AUTH_COPY.inviteOnly,
 ): string {
-  switch ((code ?? "").trim().toUpperCase()) {
+  switch (normalizeAuthErrorCode(code)) {
     case AUTH_ERROR_CODES.INVITE_REQUIRED:
       return AUTH_COPY.inviteOnly;
     case AUTH_ERROR_CODES.INVITE_USED:

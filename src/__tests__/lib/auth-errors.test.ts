@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { AUTH_ERROR_CODES, AUTH_COPY, getAuthErrorMessage } from '@/lib/auth-errors';
+import {
+  AUTH_ERROR_CODES,
+  AUTH_COPY,
+  SIGNUP_ALERT_CODES,
+  getAuthErrorMessage,
+  normalizeAuthErrorCode,
+} from '@/lib/auth-errors';
 
 const GENERIC = 'This site is for the Hudson family. Ask Richard for an invite.';
 
@@ -78,5 +84,22 @@ describe('AUTH_ERROR_CODES', () => {
         'INVITE_USED',
       ].sort(),
     );
+  });
+});
+
+describe('SIGNUP_ALERT_CODES', () => {
+  it('holds only invite/banned codes, never OAuth provider errors', () => {
+    expect([...SIGNUP_ALERT_CODES].sort()).toEqual(
+      ['BANNED_USER', 'INVITE_EMAIL_MISMATCH', 'INVITE_EXPIRED', 'INVITE_REQUIRED', 'INVITE_USED'].sort(),
+    );
+    for (const code of ['ACCESS_DENIED', 'STATE_MISMATCH', 'INVALID_CODE', 'UNABLE_TO_GET_USER_INFO']) {
+      expect(SIGNUP_ALERT_CODES.has(code)).toBe(false);
+    }
+  });
+
+  it('normalizeAuthErrorCode trims and upper-cases', () => {
+    expect(normalizeAuthErrorCode(' invite_used ')).toBe('INVITE_USED');
+    expect(normalizeAuthErrorCode(null)).toBe('');
+    expect(normalizeAuthErrorCode(undefined)).toBe('');
   });
 });

@@ -220,15 +220,34 @@ describe('SignupPage', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.wrongEmail);
     expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
   });
+
+  it.each(['access_denied', 'state_mismatch', 'invalid_code', 'unable_to_get_user_info'])(
+    'shows a neutral "Sign up failed" (not the invite-only refusal) for ?error=%s on a valid token',
+    async (code) => {
+      classifyInvite.mockResolvedValue({
+        kind: 'valid',
+        email: 'family@example.com',
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+      const { container } = await renderSignup({ token: 'tok', error: code });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByText('Sign up failed')).toBeInTheDocument();
+      expect(container.textContent).not.toContain(AUTH_COPY.inviteOnly);
+      expect(container.textContent).not.toContain(code);
+      expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeInTheDocument();
+    },
+  );
 });
 
 // ---- SignupForm (client) ----------------------------------------------------
 
 describe('SignupForm', () => {
-  const props = { token: 'tok/+=', email: 'family@example.com', initialError: null };
+  const props = { token: 'tok/+=', email: 'family@example.com', initialErrorCode: null };
 
   it('keeps the form visible alongside an initial wrong-email alert', () => {
-    render(<SignupForm {...props} initialError={AUTH_COPY.wrongEmail} />);
+    render(<SignupForm {...props} initialErrorCode="INVITE_EMAIL_MISMATCH" />);
     expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.wrongEmail);
     expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeInTheDocument();

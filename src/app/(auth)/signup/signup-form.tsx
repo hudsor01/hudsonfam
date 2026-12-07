@@ -3,38 +3,52 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
-import { AUTH_ERROR_CODES, getAuthErrorMessage } from "@/lib/auth-errors";
+import {
+  SIGNUP_ALERT_CODES,
+  getAuthErrorMessage,
+  normalizeAuthErrorCode,
+} from "@/lib/auth-errors";
 import { AuthAlert } from "../auth-alert";
 import { startInviteSignup } from "./actions";
 
-const ALERT_CODES: ReadonlySet<string> = new Set([
-  AUTH_ERROR_CODES.INVITE_REQUIRED,
-  AUTH_ERROR_CODES.INVITE_USED,
-  AUTH_ERROR_CODES.INVITE_EXPIRED,
-  AUTH_ERROR_CODES.INVITE_EMAIL_MISMATCH,
-]);
+const SIGN_UP_FAILED = "Sign up failed";
 
 export function SignupForm({
   token,
   email,
-  initialError,
+  initialErrorCode,
 }: {
   token: string;
   email: string;
-  initialError: string | null;
+  /** Raw `?error=` from a Better Auth error redirect back to /signup, if any. */
+  initialErrorCode: string | null;
 }) {
+  const initialCode = normalizeAuthErrorCode(initialErrorCode);
+  const initialIsAlert = SIGNUP_ALERT_CODES.has(initialCode);
   const router = useRouter();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [alert, setAlert] = useState<string | null>(initialError);
-  const [error, setError] = useState("");
+  const [alert, setAlert] = useState<string | null>(
+    initialIsAlert ? getAuthErrorMessage(initialCode) : null,
+  );
+  const [error, setError] = useState(initialCode && !initialIsAlert ? SIGN_UP_FAILED : "");
   const [loading, setLoading] = useState(false);
+
+  /** Branded alert for invite/banned codes; anything else is a neutral inline failure. */
+  function showAuthError(code: string | null | undefined) {
+    const normalized = normalizeAuthErrorCode(code);
+    if (SIGNUP_ALERT_CODES.has(normalized)) {
+      setAlert(getAuthErrorMessage(normalized));
+    } else {
+      setError(SIGN_UP_FAILED);
+    }
+  }
 
   /** Set the httpOnly invite cookie the Better Auth gate reads; false when refused. */
   async function claimInviteCookie(): Promise<boolean> {
     const result = await startInviteSignup(token);
     if (!result.ok) {
-      setAlert(getAuthErrorMessage(result.code));
+      showAuthError(result.code);
       return false;
     }
     return true;
@@ -56,7 +70,7 @@ export function SignupForm({
     // Success navigates away; only a failed redirect start lands here.
     if (result?.error) {
       setLoading(false);
-      setError("Sign up failed");
+      setError(SIGN_UP_FAILED);
     }
   }
 
@@ -72,12 +86,7 @@ export function SignupForm({
     const result = await authClient.signUp.email({ name, email, password });
     setLoading(false);
     if (result.error) {
-      const code = (result.error.code ?? "").toUpperCase();
-      if (ALERT_CODES.has(code)) {
-        setAlert(getAuthErrorMessage(code));
-      } else {
-        setError("Sign up failed");
-      }
+      showAuthError(result.error.code);
     } else {
       router.push("/dashboard");
     }

@@ -51,7 +51,7 @@ export default async function SignupPage({
     <SignupForm
       token={token as string}
       email={state.email}
-      initialError={error ? getAuthErrorMessage(error) : null}
+      initialErrorCode={error ?? null}
     />
   );
 }
