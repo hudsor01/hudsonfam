@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/lib/prisma";
+import { classifyInvite } from "@/lib/invite";
 
+/**
+ * Read-only invite check. Delegates to classifyInvite so it agrees with
+ * /signup, startInviteSignup and the auth hook (e.g. an abandoned reservation
+ * older than INVITE_RESERVATION_MS is valid again).
+ */
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token");
 
@@ -8,21 +13,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ valid: false, error: "No token provided" });
   }
 
-  const invite = await prisma.inviteToken.findUnique({
-    where: { token },
-  });
+  const state = await classifyInvite(token);
 
-  if (!invite) {
-    return NextResponse.json({ valid: false, error: "Invalid invite token" });
+  switch (state.kind) {
+    case "valid":
+      return NextResponse.json({ valid: true, email: state.email });
+    case "used":
+      return NextResponse.json({ valid: false, error: "Invite already used" });
+    case "expired":
+      return NextResponse.json({ valid: false, error: "Invite expired" });
+    default:
+      return NextResponse.json({ valid: false, error: "Invalid invite token" });
   }
-
-  if (invite.usedAt) {
-    return NextResponse.json({ valid: false, error: "Invite already used" });
-  }
-
-  if (invite.expiresAt < new Date()) {
-    return NextResponse.json({ valid: false, error: "Invite expired" });
-  }
-
-  return NextResponse.json({ valid: true, email: invite.email });
 }

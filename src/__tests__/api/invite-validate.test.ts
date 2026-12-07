@@ -93,4 +93,61 @@ describe('GET /api/invite/validate', () => {
     expect(body.email).toBe('test@example.com');
     expect(body).not.toHaveProperty('role');
   });
+
+  it('agrees with classifyInvite: an abandoned reservation is valid again', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue({
+      id: '1',
+      token: 'stale-reservation',
+      email: 'Test@Example.com',
+      role: 'member',
+      usedAt: new Date(Date.now() - 10 * 60_000), // reserved 10 min ago, never consumed
+      usedById: null,
+      expiresAt: new Date(Date.now() + 86400000),
+      createdBy: 'user-1',
+      createdAt: new Date(),
+    });
+
+    const response = await GET(createRequest({ token: 'stale-reservation' }));
+
+    const body = await response.json();
+    expect(body).toEqual({ valid: true, email: 'test@example.com' });
+  });
+
+  it('agrees with classifyInvite: a fresh reservation is still in use', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue({
+      id: '1',
+      token: 'fresh-reservation',
+      email: 'test@example.com',
+      role: 'member',
+      usedAt: new Date(Date.now() - 60_000), // reserved 1 min ago
+      usedById: null,
+      expiresAt: new Date(Date.now() + 86400000),
+      createdBy: 'user-1',
+      createdAt: new Date(),
+    });
+
+    const response = await GET(createRequest({ token: 'fresh-reservation' }));
+
+    const body = await response.json();
+    expect(body).toEqual({ valid: false, error: 'Invite already used' });
+  });
+
+  it('treats an invite without an email as invalid (classifyInvite "none")', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue({
+      id: '1',
+      token: 'no-email',
+      email: null,
+      role: 'member',
+      usedAt: null,
+      usedById: null,
+      expiresAt: new Date(Date.now() + 86400000),
+      createdBy: 'user-1',
+      createdAt: new Date(),
+    });
+
+    const response = await GET(createRequest({ token: 'no-email' }));
+
+    const body = await response.json();
+    expect(body).toEqual({ valid: false, error: 'Invalid invite token' });
+  });
 });
