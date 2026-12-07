@@ -113,7 +113,7 @@ export function SignupForm({
 
       {alert && <AuthAlert message={alert} />}
 
-      <button onClick={handleGoogleSignUp} disabled={loading} className="w-full bg-primary-foreground text-background rounded-lg py-2.5 px-4 text-sm font-medium hover:bg-primary-foreground/90 transition-colors mb-4 flex items-center justify-center gap-2 disabled:opacity-50">
+      <button onClick={handleGoogleSignUp} disabled={loading} className="w-full bg-card text-foreground border border-border rounded-lg py-2.5 px-4 text-sm font-medium hover:bg-muted transition-colors mb-4 flex items-center justify-center gap-2 disabled:opacity-50">
         Continue with Google
       </button>
 
