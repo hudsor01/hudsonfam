@@ -24,6 +24,7 @@ import {
   setPhotoLayout,
   removePhotoFromCollection,
 } from "@/lib/collection-actions";
+import { actionErrorMessage } from "@/lib/action-result";
 
 type PhotoItem = {
   photoId: string;
@@ -34,6 +35,8 @@ type PhotoItem = {
 interface SortablePhotoGridProps {
   collectionId: string;
   items: PhotoItem[];
+  /** When true, renders thumbnails only: no drag handles, remove buttons or layout selects. */
+  readOnly?: boolean;
 }
 
 const LAYOUT_OPTIONS = ["auto", "wide", "tall", "feature"] as const;
@@ -41,19 +44,26 @@ const LAYOUT_OPTIONS = ["auto", "wide", "tall", "feature"] as const;
 export function SortablePhotoGrid({
   collectionId,
   items: initialItems,
+  readOnly = false,
 }: SortablePhotoGridProps) {
   const [items, setItems] = useState<PhotoItem[]>(initialItems);
 
   async function handleReorder(newItems: PhotoItem[]) {
+    const prev = items;
     setItems(newItems);
     try {
-      await reorderCollectionPhoto(
+      const result = await reorderCollectionPhoto(
         collectionId,
         newItems.map((i) => i.photoId),
       );
+      if (!result.ok) {
+        setItems(prev);
+        toast.error(actionErrorMessage(result.error, "Failed to save order"));
+        return;
+      }
       toast.success("Order saved");
     } catch {
-      setItems(items);
+      setItems(prev);
       toast.error("Failed to save order");
     }
   }
@@ -64,7 +74,11 @@ export function SortablePhotoGrid({
       cur.map((i) => (i.photoId === photoId ? { ...i, layout } : i)),
     );
     try {
-      await setPhotoLayout(collectionId, photoId, layout);
+      const result = await setPhotoLayout(collectionId, photoId, layout);
+      if (!result.ok) {
+        setItems(prev);
+        toast.error(actionErrorMessage(result.error, "Failed to update layout"));
+      }
     } catch {
       setItems(prev);
       toast.error("Failed to update layout");
@@ -75,7 +89,12 @@ export function SortablePhotoGrid({
     const prev = items;
     setItems((cur) => cur.filter((i) => i.photoId !== photoId));
     try {
-      await removePhotoFromCollection(collectionId, photoId);
+      const result = await removePhotoFromCollection(collectionId, photoId);
+      if (!result.ok) {
+        setItems(prev);
+        toast.error(actionErrorMessage(result.error, "Failed to remove photo"));
+        return;
+      }
       toast.success("Photo removed");
     } catch {
       setItems(prev);
@@ -88,6 +107,30 @@ export function SortablePhotoGrid({
       <p className="py-8 text-center text-sm text-muted-foreground">
         No photos in this collection yet
       </p>
+    );
+  }
+
+  if (readOnly) {
+    return (
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        {items.map((item) => (
+          <div
+            key={item.photoId}
+            className="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
+          >
+            <div className="aspect-square w-full overflow-hidden">
+              <Image
+                src={`/api/images/${item.photoId}?size=thumbnail`}
+                alt={item.caption ?? "Photo"}
+                width={400}
+                height={400}
+                className="h-full w-full object-cover"
+                unoptimized
+              />
+            </div>
+          </div>
+        ))}
+      </div>
     );
   }
 

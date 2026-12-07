@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { deleteCollection } from "@/lib/collection-actions";
+import { actionErrorMessage } from "@/lib/action-result";
 
 interface DeleteCollectionButtonProps {
   collectionId: string;
@@ -33,11 +34,17 @@ export function DeleteCollectionButton({
   async function handleDelete() {
     setLoading(true);
     try {
-      await deleteCollection(collectionId);
+      const result = await deleteCollection(collectionId);
+      if (!result.ok) {
+        toast.error(actionErrorMessage(result.error, "Failed to delete"));
+        setLoading(false);
+        setConfirmOpen(false);
+        return;
+      }
       toast.success("Collection deleted");
       router.push("/dashboard/photos/albums");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete");
+    } catch {
+      toast.error("Failed to delete");
       setLoading(false);
       setConfirmOpen(false);
     }
