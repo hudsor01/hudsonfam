@@ -1,0 +1,89 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+
+// ---- mocks (hoisted) --------------------------------------------------------
+
+const collectionActions = vi.hoisted(() => ({
+  reorderCollectionPhoto: vi.fn(),
+  setPhotoLayout: vi.fn(),
+  removePhotoFromCollection: vi.fn(),
+}));
+vi.mock('@/lib/collection-actions', () => collectionActions);
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
+
+import { SortablePhotoGrid } from '@/components/dashboard/sortable-photo-grid';
+import { PERMISSION_DENIED_MESSAGE } from '@/lib/action-result';
+
+const items = [
+  { photoId: 'p1', caption: 'First', layout: 'auto' },
+  { photoId: 'p2', caption: 'Second', layout: 'wide' },
+];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('SortablePhotoGrid readOnly', () => {
+  it('renders one thumbnail per item and no controls', () => {
+    render(<SortablePhotoGrid collectionId="c1" items={items} readOnly />);
+    expect(screen.getAllByRole('img')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Remove photo' })).toBeNull();
+    expect(screen.queryByText('Drag to reorder')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
+  it('renders the empty state with zero items', () => {
+    render(<SortablePhotoGrid collectionId="c1" items={[]} readOnly />);
+    expect(screen.getByText('No photos in this collection yet')).toBeDefined();
+  });
+});
+
+describe('SortablePhotoGrid editable', () => {
+  it('renders a Remove photo button per item by default', () => {
+    render(<SortablePhotoGrid collectionId="c1" items={items} />);
+    expect(screen.getAllByRole('button', { name: 'Remove photo' })).toHaveLength(2);
+  });
+
+  it('reverts and toasts permission copy when removal returns PERMISSION_DENIED', async () => {
+    collectionActions.removePhotoFromCollection.mockResolvedValue({ ok: false, error: 'PERMISSION_DENIED' });
+    render(<SortablePhotoGrid collectionId="c1" items={items} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove photo' })[0]);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(PERMISSION_DENIED_MESSAGE));
+    expect(toast.success).not.toHaveBeenCalledWith('Photo removed');
+    expect(screen.getByAltText('First')).toBeDefined();
+    expect(screen.getAllByRole('button', { name: 'Remove photo' })).toHaveLength(2);
+  });
+
+  it('toasts the fallback when removal returns NOT_FOUND', async () => {
+    collectionActions.removePhotoFromCollection.mockResolvedValue({ ok: false, error: 'NOT_FOUND' });
+    render(<SortablePhotoGrid collectionId="c1" items={items} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove photo' })[0]);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to remove photo'));
+    expect(screen.getByAltText('First')).toBeDefined();
+  });
+
+  it('toasts the fallback (never the error message) when removal throws', async () => {
+    collectionActions.removePhotoFromCollection.mockRejectedValue(new Error('secret server detail'));
+    render(<SortablePhotoGrid collectionId="c1" items={items} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove photo' })[0]);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to remove photo'));
+    expect(toast.error).not.toHaveBeenCalledWith('secret server detail');
+    expect(screen.getByAltText('First')).toBeDefined();
+  });
+
+  it('toasts success and removes the photo when removal succeeds', async () => {
+    collectionActions.removePhotoFromCollection.mockResolvedValue({ ok: true });
+    render(<SortablePhotoGrid collectionId="c1" items={items} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove photo' })[0]);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Photo removed'));
+    expect(screen.queryByAltText('First')).toBeNull();
+    expect(screen.getByAltText('Second')).toBeDefined();
+    expect(collectionActions.removePhotoFromCollection).toHaveBeenCalledWith('c1', 'p1');
+  });
+});
