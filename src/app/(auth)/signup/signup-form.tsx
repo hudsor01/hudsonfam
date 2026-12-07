@@ -10,6 +10,7 @@ import {
   normalizeAuthErrorCode,
 } from "@/lib/auth-errors";
 import { AuthAlert } from "../auth-alert";
+import { GoogleButton } from "../google-button";
 import { startInviteSignup } from "./actions";
 import { InviteRefusal } from "./invite-refusal";
 
@@ -113,9 +114,7 @@ export function SignupForm({
 
       {alert && <AuthAlert message={alert} />}
 
-      <button onClick={handleGoogleSignUp} disabled={loading} className="w-full bg-card text-foreground border border-border rounded-lg py-2.5 px-4 text-sm font-medium hover:bg-muted transition-colors mb-4 flex items-center justify-center gap-2 disabled:opacity-50">
-        Continue with Google
-      </button>
+      <GoogleButton onClick={handleGoogleSignUp} disabled={loading} />
 
       <div className="flex items-center gap-3 my-4">
         <div className="flex-1 h-px bg-border" />
