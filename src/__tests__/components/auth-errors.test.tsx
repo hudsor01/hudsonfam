@@ -1,0 +1,315 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { AUTH_COPY } from '@/lib/auth-errors';
+
+// ---- mocks (hoisted) --------------------------------------------------------
+
+const nav = vi.hoisted(() => ({
+  push: vi.fn(),
+  params: new URLSearchParams(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: nav.push, replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => nav.params,
+}));
+
+vi.mock('next/server', () => ({
+  connection: async () => {},
+}));
+
+const authMocks = vi.hoisted(() => ({
+  social: vi.fn(),
+  signInEmail: vi.fn(),
+  signUpEmail: vi.fn(),
+}));
+
+vi.mock('@/lib/auth-client', () => ({
+  authClient: {
+    signIn: { social: authMocks.social, email: authMocks.signInEmail },
+    signUp: { email: authMocks.signUpEmail },
+  },
+}));
+
+const startInviteSignup = vi.hoisted(() => vi.fn());
+vi.mock('@/app/(auth)/signup/actions', () => ({ startInviteSignup }));
+
+const classifyInvite = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/invite', () => ({ classifyInvite }));
+
+import LoginPage from '@/app/(auth)/login/page';
+import SignupPage from '@/app/(auth)/signup/page';
+import { SignupForm } from '@/app/(auth)/signup/signup-form';
+
+// ---- helpers ----------------------------------------------------------------
+
+let fetchSpy: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  nav.push.mockReset();
+  nav.params = new URLSearchParams();
+  authMocks.social.mockReset().mockResolvedValue({ data: null, error: null });
+  authMocks.signInEmail.mockReset().mockResolvedValue({ data: {}, error: null });
+  authMocks.signUpEmail.mockReset().mockResolvedValue({ data: {}, error: null });
+  startInviteSignup.mockReset().mockResolvedValue({ ok: true });
+  classifyInvite.mockReset();
+  fetchSpy = vi.spyOn(globalThis, 'fetch');
+});
+
+afterEach(() => {
+  const validateCalls = fetchSpy.mock.calls.filter(([input]) =>
+    String(input instanceof Request ? input.url : input).includes('/api/invite/validate'),
+  );
+  expect(validateCalls).toHaveLength(0);
+  fetchSpy.mockRestore();
+  cleanup();
+});
+
+function renderLogin(query = '') {
+  nav.params = new URLSearchParams(query);
+  return render(<LoginPage />);
+}
+
+async function renderSignup(searchParams: { token?: string; error?: string }) {
+  return render(await SignupPage({ searchParams: Promise.resolve(searchParams) }));
+}
+
+function fillAndSubmit(fields: Record<string, string>, submitName: string) {
+  for (const [placeholder, value] of Object.entries(fields)) {
+    fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
+  }
+  const form = screen.getByRole('button', { name: submitName }).closest('form');
+  if (!form) throw new Error('form not found');
+  fireEvent.submit(form);
+}
+
+// ---- /login -----------------------------------------------------------------
+
+describe('LoginPage', () => {
+  it('renders the invite-only alert for ?error=INVITE_REQUIRED', () => {
+    renderLogin('error=INVITE_REQUIRED');
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.inviteOnly);
+  });
+
+  it('maps unknown error codes to the generic copy and never shows the raw code', () => {
+    const { container } = renderLogin('error=unable_to_create_user');
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.inviteOnly);
+    expect(container.textContent).not.toContain('unable_to_create_user');
+  });
+
+  it('renders the banned alert for ?reason=banned', () => {
+    renderLogin('reason=banned');
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.banned);
+  });
+
+  it('renders the banned alert for ?error=BANNED_USER', () => {
+    renderLogin('error=BANNED_USER');
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.banned);
+  });
+
+  it('renders no alert without params', () => {
+    renderLogin();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('passes errorCallbackURL /login to Google sign-in', async () => {
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+    await waitFor(() =>
+      expect(authMocks.social).toHaveBeenCalledWith({
+        provider: 'google',
+        callbackURL: '/dashboard',
+        errorCallbackURL: '/login',
+      }),
+    );
+  });
+
+  it('shows the banned alert when email sign-in returns BANNED_USER', async () => {
+    authMocks.signInEmail.mockResolvedValue({
+      data: null,
+      error: { code: 'BANNED_USER', message: 'You have been banned from this application' },
+    });
+    const { container } = renderLogin();
+    fillAndSubmit({ Email: 'a@b.com', Password: 'password123' }, 'Sign In');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.banned);
+    expect(container.textContent).not.toContain('You have been banned');
+  });
+
+  it('shows neutral inline "Sign in failed" for other errors, never the Better Auth message', async () => {
+    authMocks.signInEmail.mockResolvedValue({
+      data: null,
+      error: { code: 'INVALID_EMAIL_OR_PASSWORD', message: 'Invalid email or password' },
+    });
+    const { container } = renderLogin();
+    fillAndSubmit({ Email: 'a@b.com', Password: 'password123' }, 'Sign In');
+
+    expect(await screen.findByText('Sign in failed')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain('Invalid email or password');
+  });
+
+  it('clears the URL alert when the user submits again', async () => {
+    renderLogin('error=INVITE_REQUIRED');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    fillAndSubmit({ Email: 'a@b.com', Password: 'password123' }, 'Sign In');
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/dashboard'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+// ---- /signup (server page) --------------------------------------------------
+
+describe('SignupPage', () => {
+  it('renders the generic refusal, a Sign in link, and no form without a token', async () => {
+    classifyInvite.mockResolvedValue({ kind: 'none' });
+    await renderSignup({});
+
+    expect(classifyInvite).toHaveBeenCalledWith(undefined);
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.inviteOnly);
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+    expect(screen.queryByRole('button', { name: 'Create Account' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Continue with Google/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Join the Family' })).toBeInTheDocument();
+  });
+
+  it('renders the used copy and hides the form for a used token', async () => {
+    classifyInvite.mockResolvedValue({ kind: 'used' });
+    await renderSignup({ token: 'tok' });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.inviteUsed);
+    expect(screen.queryByRole('button', { name: 'Create Account' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Continue with Google/)).not.toBeInTheDocument();
+  });
+
+  it('renders the expired copy and hides the form for an expired token', async () => {
+    classifyInvite.mockResolvedValue({ kind: 'expired' });
+    await renderSignup({ token: 'tok' });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.inviteExpired);
+    expect(screen.queryByRole('button', { name: 'Create Account' })).not.toBeInTheDocument();
+  });
+
+  it('renders the form with the invite email read-only for a valid token', async () => {
+    classifyInvite.mockResolvedValue({
+      kind: 'valid',
+      email: 'family@example.com',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await renderSignup({ token: 'tok' });
+
+    expect(classifyInvite).toHaveBeenCalledWith('tok');
+    const email = screen.getByPlaceholderText('Email') as HTMLInputElement;
+    expect(email.value).toBe('family@example.com');
+    expect(email.readOnly).toBe(true);
+    expect(email.className).toContain('bg-muted');
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('maps ?error= for a valid token into the form alert (wrong email)', async () => {
+    classifyInvite.mockResolvedValue({
+      kind: 'valid',
+      email: 'family@example.com',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await renderSignup({ token: 'tok', error: 'INVITE_EMAIL_MISMATCH' });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.wrongEmail);
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
+  });
+});
+
+// ---- SignupForm (client) ----------------------------------------------------
+
+describe('SignupForm', () => {
+  const props = { token: 'tok/+=', email: 'family@example.com', initialError: null };
+
+  it('keeps the form visible alongside an initial wrong-email alert', () => {
+    render(<SignupForm {...props} initialError={AUTH_COPY.wrongEmail} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.wrongEmail);
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeInTheDocument();
+  });
+
+  it('Google: sets the invite cookie first, then signs in with errorCallbackURL back to /signup', async () => {
+    render(<SignupForm {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+
+    await waitFor(() => expect(authMocks.social).toHaveBeenCalled());
+    expect(startInviteSignup).toHaveBeenCalledWith('tok/+=');
+    expect(startInviteSignup.mock.invocationCallOrder[0]).toBeLessThan(
+      authMocks.social.mock.invocationCallOrder[0],
+    );
+    expect(authMocks.social).toHaveBeenCalledWith({
+      provider: 'google',
+      callbackURL: '/dashboard',
+      errorCallbackURL: `/signup?token=${encodeURIComponent('tok/+=')}`,
+    });
+  });
+
+  it('Google: shows the mapped alert and does not redirect when the invite is refused', async () => {
+    startInviteSignup.mockResolvedValue({ ok: false, code: 'INVITE_USED' });
+    render(<SignupForm {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.inviteUsed);
+    expect(authMocks.social).not.toHaveBeenCalled();
+  });
+
+  it('email: sets the invite cookie, then signs up with name, invite email, and password', async () => {
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/dashboard'));
+    expect(startInviteSignup).toHaveBeenCalledWith('tok/+=');
+    expect(startInviteSignup.mock.invocationCallOrder[0]).toBeLessThan(
+      authMocks.signUpEmail.mock.invocationCallOrder[0],
+    );
+    expect(authMocks.signUpEmail).toHaveBeenCalledWith({
+      name: 'Jane Hudson',
+      email: 'family@example.com',
+      password: 'password123',
+    });
+  });
+
+  it('email: refused invite shows the alert and never calls signUp.email', async () => {
+    startInviteSignup.mockResolvedValue({ ok: false, code: 'INVITE_EXPIRED' });
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.inviteExpired);
+    expect(authMocks.signUpEmail).not.toHaveBeenCalled();
+  });
+
+  it('email: INVITE_EMAIL_MISMATCH shows the wrong-email alert and keeps the form', async () => {
+    authMocks.signUpEmail.mockResolvedValue({
+      data: null,
+      error: { code: 'INVITE_EMAIL_MISMATCH', message: 'INVITE_EMAIL_MISMATCH' },
+    });
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.wrongEmail);
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it('email: unknown error codes show inline "Sign up failed", never the Better Auth message', async () => {
+    authMocks.signUpEmail.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
+        message: 'User already exists. Use another email.',
+      },
+    });
+    const { container } = render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByText('Sign up failed')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain('already exists');
+  });
+});
