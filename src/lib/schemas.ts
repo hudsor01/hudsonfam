@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INVITE_EMAIL_ERROR } from "@/lib/action-result";
 
 // ─── Post ────────────────────────────────────────────────────────────────────
 export const postFormSchema = z.object({
@@ -27,3 +28,14 @@ export const collectionFormSchema = z.object({
 });
 
 export type CollectionFormValues = z.infer<typeof collectionFormSchema>;
+
+// ─── Members / Invites ────────────────────────────────────────────────────────
+// D-03: an invite is bound to one email address (copy shared with the action).
+export const inviteFormSchema = z.object({
+  email: z.string().trim().pipe(z.email(INVITE_EMAIL_ERROR)),
+});
+
+export type InviteFormValues = z.infer<typeof inviteFormSchema>;
+
+// D-11: owner is never assignable through the Members UI.
+export const memberRoleSchema = z.enum(["member", "admin"]);
