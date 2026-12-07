@@ -137,3 +137,19 @@ None.
 - `deleteInvite` still throws/returns void (unchanged by design; Phase 44 AUTHZ-07).
 
 ## Self-Check: PASSED
+
+## Review Fixes
+
+One finding from independent review was checked against the code. It was real: a failing test confirmed it (banned session on an unpublished photo returned 200).
+
+### Fixed
+
+1. **The unpublished-photo route accepted a banned user's leftover session** (minor, `a160d48`). `GET /api/images/[...path]` checked only that a session existed. A banned user whose session predates the ban-deletes-sessions change, or was created while the ban transaction was committing, could keep fetching unpublished photos without ever hitting `requireSession`. `src/lib/session.ts` now exports `isBannedSession()` and `getActiveSession()`. `getActiveSession()` returns null for no session or a banned user and deletes the banned user's session rows, using the same revocation as `requireSession`. The images route uses it, so a banned session gets 401 and its rows are removed on first use (D-14/D-15). Tests: new `src/__tests__/api/images-auth.test.ts` covers no session (401), banned (401, rows deleted, R2 not called), banned false/null/undefined (200), and published (session never consulted). `session.test.ts` adds `getActiveSession` and `isBannedSession` cases. `/api/photos` POST is unchanged here: 41-05 Task 1 owns its banned check (403 `PERMISSION_DENIED_MESSAGE`) and can use `isBannedSession`.
+
+### Rejected
+
+None.
+
+### Gate after fixes
+
+`npm test` (27 files, 540 tests), `npm run lint`, and `npm run typecheck` all pass.
