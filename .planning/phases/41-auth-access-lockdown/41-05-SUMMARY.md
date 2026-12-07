@@ -99,3 +99,18 @@ None.
 - FOUND: src/__tests__/api/photos-upload-authz.test.ts
 - FOUND: src/__tests__/api/placeholder-svg.test.ts
 - FOUND commits: ebaa484, e3cf655, d6d75d2, 0e71c86
+
+## Review Fixes
+
+Two independent reviewer findings (both minor) described the same defect; both confirmed real and fixed together.
+
+**Fixed: upload route did not revoke a banned user's residual sessions (D-14/D-15)**
+- **Issue:** `POST /api/photos` returned 403 for a banned session via an inline copy of the banned predicate but never deleted the session rows, unlike `getActiveSession`/`requireSession` from 41-04. A banned user's request did not sign them out.
+- **Fix:** The route now resolves its session with `getSession` from `@/lib/session`, checks `isBannedSession`, and calls `revokeBannedSessions` (now exported) before returning. The 403 + `PERMISSION_DENIED_MESSAGE` response is kept because the plan's must_have and T-41-29 lock it; the reviewer's alternative (401 via `getActiveSession`) was not taken for that reason.
+- **Tests:** banned case asserts `prisma.session.deleteMany({ where: { userId } })`; new case asserts no revocation for a non-banned uploader. Verified RED before the fix.
+- **Files:** src/app/api/photos/route.ts, src/lib/session.ts, src/__tests__/api/photos-upload-authz.test.ts, src/__tests__/production-bugs.test.ts (stale comment)
+- **Commits:** f51e55d, b1ce588
+
+**Rejected:** none.
+
+**Gate after fixes:** `npm test` 561/561 passed (29 files), `npm run lint` clean, `npm run typecheck` clean.
