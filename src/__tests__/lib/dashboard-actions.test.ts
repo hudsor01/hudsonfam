@@ -50,7 +50,12 @@ describe('dashboard-actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRequireRole.mockResolvedValue(fakeSession);
-    prismaMock.user.update.mockResolvedValue({ id: 'user-1' });
+    prismaMock.user.update.mockResolvedValue({ id: 'target-1' });
+    prismaMock.user.findUnique.mockResolvedValue({ id: 'target-1', role: 'member' });
+    prismaMock.session.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.$transaction.mockImplementation(async (arg: unknown) =>
+      Array.isArray(arg) ? Promise.all(arg) : (arg as (tx: typeof prismaMock) => unknown)(prismaMock)
+    );
     prismaMock.photo.delete.mockResolvedValue({ id: 'photo-1' });
     prismaMock.inviteToken.create.mockResolvedValue({ id: 'invite-1', token: 'abc-123' });
     prismaMock.inviteToken.delete.mockResolvedValue({ id: 'invite-1' });
@@ -58,46 +63,159 @@ describe('dashboard-actions', () => {
 
   // --------------- Members ---------------
 
-  describe('updateUserRole', () => {
-    it('requires owner role and updates user', async () => {
-      await updateUserRole('user-2', 'admin');
+  // Write mocks that must stay untouched when a member action refuses.
+  function expectNoMemberWrite() {
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(prismaMock.session.deleteMany).not.toHaveBeenCalled();
+  }
 
-      expect(mockRequireRole).toHaveBeenCalledWith(['owner']);
-      expect(prismaMock.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-2' },
-        data: { role: 'admin' },
+  describe('updateUserRole', () => {
+    it.each(['admin', 'member'])(
+      'requires owner, sets role %s and revokes sessions in one transaction',
+      async (role) => {
+        expect(await updateUserRole('target-1', role)).toEqual({ ok: true });
+
+        expect(mockRequireRole).toHaveBeenCalledWith(['owner']);
+        expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+        expect(prismaMock.user.update).toHaveBeenCalledWith({
+          where: { id: 'target-1' },
+          data: { role },
+        });
+        expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({
+          where: { userId: 'target-1' },
+        });
+        const ops = prismaMock.$transaction.mock.calls[0][0];
+        expect(Array.isArray(ops)).toBe(true);
+        expect(ops).toHaveLength(2);
+        expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/members');
+      }
+    );
+
+    it.each(['owner', '', 'superuser'])(
+      'returns INVALID_INPUT for role "%s" with no write',
+      async (role) => {
+        expect(await updateUserRole('target-1', role)).toEqual({
+          ok: false,
+          error: 'INVALID_INPUT',
+        });
+        expectNoMemberWrite();
+        expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+      }
+    );
+
+    it('returns OWNER_ACCOUNT_LOCKED for the owner account', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'target-1', role: 'owner' });
+
+      expect(await updateUserRole('target-1', 'member')).toEqual({
+        ok: false,
+        error: 'OWNER_ACCOUNT_LOCKED',
       });
+      expectNoMemberWrite();
+    });
+
+    it('returns SELF_ACCOUNT_LOCKED for the acting user', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'user-1', role: 'admin' });
+
+      expect(await updateUserRole('user-1', 'member')).toEqual({
+        ok: false,
+        error: 'SELF_ACCOUNT_LOCKED',
+      });
+      expectNoMemberWrite();
+    });
+
+    it('returns NOT_FOUND for an unknown user', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+
+      expect(await updateUserRole('ghost', 'admin')).toEqual({
+        ok: false,
+        error: 'NOT_FOUND',
+      });
+      expectNoMemberWrite();
     });
   });
 
   describe('banUser', () => {
-    it('bans user with reason', async () => {
-      await banUser('user-2', 'spam');
+    it('bans user with reason and revokes sessions in one transaction', async () => {
+      expect(await banUser('target-1', 'spam')).toEqual({ ok: true });
 
+      expect(mockRequireRole).toHaveBeenCalledWith(['owner']);
+      expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
       expect(prismaMock.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-2' },
+        where: { id: 'target-1' },
         data: { banned: true, banReason: 'spam' },
       });
+      expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'target-1' },
+      });
+      expect(prismaMock.$transaction.mock.calls[0][0]).toHaveLength(2);
     });
 
     it('handles empty reason', async () => {
-      await banUser('user-2', '');
+      expect(await banUser('target-1', '')).toEqual({ ok: true });
 
       expect(prismaMock.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-2' },
+        where: { id: 'target-1' },
         data: { banned: true, banReason: null },
       });
+    });
+
+    it('returns OWNER_ACCOUNT_LOCKED for the owner account', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'target-1', role: 'owner' });
+
+      expect(await banUser('target-1', 'spam')).toEqual({
+        ok: false,
+        error: 'OWNER_ACCOUNT_LOCKED',
+      });
+      expectNoMemberWrite();
+    });
+
+    it('returns SELF_ACCOUNT_LOCKED for the acting user', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'user-1', role: 'member' });
+
+      expect(await banUser('user-1', 'spam')).toEqual({
+        ok: false,
+        error: 'SELF_ACCOUNT_LOCKED',
+      });
+      expectNoMemberWrite();
+    });
+
+    it('returns NOT_FOUND for an unknown user', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+
+      expect(await banUser('ghost', 'spam')).toEqual({ ok: false, error: 'NOT_FOUND' });
+      expectNoMemberWrite();
     });
   });
 
   describe('unbanUser', () => {
     it('clears ban fields', async () => {
-      await unbanUser('user-2');
+      expect(await unbanUser('target-1')).toEqual({ ok: true });
 
       expect(prismaMock.user.update).toHaveBeenCalledWith({
-        where: { id: 'user-2' },
+        where: { id: 'target-1' },
         data: { banned: false, banReason: null, banExpires: null },
       });
+    });
+
+    it('returns OWNER_ACCOUNT_LOCKED for the owner account', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'target-1', role: 'owner' });
+
+      expect(await unbanUser('target-1')).toEqual({
+        ok: false,
+        error: 'OWNER_ACCOUNT_LOCKED',
+      });
+      expectNoMemberWrite();
+    });
+
+    it('returns SELF_ACCOUNT_LOCKED for the acting user', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'user-1', role: 'member' });
+
+      expect(await unbanUser('user-1')).toEqual({
+        ok: false,
+        error: 'SELF_ACCOUNT_LOCKED',
+      });
+      expectNoMemberWrite();
     });
   });
 
@@ -123,13 +241,8 @@ describe('dashboard-actions', () => {
   // --------------- Invites ---------------
 
   describe('createInvite', () => {
-    it('creates invite with 7-day expiry', async () => {
-      const formData = makeFormData({
-        email: 'friend@example.com',
-        role: 'member',
-      });
-
-      await createInvite(formData);
+    it('creates a member invite with 7-day expiry', async () => {
+      const result = await createInvite(makeFormData({ email: 'friend@example.com' }));
 
       expect(mockRequireRole).toHaveBeenCalledWith(['owner']);
       expect(prismaMock.inviteToken.create).toHaveBeenCalledWith({
@@ -140,10 +253,9 @@ describe('dashboard-actions', () => {
         }),
       });
 
-      // Token should be a UUID string
       const callArgs = prismaMock.inviteToken.create.mock.calls[0][0].data;
-      expect(callArgs.token).toBeDefined();
       expect(typeof callArgs.token).toBe('string');
+      expect(result).toEqual({ ok: true, token: callArgs.token });
 
       // Expiry should be ~7 days from now
       const expiresAt = callArgs.expiresAt as Date;
@@ -152,23 +264,47 @@ describe('dashboard-actions', () => {
       expect(daysDiff).toBeLessThan(7.1);
     });
 
-    it('defaults role to member', async () => {
-      const formData = makeFormData({ email: 'friend@example.com' });
+    it('trims and lower-cases the email', async () => {
+      await createInvite(makeFormData({ email: ' Kid@Example.COM ' }));
 
-      await createInvite(formData);
+      const callArgs = prismaMock.inviteToken.create.mock.calls[0][0].data;
+      expect(callArgs.email).toBe('kid@example.com');
+    });
+
+    it('ignores a submitted role and always stores member', async () => {
+      await createInvite(makeFormData({ email: 'friend@example.com', role: 'admin' }));
 
       const callArgs = prismaMock.inviteToken.create.mock.calls[0][0].data;
       expect(callArgs.role).toBe('member');
     });
 
-    it('returns generated token', async () => {
-      const formData = makeFormData({ email: 'friend@example.com' });
+    it('returns the generated token', async () => {
+      const result = await createInvite(makeFormData({ email: 'friend@example.com' }));
 
-      const token = await createInvite(formData);
-
-      expect(typeof token).toBe('string');
-      expect(token.length).toBeGreaterThan(0);
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error('expected ok');
+      expect(typeof result.token).toBe('string');
+      expect(result.token.length).toBeGreaterThan(0);
     });
+
+    it('returns INVITE_EMAIL_INVALID when the email is missing', async () => {
+      expect(await createInvite(makeFormData({}))).toEqual({
+        ok: false,
+        error: 'INVITE_EMAIL_INVALID',
+      });
+      expect(prismaMock.inviteToken.create).not.toHaveBeenCalled();
+    });
+
+    it.each(['', '   ', 'not-an-email'])(
+      'returns INVITE_EMAIL_INVALID for email "%s"',
+      async (email) => {
+        expect(await createInvite(makeFormData({ email }))).toEqual({
+          ok: false,
+          error: 'INVITE_EMAIL_INVALID',
+        });
+        expect(prismaMock.inviteToken.create).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('deleteInvite', () => {
@@ -186,8 +322,17 @@ describe('dashboard-actions', () => {
     it('owner-only actions reject non-owners', async () => {
       mockRequireRole.mockRejectedValue(new Error('Forbidden'));
 
-      await expect(updateUserRole('user-2', 'admin')).rejects.toThrow('Forbidden');
+      await expect(updateUserRole('target-1', 'admin')).rejects.toThrow('Forbidden');
+      await expect(banUser('target-1', 'spam')).rejects.toThrow('Forbidden');
+      await expect(unbanUser('target-1')).rejects.toThrow('Forbidden');
+      await expect(
+        createInvite(makeFormData({ email: 'friend@example.com' }))
+      ).rejects.toThrow('Forbidden');
+
       expect(prismaMock.user.update).not.toHaveBeenCalled();
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      expect(prismaMock.session.deleteMany).not.toHaveBeenCalled();
+      expect(prismaMock.inviteToken.create).not.toHaveBeenCalled();
     });
   });
 });
