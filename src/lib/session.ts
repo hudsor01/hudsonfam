@@ -20,7 +20,7 @@ export function isBannedSession(session: Session): boolean {
  * created while the ban transaction was committing). Deleting the rows is
  * enough because cookieCache is off (41-01): the next request finds no session.
  */
-async function revokeBannedSessions(session: Session): Promise<void> {
+export async function revokeBannedSessions(session: Session): Promise<void> {
   await prisma.session.deleteMany({ where: { userId: session.user.id } });
 }
 

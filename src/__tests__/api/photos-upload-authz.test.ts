@@ -54,6 +54,8 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
       height: 10,
       takenAt: null,
     });
+    prismaMock.session.deleteMany.mockReset();
+    prismaMock.session.deleteMany.mockResolvedValue({ count: 1 });
     prismaMock.collection.findUnique.mockReset();
     prismaMock.collectionPhoto.count.mockReset();
     prismaMock.collectionPhoto.create.mockReset();
@@ -73,13 +75,21 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
     expect(processImageMock).not.toHaveBeenCalled();
   });
 
-  it('returns 403 for a banned session and never processes the image', async () => {
+  it('returns 403 for a banned session, revokes its sessions and never processes the image', async () => {
     getSessionMock.mockResolvedValue(session('owner', 'owner-1', true));
     const res = await POST(request());
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: PERMISSION_DENIED_MESSAGE });
+    expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({ where: { userId: 'owner-1' } });
     expect(processImageMock).not.toHaveBeenCalled();
     expect(prismaMock.photo.create).not.toHaveBeenCalled();
+  });
+
+  it('does not revoke sessions for a non-banned uploader', async () => {
+    getSessionMock.mockResolvedValue(session('member', 'member-1', null));
+    const res = await POST(request());
+    expect(res.status).toBe(201);
+    expect(prismaMock.session.deleteMany).not.toHaveBeenCalled();
   });
 
   it('returns 403 when a member uploads into a surface', async () => {

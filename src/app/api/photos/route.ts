@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import {
+  getSession,
+  isBannedSession,
+  revokeBannedSessions,
+} from "@/lib/session";
 import prisma from "@/lib/prisma";
 import { processImage } from "@/lib/images";
 import { randomUUID } from "crypto";
@@ -65,15 +68,15 @@ export function resolvePublished(
  */
 export async function POST(request: NextRequest) {
   // Auth check — any authenticated user can upload
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Banned users' residual sessions cannot upload (sessions are also deleted on ban)
-  if ((session.user as { banned?: boolean | null }).banned === true) {
+  // D-14/D-15: a banned user's residual session cannot upload and is revoked
+  // here, same as getActiveSession/requireSession; the 403 copy is kept (T-41-29)
+  if (isBannedSession(session)) {
+    await revokeBannedSessions(session);
     return NextResponse.json(
       { error: PERMISSION_DENIED_MESSAGE },
       { status: 403 }
