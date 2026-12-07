@@ -1,7 +1,15 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin } from "better-auth/plugins";
+import { createAuthMiddleware } from "better-auth/api";
 import prisma from "@/lib/prisma";
+import {
+  guardAuthPaths,
+  inviteFinalizeAfter,
+  inviteGateBefore,
+  ownerPromoteOnSession,
+  type HookCtx,
+} from "@/lib/auth-hooks";
 
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
@@ -35,15 +43,11 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        after: async (user) => {
-          const ownerEmail = process.env.OWNER_EMAIL;
-          if (ownerEmail && user.email === ownerEmail) {
-            await prisma.user.update({
-              where: { id: user.id },
-              data: { role: "owner" },
-            });
-          }
-        },
+        // Invite gate (AUTHZ-01/02): fires for email sign-up AND OAuth account
+        // creation; throws INVITE_* codes, forces role "member" (D-10).
+        before: (user, ctx) => inviteGateBefore(user, ctx as HookCtx),
+        // Records usedById on the claimed invite; promotes verified OWNER_EMAIL.
+        after: (user, ctx) => inviteFinalizeAfter(user, ctx as HookCtx),
       },
     },
     // Self-heal the owner role on sign-in too. The create hook above only fires
@@ -51,30 +55,28 @@ export const auth = betterAuth({
     // existed before OWNER_EMAIL was configured) links via OAuth without ever
     // running it, leaving the owner stuck as "member". This idempotent check
     // promotes on session creation, writing only when the role is actually wrong.
+    // Promotion requires emailVerified === true (D-16), so an email/password
+    // sign-up for OWNER_EMAIL can never claim the owner role.
     session: {
       create: {
         after: async (session) => {
-          const ownerEmail = process.env.OWNER_EMAIL;
-          if (!ownerEmail) return;
-          const u = await prisma.user.findUnique({
-            where: { id: session.userId },
-          });
-          if (u && u.email === ownerEmail && u.role !== "owner") {
-            await prisma.user.update({
-              where: { id: u.id },
-              data: { role: "owner" },
-            });
-          }
+          await ownerPromoteOnSession(session);
         },
       },
     },
   },
-  session: {
-    cookieCache: {
-      enabled: true,
-      maxAge: 5 * 60,
-    },
+  // Every /admin/* endpoint is disabled for every caller (D-12, AUTHZ-03); the
+  // admin plugin stays for its role/banned schema and BANNED_USER session block.
+  // Cookie-less /sign-up/email is rejected before the user-exists check.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => guardAuthPaths(ctx as HookCtx)),
   },
+  // OAuth callback errors land on the branded /login page, never /api/auth/error.
+  onAPIError: {
+    errorURL: "/login",
+  },
+  // No session cookie cache (D-15): every getSession hits the DB, so deleting
+  // session rows (ban / role change) takes effect on the next request.
 });
 
 export type Session = typeof auth.$Infer.Session;
