@@ -29,16 +29,42 @@ beforeAll(async () => {
   build = (candidates) => compiler.build(candidates);
 });
 
-// The app's own `@layer base { ... }` block (the last one; the first is preflight).
-function appBaseLayer(css: string): string {
-  const start = css.lastIndexOf('@layer base {');
-  expect(start).toBeGreaterThan(css.indexOf('@layer base {'));
+// Slice of `css` from `start` through the brace that closes the block opened there.
+function block(css: string, start: number): string {
   let depth = 0;
   for (let i = css.indexOf('{', start); i < css.length; i++) {
     if (css[i] === '{') depth++;
     if (css[i] === '}' && --depth === 0) return css.slice(start, i + 1);
   }
-  throw new Error('unterminated @layer base');
+  throw new Error(`unterminated block at ${start}`);
+}
+
+// The app's own `@layer base { ... }` block (the last one; the first is preflight).
+function appBaseLayer(css: string): string {
+  const start = css.lastIndexOf('@layer base {');
+  expect(start).toBeGreaterThan(css.indexOf('@layer base {'));
+  return block(css, start);
+}
+
+// WCAG 2.x contrast ratio between two #rrggbb colors.
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+// A `:root` token's literal value from the globals.css source.
+function rootToken(name: string): string {
+  const root = readFileSync(GLOBALS, 'utf8').match(/:root \{([^}]*)\}/)![1];
+  const match = root.match(new RegExp(`--${name}: (#[0-9a-f]{6});`));
+  expect(match, `:root --${name}`).not.toBeNull();
+  return match![1];
 }
 
 function rule(css: string, selector: string): string {
@@ -56,10 +82,24 @@ describe('globals.css base layer', () => {
     );
   });
 
-  it('defaults outlines to the ring token at 50%', () => {
+  it('defaults outlines to the full-strength ring token (it paints the browser focus ring)', () => {
     const base = appBaseLayer(build([]));
-    expect(base).toMatch(/\* \{\s*outline-color: var\(--ring\);/);
-    expect(base).toContain('color-mix(in oklab, var(--ring) 50%, transparent)');
+    expect(base).toMatch(/\* \{\s*outline-color: var\(--ring\);\s*\}/);
+    // No alpha mix: shadcn's ring/50 drops the default focus ring to ~1.8:1.
+    expect(base).not.toMatch(/outline-color: color-mix/);
+  });
+
+  it('keeps the ring token at WCAG 1.4.11 focus contrast (>= 3:1) on page and card surfaces', () => {
+    const ring = rootToken('ring');
+    expect(contrast(ring, rootToken('background'))).toBeGreaterThanOrEqual(3);
+    expect(contrast(ring, rootToken('card'))).toBeGreaterThanOrEqual(3);
+  });
+
+  it('themes text selection with the primary tint and foreground text, not the OS blue', () => {
+    const base = appBaseLayer(build([]));
+    expect(base).toMatch(
+      /::selection \{\s*background-color: var\(--primary\);[\s\S]*?color-mix\(in oklab, var\(--primary\) 20%, transparent\)[\s\S]*?color: var\(--foreground\);\s*\}/,
+    );
   });
 
   it('sets body surface/text from theme tokens and restores the pointer cursor on buttons', () => {
@@ -68,9 +108,28 @@ describe('globals.css base layer', () => {
     expect(base).toMatch(/button:not\(:disabled\), \[role="button"\]:not\(:disabled\) \{\s*cursor: pointer;/);
   });
 
-  it('keeps explicit border utilities in the utilities layer so they still override the base default', () => {
+  it('keeps explicit border utilities in a later cascade layer than the base default', () => {
     const css = build(['border-destructive/25']);
-    expect(css.indexOf('.border-destructive\\/25')).toBeGreaterThan(css.indexOf('@layer utilities'));
+    // Layer precedence is fixed by the order in which layer names are first
+    // declared (statement or block), not by where the rules sit in the file.
+    expect(css).toContain('@layer theme, base, components, utilities;');
+    const firstSeen: string[] = [];
+    for (const [, names] of css.matchAll(/@layer ([\w-]+(?:\s*,\s*[\w-]+)*)\s*[;{]/g)) {
+      for (const name of names.split(/\s*,\s*/)) if (!firstSeen.includes(name)) firstSeen.push(name);
+    }
+    expect(firstSeen.indexOf('base')).toBeGreaterThanOrEqual(0);
+    expect(firstSeen.indexOf('base')).toBeLessThan(firstSeen.indexOf('utilities'));
+
+    // The app default is a top-level `@layer base` block (not nested in another
+    // layer or rule) ...
+    const baseStart = css.lastIndexOf('@layer base {');
+    const before = css.slice(0, baseStart);
+    expect(before.split('{').length).toBe(before.split('}').length);
+    expect(appBaseLayer(css)).toContain('border-color: var(--border);');
+    // ... and the explicit utility is emitted only inside `@layer utilities`.
+    const utilities = block(css, css.indexOf('@layer utilities {'));
+    expect(utilities).toContain('.border-destructive\\/25 {');
+    expect(css.split('.border-destructive\\/25 {')).toHaveLength(2);
   });
 });
 
