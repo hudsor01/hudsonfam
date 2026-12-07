@@ -1,8 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { GET } from '@/app/api/images/placeholder/[id]/route';
 
+// Next.js always invokes route handlers with (request, { params }); call GET the
+// same way so attacker-controlled ids are actually passed in.
+const handler = GET as unknown as (
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) => Promise<Response>;
+
 async function get(id: string) {
-  return GET(new Request('http://localhost/api/images/placeholder/x'), {
+  return handler(new Request('http://localhost/api/images/placeholder/x'), {
     params: Promise.resolve({ id }),
   });
 }
