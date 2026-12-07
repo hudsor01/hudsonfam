@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   AUTH_ERROR_CODES,
   AUTH_COPY,
+  INVITE_REFUSAL_CODES,
   SIGNUP_ALERT_CODES,
   getAuthErrorMessage,
   normalizeAuthErrorCode,
@@ -95,6 +96,14 @@ describe('SIGNUP_ALERT_CODES', () => {
     for (const code of ['ACCESS_DENIED', 'STATE_MISMATCH', 'INVALID_CODE', 'UNABLE_TO_GET_USER_INFO']) {
       expect(SIGNUP_ALERT_CODES.has(code)).toBe(false);
     }
+  });
+
+  it('INVITE_REFUSAL_CODES are the used/expired/no-invite codes, all branded alerts', () => {
+    expect([...INVITE_REFUSAL_CODES].sort()).toEqual(
+      ['INVITE_EXPIRED', 'INVITE_REQUIRED', 'INVITE_USED'].sort(),
+    );
+    for (const code of INVITE_REFUSAL_CODES) expect(SIGNUP_ALERT_CODES.has(code)).toBe(true);
+    expect(INVITE_REFUSAL_CODES.has('INVITE_EMAIL_MISMATCH')).toBe(false);
   });
 
   it('normalizeAuthErrorCode trims and upper-cases', () => {

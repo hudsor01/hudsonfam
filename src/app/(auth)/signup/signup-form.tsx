@@ -4,12 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import {
+  INVITE_REFUSAL_CODES,
   SIGNUP_ALERT_CODES,
   getAuthErrorMessage,
   normalizeAuthErrorCode,
 } from "@/lib/auth-errors";
 import { AuthAlert } from "../auth-alert";
 import { startInviteSignup } from "./actions";
+import { InviteRefusal } from "./invite-refusal";
 
 const SIGN_UP_FAILED = "Sign up failed";
 
@@ -33,11 +35,18 @@ export function SignupForm({
   );
   const [error, setError] = useState(initialCode && !initialIsAlert ? SIGN_UP_FAILED : "");
   const [loading, setLoading] = useState(false);
+  /** Set once the invite is refused after load (used/expired/revoked): retrying cannot succeed. */
+  const [refusal, setRefusal] = useState<string | null>(null);
 
-  /** Branded alert for invite/banned codes; anything else is a neutral inline failure. */
+  /**
+   * Refusal codes swap the form for the refusal view; wrong-email/banned keep
+   * the form with a branded alert; anything else is a neutral inline failure.
+   */
   function showAuthError(code: string | null | undefined) {
     const normalized = normalizeAuthErrorCode(code);
-    if (SIGNUP_ALERT_CODES.has(normalized)) {
+    if (INVITE_REFUSAL_CODES.has(normalized)) {
+      setRefusal(getAuthErrorMessage(normalized));
+    } else if (SIGNUP_ALERT_CODES.has(normalized)) {
       setAlert(getAuthErrorMessage(normalized));
     } else {
       setError(SIGN_UP_FAILED);
@@ -91,6 +100,8 @@ export function SignupForm({
       router.push("/dashboard");
     }
   }
+
+  if (refusal) return <InviteRefusal message={refusal} />;
 
   return (
     <div>

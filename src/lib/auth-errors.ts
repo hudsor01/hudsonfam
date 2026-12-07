@@ -14,14 +14,22 @@ export const AUTH_ERROR_CODES = {
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
 
 /**
+ * Invite refusals: the invite can no longer be used, so /signup swaps the form
+ * for the refusal view (alert plus Sign in link, UI-SPEC "Used / expired").
+ */
+export const INVITE_REFUSAL_CODES: ReadonlySet<string> = new Set<string>([
+  AUTH_ERROR_CODES.INVITE_REQUIRED,
+  AUTH_ERROR_CODES.INVITE_USED,
+  AUTH_ERROR_CODES.INVITE_EXPIRED,
+]);
+
+/**
  * Codes /signup renders as a branded alert. Any other code (Google's
  * `access_denied`, Better Auth's `state_mismatch`, ...) is an ordinary sign-up
  * failure, never the invite-only refusal: the visitor already holds an invite.
  */
 export const SIGNUP_ALERT_CODES: ReadonlySet<string> = new Set<string>([
-  AUTH_ERROR_CODES.INVITE_REQUIRED,
-  AUTH_ERROR_CODES.INVITE_USED,
-  AUTH_ERROR_CODES.INVITE_EXPIRED,
+  ...INVITE_REFUSAL_CODES,
   AUTH_ERROR_CODES.INVITE_EMAIL_MISMATCH,
   AUTH_ERROR_CODES.BANNED_USER,
 ]);

@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { AUTH_ERROR_CODES, getAuthErrorMessage } from "@/lib/auth-errors";
 import { classifyInvite } from "@/lib/invite";
-import { AuthAlert } from "../auth-alert";
+import { InviteRefusal } from "./invite-refusal";
 import { SignupForm } from "./signup-form";
 
 type SearchValue = string | string[] | undefined;
@@ -31,20 +30,7 @@ export default async function SignupPage({
           ? AUTH_ERROR_CODES.INVITE_EXPIRED
           : AUTH_ERROR_CODES.INVITE_REQUIRED;
 
-    return (
-      <div>
-        <h1 className="text-xl font-serif text-foreground mb-1">Join the Family</h1>
-        <div className="mt-4">
-          <AuthAlert message={getAuthErrorMessage(code)} />
-        </div>
-        <p className="text-xs text-text-dim text-center">
-          Already have an account?{" "}
-          <Link href="/login" className="text-primary hover:underline text-xs">
-            Sign in
-          </Link>
-        </p>
-      </div>
-    );
+    return <InviteRefusal message={getAuthErrorMessage(code)} />;
   }
 
   return (

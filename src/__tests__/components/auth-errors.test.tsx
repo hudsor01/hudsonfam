@@ -74,6 +74,15 @@ async function renderSignup(searchParams: { token?: string; error?: string }) {
   return render(await SignupPage({ searchParams: Promise.resolve(searchParams) }));
 }
 
+/** UI-SPEC /signup "Used / expired": alert plus Sign in link; form and Google button hidden. */
+function expectRefusalView() {
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
+  expect(screen.queryByRole('button', { name: 'Create Account' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Continue with Google/ })).not.toBeInTheDocument();
+  expect(screen.queryByPlaceholderText('Password')).not.toBeInTheDocument();
+}
+
 function fillAndSubmit(fields: Record<string, string>, submitName: string) {
   for (const [placeholder, value] of Object.entries(fields)) {
     fireEvent.change(screen.getByPlaceholderText(placeholder), { target: { value } });
@@ -276,6 +285,7 @@ describe('SignupForm', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.inviteUsed);
     expect(authMocks.social).not.toHaveBeenCalled();
+    expectRefusalView();
   });
 
   it('email: sets the invite cookie, then signs up with name, invite email, and password', async () => {
@@ -301,6 +311,33 @@ describe('SignupForm', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.inviteExpired);
     expect(authMocks.signUpEmail).not.toHaveBeenCalled();
+    expectRefusalView();
+  });
+
+  it.each([
+    ['INVITE_USED', AUTH_COPY.inviteUsed],
+    ['INVITE_EXPIRED', AUTH_COPY.inviteExpired],
+    ['INVITE_REQUIRED', AUTH_COPY.inviteOnly],
+  ])(
+    'email: auth hook refusal %s after load swaps the form for the refusal view',
+    async (code, copy) => {
+      authMocks.signUpEmail.mockResolvedValue({ data: null, error: { code, message: code } });
+      render(<SignupForm {...props} />);
+      fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(copy);
+      expectRefusalView();
+      expect(nav.push).not.toHaveBeenCalled();
+    },
+  );
+
+  it('startInviteSignup INVITE_REQUIRED (invite revoked) shows the generic refusal view', async () => {
+    startInviteSignup.mockResolvedValue({ ok: false, code: 'INVITE_REQUIRED' });
+    render(<SignupForm {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.inviteOnly);
+    expectRefusalView();
   });
 
   it('email: INVITE_EMAIL_MISMATCH shows the wrong-email alert and keeps the form', async () => {
