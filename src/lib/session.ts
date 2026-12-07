@@ -1,4 +1,5 @@
 import { auth, Session } from "@/lib/auth";
+import prisma from "@/lib/prisma";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -13,6 +14,13 @@ export async function requireSession(): Promise<Session> {
   const session = await getSession();
   if (!session) {
     redirect("/login");
+  }
+  // D-14/D-15: defense in depth for any residual session of a banned user.
+  // A Server Component cannot clear cookies; deleting the rows is enough
+  // because cookieCache is off (41-01), so the next request finds no session.
+  if ((session.user as { banned?: boolean | null }).banned === true) {
+    await prisma.session.deleteMany({ where: { userId: session.user.id } });
+    redirect("/login?reason=banned");
   }
   return session;
 }
