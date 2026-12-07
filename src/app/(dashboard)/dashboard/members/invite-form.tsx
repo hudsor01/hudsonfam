@@ -3,36 +3,54 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { createInvite } from "@/lib/dashboard-actions";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { actionErrorMessage, INVITE_EMAIL_ERROR } from "@/lib/action-result";
+import { useZodForm } from "@/lib/form-utils";
+import { inviteFormSchema } from "@/lib/schemas";
+import { Input } from "@/components/ui/input";
+
+const FALLBACK = "Failed to create invite";
 
 export function InviteForm() {
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState("member");
   const [inviteLink, setInviteLink] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const form = useZodForm({
+    defaultValues: { email: "" },
+    schema: inviteFormSchema,
+  });
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    e.stopPropagation();
+
+    const parsed = inviteFormSchema.safeParse(form.state.values);
+    if (!parsed.success) {
+      form.handleSubmit();
+      return;
+    }
+
     setLoading(true);
     setInviteLink("");
 
+    // D-10: invites always grant member; no role field is sent.
     const formData = new FormData();
-    if (email) formData.set("email", email);
-    formData.set("role", role);
+    formData.set("email", parsed.data.email);
 
-    const token = await createInvite(formData);
-    const link = `${window.location.origin}/signup?token=${token}`;
-    setInviteLink(link);
-    setLoading(false);
-    setEmail("");
-    toast.success("Invite created");
+    try {
+      const result = await createInvite(formData);
+      if (!result.ok) {
+        toast.error(actionErrorMessage(result.error, FALLBACK));
+        return;
+      }
+      setInviteLink(`${window.location.origin}/signup?token=${result.token}`);
+      form.reset();
+      toast.success("Invite created");
+    } catch {
+      toast.error(FALLBACK);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleCopy() {
@@ -44,36 +62,51 @@ export function InviteForm() {
 
   return (
     <div>
-      <form onSubmit={handleSubmit} className="flex items-end gap-3">
-        <div className="flex-1">
-          <label className="text-xs text-muted-foreground mb-1 block">Email (optional)</label>
-          <input
-            type="email"
-            placeholder="family@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-text-dim focus:outline-none focus:border-primary"
-          />
-        </div>
-        <div>
-          <label className="text-xs text-muted-foreground mb-1 block">Role</label>
-          <Select value={role} onValueChange={setRole}>
-            <SelectTrigger className="w-[110px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="member">Member</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <button
-          type="submit"
-          disabled={loading}
-          className="bg-accent text-accent-foreground rounded-lg px-4 py-2 text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50"
-        >
-          {loading ? "Creating..." : "Create Invite"}
-        </button>
+      <form onSubmit={handleSubmit} noValidate>
+        <form.Field name="email">
+          {(field) => {
+            const showError =
+              field.state.meta.errors.length > 0 &&
+              (field.state.meta.isBlurred || form.state.submissionAttempts > 0);
+            const isValid = inviteFormSchema.safeParse({ email: field.state.value }).success;
+
+            return (
+              <>
+                <div className="flex items-end gap-4">
+                  <div className="flex-1">
+                    <Input
+                      id="invite-email"
+                      label="Email"
+                      type="email"
+                      name="email"
+                      required
+                      autoComplete="off"
+                      placeholder="family@example.com"
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      onBlur={field.handleBlur}
+                      aria-invalid={showError || undefined}
+                      aria-describedby="invite-email-help"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading || !isValid}
+                    className="bg-accent text-accent-foreground rounded-lg px-4 py-2 text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50"
+                  >
+                    {loading ? "Creating..." : "Create Invite"}
+                  </button>
+                </div>
+                <div id="invite-email-help">
+                  {showError && (
+                    <p className="text-xs text-destructive mt-1">{INVITE_EMAIL_ERROR}</p>
+                  )}
+                  <p className="text-xs text-text-dim mt-1">{"They'll join as a member."}</p>
+                </div>
+              </>
+            );
+          }}
+        </form.Field>
       </form>
 
       {inviteLink && (

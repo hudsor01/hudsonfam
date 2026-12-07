@@ -10,7 +10,7 @@ import { MembersDataTable } from "./members-data-table";
 
 export default async function MembersPage() {
   await connection();
-  await requireRole(["owner"]);
+  const session = await requireRole(["owner"]);
 
   const [users, invites] = await Promise.all([
     prisma.user.findMany({
@@ -39,6 +39,7 @@ export default async function MembersPage() {
     role: user.role || "member",
     banned: user.banned || false,
     createdAt: user.createdAt.toISOString(),
+    isSelf: user.id === session.user.id,
   }));
 
   return (

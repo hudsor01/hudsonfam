@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { updateUserRole, banUser, unbanUser } from "@/lib/dashboard-actions";
+import { actionErrorMessage } from "@/lib/action-result";
 import {
   Select,
   SelectContent,
@@ -26,19 +27,30 @@ interface MemberActionsProps {
   userId: string;
   currentRole: string;
   isBanned: boolean;
+  isSelf: boolean;
 }
 
-export function MemberActions({ userId, currentRole, isBanned }: MemberActionsProps) {
+const ROLE_FALLBACK = "Failed to update role";
+const BAN_FALLBACK = "Failed to ban user";
+const UNBAN_FALLBACK = "Failed to unban user";
+
+// D-19: expected failures arrive as result codes mapped to UI-SPEC copy;
+// thrown errors show fixed fallbacks (production redacts their messages).
+export function MemberActions({ userId, currentRole, isBanned, isSelf }: MemberActionsProps) {
   const [loading, setLoading] = useState(false);
   const [banReason, setBanReason] = useState("");
 
   const handleRoleChange = async (newRole: string) => {
     setLoading(true);
     try {
-      await updateUserRole(userId, newRole);
+      const result = await updateUserRole(userId, newRole);
+      if (!result.ok) {
+        toast.error(actionErrorMessage(result.error, ROLE_FALLBACK));
+        return;
+      }
       toast.success(`Role updated to ${newRole}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update role");
+    } catch {
+      toast.error(ROLE_FALLBACK);
     } finally {
       setLoading(false);
     }
@@ -47,11 +59,15 @@ export function MemberActions({ userId, currentRole, isBanned }: MemberActionsPr
   const handleBan = async () => {
     setLoading(true);
     try {
-      await banUser(userId, banReason);
+      const result = await banUser(userId, banReason);
+      if (!result.ok) {
+        toast.error(actionErrorMessage(result.error, BAN_FALLBACK));
+        return;
+      }
       toast.success("User banned");
       setBanReason("");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to ban user");
+    } catch {
+      toast.error(BAN_FALLBACK);
     } finally {
       setLoading(false);
     }
@@ -60,17 +76,22 @@ export function MemberActions({ userId, currentRole, isBanned }: MemberActionsPr
   const handleUnban = async () => {
     setLoading(true);
     try {
-      await unbanUser(userId);
+      const result = await unbanUser(userId);
+      if (!result.ok) {
+        toast.error(actionErrorMessage(result.error, UNBAN_FALLBACK));
+        return;
+      }
       toast.success("User unbanned");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to unban user");
+    } catch {
+      toast.error(UNBAN_FALLBACK);
     } finally {
       setLoading(false);
     }
   };
 
-  if (currentRole === "owner") {
-    return null; // Cannot modify owner
+  // D-11: no controls for the owner account or the acting user's own row.
+  if (currentRole === "owner" || isSelf) {
+    return null;
   }
 
   return (
@@ -111,7 +132,7 @@ export function MemberActions({ userId, currentRole, isBanned }: MemberActionsPr
             <AlertDialogHeader>
               <AlertDialogTitle>Ban this user?</AlertDialogTitle>
               <AlertDialogDescription>
-                This will prevent the user from accessing the site. You can unban them later.
+                This will prevent the user from accessing the site. You can unban them later. They will be signed out immediately.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="space-y-1.5">
