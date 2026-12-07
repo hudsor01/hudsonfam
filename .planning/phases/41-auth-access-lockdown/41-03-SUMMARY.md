@@ -130,3 +130,21 @@ None. Google sign-up through the invite cookie (SameSite=Lax, path=/api/auth sur
 `npm test` (24 files, 460 tests), `npm run lint`, and `npm run typecheck` all pass.
 
 ## Self-Check: PASSED
+
+## Review Fixes
+
+Four findings from independent review were checked against the code. All four were real; the first two describe the same bug.
+
+### Fixed
+
+1. **OAuth errors on a valid invite showed "Ask Richard for an invite"** (findings 1 and 2, `383c8c5`). Google's `access_denied` (and `state_mismatch`, `invalid_code`, `unable_to_get_user_info`) came back to `/signup?token=<valid>&error=...` and went through `getAuthErrorMessage`, which falls back to the invite-only copy for unknown codes. New `SIGNUP_ALERT_CODES` in `src/lib/auth-errors.ts` (invite codes plus `BANNED_USER`) are now the only codes `/signup` turns into a branded alert. Any other code shows the neutral inline "Sign up failed" (UI-SPEC: generic server errors keep the neutral text). `SignupForm` now receives the raw code as `initialErrorCode` and does all the mapping itself. Tests: `it.each` over the four OAuth codes on a valid token (no alert, no invite-only copy, no raw code, form visible), plus unit tests for the code set.
+2. **Form stayed visible when the invite was refused after the page loaded** (finding 3, `c20a30d`). `INVITE_REFUSAL_CODES` (used, expired, required), whether they come from `startInviteSignup` or the auth hook's `signUp.email` error, now replace the form with the refusal view: alert plus Sign in link, with the form and Google button hidden (UI-SPEC "Used / expired"). The new `src/app/(auth)/signup/invite-refusal.tsx` holds that markup and is shared by the server page and the client form. A wrong-email error still keeps the form (UI-SPEC). Tests: an `expectRefusalView` helper checks the refusal view for Google and email refusals, for hook refusals of all three codes, and for a revoked invite (`INVITE_REQUIRED`).
+3. **`/api/invite/validate` disagreed with `classifyInvite`** (finding 4, `e5fe723`). The route now delegates to `classifyInvite`, so an abandoned reservation is valid there just as it is on `/signup` and in the hook. The route was kept rather than deleted, because 41-RESEARCH and 41-03-PLAN Task 1 say the GET route stays (threat T-41-20 is accepted). The response shape and error strings did not change. Tests: stale reservation is valid (email normalized), fresh reservation is reported as used, and an invite without an email is invalid.
+
+### Rejected
+
+None.
+
+### Gate after fixes
+
+`npm test` (24 files, 474 tests), `npm run lint`, and `npm run typecheck` all pass.
