@@ -34,8 +34,11 @@ model Collection {
   kind         String   @default("album") // "album" | "surface"
   coverPhotoId String?
   date         DateTime?
+  createdById  String?  // user id of the album creator; null = owner-created (surfaces, pre-migration rows)
   createdAt    DateTime @default(now())
   photos       CollectionPhoto[]
+
+  @@index([createdById])
 }
 
 model CollectionPhoto {

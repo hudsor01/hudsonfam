@@ -47,19 +47,54 @@
   --color-chart-4: oklch(0.65 0.18 30);
   --color-chart-5: oklch(0.60 0.16 300);
 
-  /* Photo-overlay tokens (theme-agnostic). A scrim sits over a photograph and
-     must stay dark with light text in BOTH light and dark mode — so these are
-     fixed values, never mapped through :root/.dark. Used by the memorial hero. */
+  /* Scrim tokens — fixed dark backdrop + light text for modal backdrops
+     (dialog, alert-dialog, sheet, drawer) and the photo lightbox. Used as
+     bg-overlay/<alpha> and text-overlay-foreground/<alpha>. */
   --color-overlay: #281e16; /* warm near-black scrim */
   --color-overlay-foreground: #fff7ec; /* warm white text on the scrim */
+
+  /* Third-party brand marks (theme-agnostic). Google's sign-in branding
+     guidelines require the official four-color "G" logo, so these are fixed
+     values, never mapped through :root. Used only by the Google sign-in button. */
+  --color-google-blue: #4285f4;
+  --color-google-green: #34a853;
+  --color-google-yellow: #fbbc05;
+  --color-google-red: #ea4335;
+
+  /* Shadows — warm, soft, tinted with --foreground (rgb 67 52 42), never
+     Tailwind's neutral black. Literal values live here (not behind a var()) so
+     Tailwind can still swap in a shadow color, e.g. `shadow-card shadow-primary/10`. */
+  --shadow-subtle: 0 1px 2px rgba(67, 52, 42, 0.06);
+  --shadow-card: 0 1px 3px rgba(67, 52, 42, 0.1), 0 1px 2px rgba(67, 52, 42, 0.06);
+  --shadow-elevated: 0 4px 12px rgba(67, 52, 42, 0.12), 0 2px 4px rgba(67, 52, 42, 0.08);
+  /* Memorial page (richard-hudson-sr): long, soft drop under the portrait and
+     under the sticky details panel. */
+  --shadow-portrait: 0 28px 70px -34px rgba(67, 52, 42, 0.55);
+  --shadow-panel: 0 16px 40px -28px rgba(67, 52, 42, 0.4);
+
+  /* Tailwind's default shadow scale is black-alpha. Vendored shadcn primitives
+     (button, input, popover, dropdown, dialog, sheet, ...) use shadow-xs/sm/md/lg,
+     so alias that scale onto the warm tokens above instead of editing every
+     primitive: xs/sm -> subtle, md -> card, lg/xl -> elevated. `shadow` (bare)
+     is v4's old shadow-sm. Aliased scale steps take no shadow color; use the
+     named token (shadow-card etc.) when a colored shadow is needed. */
+  --shadow: --theme(--shadow-subtle inline);
+  --shadow-2xs: --theme(--shadow-subtle inline);
+  --shadow-xs: --theme(--shadow-subtle inline);
+  --shadow-sm: --theme(--shadow-subtle inline);
+  --shadow-md: --theme(--shadow-card inline);
+  --shadow-lg: --theme(--shadow-elevated inline);
+  --shadow-xl: --theme(--shadow-elevated inline);
+  --shadow-2xl: --theme(--shadow-elevated inline);
+  --inset-shadow-2xs: inset 0 1px rgba(67, 52, 42, 0.05);
+  --inset-shadow-xs: inset 0 1px 1px rgba(67, 52, 42, 0.05);
+  --inset-shadow-sm: inset 0 2px 4px rgba(67, 52, 42, 0.05);
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
    Runtime theme mapping. Every semantic/custom color token is mapped to a
-   runtime CSS variable so the look switches by toggling the `.dark` class on
-   <html> (next-themes, attribute="class"). Utilities like bg-background /
-   text-foreground / bg-primary/10 re-resolve to whichever value `:root` or
-   `.dark` currently provides.
+   runtime CSS variable defined in `:root` below. Utilities like bg-background /
+   text-foreground / bg-primary/10 resolve to those variables.
    ─────────────────────────────────────────────────────────────────────────── */
 @theme inline {
   --color-background: var(--background);
@@ -96,12 +131,6 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-
-  /* Shadow utilities (shadow-card / shadow-elevated / shadow-subtle) — values
-     switch per theme via :root / .dark. */
-  --shadow-card: var(--shadow-card-value);
-  --shadow-elevated: var(--shadow-elevated-value);
-  --shadow-subtle: var(--shadow-subtle-value);
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -142,11 +171,50 @@
   --sidebar-accent-foreground: #43342a;
   --sidebar-border: #eadfce;
   --sidebar-ring: #c0673f;
+}
 
-  /* Warm, soft shadows */
-  --shadow-card-value: 0 1px 3px rgba(67, 52, 42, 0.1), 0 1px 2px rgba(67, 52, 42, 0.06);
-  --shadow-elevated-value: 0 4px 12px rgba(67, 52, 42, 0.12), 0 2px 4px rgba(67, 52, 42, 0.08);
-  --shadow-subtle-value: 0 1px 2px rgba(67, 52, 42, 0.06);
+/* ───────────────────────────────────────────────────────────────────────────
+   Base layer. Tailwind v4 preflight leaves borders and outlines at
+   currentColor, so a bare `border` / `border-r` / `outline-1` drew in the
+   element's text color (#43342a dark brown) — every shadcn primitive that
+   relies on this rule (outline Button, Popover, DropdownMenu, HoverCard,
+   Dialog, CommandInput, Sheet and Sidebar edges) leaked it. Default them to
+   the theme tokens instead. Explicit border-* / outline-* utilities live in
+   @layer utilities and still win.
+   ─────────────────────────────────────────────────────────────────────────── */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    @apply border-border;
+  }
+
+  /* Full-strength ring, NOT shadcn's ring/50: this color also paints the
+     browser's default :focus-visible ring on every custom link/button with no
+     focus classes of its own. --ring on --background is ~3.65:1 (WCAG 1.4.11
+     needs 3:1); the 50% mix was ~1.8:1. */
+  * {
+    @apply outline-ring;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  /* Terracotta text selection everywhere instead of the OS blue (ui/input.tsx
+     uses the same pair). A 20% tint keeps selected text at full --foreground
+     contrast; solid primary + primary-foreground is only ~4:1. */
+  ::selection {
+    @apply bg-primary/20 text-foreground;
+  }
+
+  /* v4 preflight resets buttons to the arrow cursor (v3 used pointer). */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* Radius scale (references base --radius) */

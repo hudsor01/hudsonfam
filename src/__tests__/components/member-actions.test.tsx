@@ -1,0 +1,214 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { createContext, useContext, type ReactNode } from 'react';
+
+// ---- mocks (hoisted) --------------------------------------------------------
+
+const actions = vi.hoisted(() => ({
+  updateUserRole: vi.fn(),
+  banUser: vi.fn(),
+  unbanUser: vi.fn(),
+  createInvite: vi.fn(),
+}));
+
+vi.mock('@/lib/dashboard-actions', () => actions);
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
+
+// Radix Select portals/pointer logic is not exercisable in happy-dom; a minimal
+// stand-in keeps the rendered options and onValueChange wiring observable.
+vi.mock('@/components/ui/select', () => {
+  const Ctx = createContext<(v: string) => void>(() => {});
+  return {
+    Select: ({ children, onValueChange }: { children: ReactNode; onValueChange: (v: string) => void }) => (
+      <Ctx.Provider value={onValueChange}>{children}</Ctx.Provider>
+    ),
+    SelectTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    SelectValue: () => null,
+    SelectContent: ({ children }: { children: ReactNode }) => <div role="listbox">{children}</div>,
+    SelectItem: function SelectItem({ value, children }: { value: string; children: ReactNode }) {
+      const onValueChange = useContext(Ctx);
+      return (
+        <div role="option" aria-selected={false} data-value={value} onClick={() => onValueChange(value)}>
+          {children}
+        </div>
+      );
+    },
+  };
+});
+
+import { MemberActions } from '@/app/(dashboard)/dashboard/members/member-actions';
+import { InviteForm } from '@/app/(dashboard)/dashboard/members/invite-form';
+
+function renderMember(props: Partial<React.ComponentProps<typeof MemberActions>> = {}) {
+  return render(
+    <MemberActions userId="target-1" currentRole="member" isBanned={false} isSelf={false} {...props} />
+  );
+}
+
+async function confirmBan() {
+  fireEvent.click(screen.getByRole('button', { name: 'Ban' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Ban User' }));
+}
+
+describe('MemberActions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('renders nothing for the owner row', () => {
+    const { container } = renderMember({ currentRole: 'owner' });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders nothing for the acting user's own row", () => {
+    const { container } = renderMember({ currentRole: 'admin', isSelf: true });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('offers only member and admin roles plus a Ban trigger for another member', () => {
+    renderMember();
+    const values = screen.getAllByRole('option').map((o) => o.getAttribute('data-value'));
+    expect(values).toEqual(['member', 'admin']);
+    expect(screen.getByRole('button', { name: 'Ban' })).toBeInTheDocument();
+  });
+
+  it('tells the owner the user will be signed out immediately', async () => {
+    renderMember();
+    fireEvent.click(screen.getByRole('button', { name: 'Ban' }));
+    expect(await screen.findByText(/They will be signed out immediately\./)).toBeInTheDocument();
+  });
+
+  it('maps a returned OWNER_ACCOUNT_LOCKED code to UI-SPEC copy', async () => {
+    actions.banUser.mockResolvedValue({ ok: false, error: 'OWNER_ACCOUNT_LOCKED' });
+    renderMember();
+    await confirmBan();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("The owner account can't be changed.")
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('shows the fixed fallback, never the thrown message, when banUser rejects', async () => {
+    actions.banUser.mockRejectedValue(new Error('secret internal detail'));
+    renderMember();
+    await confirmBan();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to ban user'));
+    expect(toast.error).not.toHaveBeenCalledWith('secret internal detail');
+  });
+
+  it('toasts success when a role change succeeds', async () => {
+    actions.updateUserRole.mockResolvedValue({ ok: true });
+    renderMember();
+    fireEvent.click(screen.getByRole('option', { name: 'admin' }));
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Role updated to admin'));
+    expect(actions.updateUserRole).toHaveBeenCalledWith('target-1', 'admin');
+  });
+
+  it('maps a returned SELF_ACCOUNT_LOCKED code on role change', async () => {
+    actions.updateUserRole.mockResolvedValue({ ok: false, error: 'SELF_ACCOUNT_LOCKED' });
+    renderMember();
+    fireEvent.click(screen.getByRole('option', { name: 'admin' }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("You can't change your own account.")
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('uses the unban fallback for an uncopied code', async () => {
+    actions.unbanUser.mockResolvedValue({ ok: false, error: 'NOT_FOUND' });
+    renderMember({ isBanned: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Unban' }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to unban user'));
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe('InviteForm', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  function typeEmail(value: string) {
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value } });
+  }
+
+  it('renders a required Email field, member helper, no role choice, and a disabled submit', () => {
+    render(<InviteForm />);
+
+    const input = screen.getByLabelText('Email');
+    expect(input).toBeRequired();
+    expect(input).toHaveAttribute('type', 'email');
+    expect(screen.queryByText(/\(optional\)/)).not.toBeInTheDocument();
+    expect(screen.getByText("They'll join as a member.")).toBeInTheDocument();
+    expect(screen.queryByText('Role')).not.toBeInTheDocument();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create Invite' })).toBeDisabled();
+  });
+
+  it('keeps the submit disabled for an invalid email', () => {
+    render(<InviteForm />);
+    typeEmail('not-an-email');
+    expect(screen.getByRole('button', { name: 'Create Invite' })).toBeDisabled();
+  });
+
+  it('shows the invite email copy when the server returns INVITE_EMAIL_INVALID', async () => {
+    actions.createInvite.mockResolvedValue({ ok: false, error: 'INVITE_EMAIL_INVALID' });
+    render(<InviteForm />);
+    typeEmail('kid@example.com');
+
+    const button = screen.getByRole('button', { name: 'Create Invite' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Enter the email address this invite is for.')
+    );
+    expect(screen.queryByText(/\/signup\?token=/)).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+
+    const sent = actions.createInvite.mock.calls[0][0] as FormData;
+    expect(sent.get('email')).toBe('kid@example.com');
+    expect(sent.has('role')).toBe(false);
+  });
+
+  it('renders the invite link and toasts on success', async () => {
+    actions.createInvite.mockResolvedValue({ ok: true, token: 'abc' });
+    render(<InviteForm />);
+    typeEmail('kid@example.com');
+
+    const button = screen.getByRole('button', { name: 'Create Invite' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+
+    expect(await screen.findByText(/\/signup\?token=abc/)).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith('Invite created');
+  });
+
+  it('shows the fixed fallback when createInvite rejects', async () => {
+    actions.createInvite.mockRejectedValue(new Error('boom'));
+    render(<InviteForm />);
+    typeEmail('kid@example.com');
+
+    const button = screen.getByRole('button', { name: 'Create Invite' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to create invite'));
+    expect(screen.queryByText(/\/signup\?token=/)).not.toBeInTheDocument();
+  });
+});

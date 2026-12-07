@@ -3,9 +3,13 @@ import prisma from "@/lib/prisma";
 import { connection } from "next/server";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
+import { requireRole } from "@/lib/session";
+import { actorFromSession } from "@/lib/permissions";
 
 export default async function CollectionsPage() {
   await connection();
+  const session = await requireRole(["owner", "admin", "member"]);
+  const actor = actorFromSession(session);
   const collections = await prisma.collection.findMany({
     orderBy: { createdAt: "desc" },
     include: {
@@ -60,7 +64,7 @@ export default async function CollectionsPage() {
         </div>
       )}
 
-      {surfaceCollections.length > 0 && (
+      {actor.role === "owner" && surfaceCollections.length > 0 && (
         <div className="mt-10">
           <h2 className="text-xs font-sans font-semibold tracking-[3px] text-primary uppercase mb-4">
             Site Surfaces

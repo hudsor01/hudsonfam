@@ -14,6 +14,7 @@ export const prismaMock = {
     findUnique: vi.fn(),
     findMany: vi.fn(),
     create: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
   },
   user: {
@@ -46,6 +47,9 @@ export const prismaMock = {
     delete: vi.fn(),
     deleteMany: vi.fn(),
     count: vi.fn(),
+  },
+  session: {
+    deleteMany: vi.fn(),
   },
   $transaction: vi.fn(),
   $disconnect: vi.fn(),

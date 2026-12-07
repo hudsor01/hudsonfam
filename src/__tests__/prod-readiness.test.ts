@@ -284,7 +284,7 @@ describe('Auth -- Invite Token Flow', () => {
 
     expect(body.valid).toBe(true);
     expect(body.email).toBe('test@test.com');
-    expect(body.role).toBe('member');
+    expect(body).not.toHaveProperty('role');
   });
 
   it('expired invite token returns valid: false', async () => {

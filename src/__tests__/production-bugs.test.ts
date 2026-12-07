@@ -215,7 +215,7 @@ describe('Invite token security', () => {
 
     expect(body.valid).toBe(true);
     expect(body.email).toBe('test@test.com');
-    expect(body.role).toBe('member');
+    expect(body).not.toHaveProperty('role');
   });
 
   it('rejects already-used token even if not expired', async () => {
@@ -290,7 +290,7 @@ describe('Invite token security', () => {
 
 describe('Photo upload validation', () => {
   // We test the validation logic from the route file via imports.
-  // Since the POST handler uses auth.api.getSession directly, we test
+  // The POST handler resolves its session via @/lib/session helpers; we test
   // the validation constants and logic patterns.
 
   it('ALLOWED_TYPES list covers common image formats', () => {

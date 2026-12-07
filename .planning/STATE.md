@@ -1,33 +1,33 @@
 ---
 gsd_state_version: 1.0
-milestone: v6.0
-milestone_name: — Photo Management Overhaul
-status: Awaiting next milestone
-last_updated: "2026-06-27T19:12:17.889Z"
-last_activity: 2026-06-27 — Milestone v6.0 completed and archived
+milestone: v7.0
+milestone_name: Security & Dependency Hardening
+status: executing
+last_updated: "2026-12-07T15:30:57.897Z"
+last_activity: 2026-12-07 -- Completed 41-07-PLAN.md
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 8
-  completed_plans: 8
-  percent: 100
+  total_phases: 9
+  completed_phases: 0
+  total_plans: 9
+  completed_plans: 7
+  percent: 0
 ---
 
 # State
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-06-03)
+See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Milestone complete
+**Current focus:** Phase 41 — Auth & Access Lockdown
 
 ## Current Position
 
-Phase: Milestone v6.0 complete
-Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-06-27 — Milestone v6.0 completed and archived
+Phase: 41 (Auth & Access Lockdown) — EXECUTING
+Plan: 8 of 9
+Status: Ready to execute
+Last activity: 2026-12-07 -- Completed 41-07-PLAN.md (album page gated by canMutateCollection with read-only grid fallback, surfaces-by-id owner-only, owner-only Delete Collection and Site Surfaces, member picker filtered to own uploads, ActionResult codes in grid/picker/delete/collection form)
 
 ## What's Done
 
@@ -37,12 +37,13 @@ Last activity: 2026-06-27 — Milestone v6.0 completed and archived
 
 ## What's Next
 
-Plan Phase 37: Data Model & Actions Foundation
+Plan Phase 41: Auth & Access Lockdown (`/gsd:plan-phase 41`)
 
-- Single-collection enforcement in server actions
-- "All Photos" = no-collectionId query
-- `featured` surface collection (kind=surface, mirrors memorial pattern)
-- Bulk `published=true` migration for existing photos; upload default flip
+- Server-enforced invite-only signup (API + Google OAuth), atomic invite consumption
+- Block Better Auth admin-plugin escalation; owner-only surface collections
+- Role validation, session revocation on ban/demote, placeholder XSS fix
+
+v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45 Account/email -> 46 Remaining deps -> 47 Data integrity -> 48 Tests/CI/automation -> 49 A11y/alt text/monitoring/docs
 
 ## Deferred Items
 
@@ -64,10 +65,29 @@ Plan Phase 37: Data Model & Actions Foundation
 - Publish toggle removed from dashboard UI; `published` column kept as always-true plumbing
 - Filenames/titles hidden on all public surfaces; no rename/edit UI needed (owner confirmed)
 
+## Key Decisions (v7.0)
+
+- 41-01: Better Auth hook logic lives in `src/lib/auth-hooks.ts` (exports `HookCtx`); `auth.ts` casts ctx at the wiring site
+- 41-01: Invite claim is a reservation (`usedAt`) via one conditional `updateMany`, finalized (`usedById`) in the after hook; reclaimable after 5 min
+- 41-01: All `/admin/*` Better Auth endpoints blocked for every caller; server code must use Prisma directly for ban/role/session ops
+- 41-01: `session.cookieCache` removed; `onAPIError.errorURL` = `/login`; owner bypass/promotion requires `emailVerified === true`
+- 41-02: Server actions return `ActionResult` codes for expected failures (D-19); clients map via `actionErrorMessage(code, fallback)`; NOT_FOUND/INVALID_INPUT use the caller's fallback copy
+- 41-02: Permission predicates are pure in `src/lib/permissions.ts`; surfaces owner-only, members own-album/own-photo only, `createdById` null = owner-created
+- 41-02: Migration `20261206210000_add_collection_created_by` hand-authored and UNAPPLIED — owner applies in 41-08 before deploy
+- 41-03: `/signup` classifies the invite server-side (read-only); `startInviteSignup` server action sets `hf_invite` right before `signUp.email` / `signIn.social`
+- 41-03: Auth pages render only `AUTH_COPY` via `AuthAlert`; raw `?error=` values and Better Auth messages are never displayed; `/login?reason=banned` + `BANNED_USER` show banned copy
+- 41-04: Every role change and ban runs `$transaction([user.update, session.deleteMany])`; `requireSession` deletes a banned user's sessions and redirects `/login?reason=banned`
+- 41-04: `checkManageableUser` (NOT_FOUND / SELF_ACCOUNT_LOCKED / OWNER_ACCOUNT_LOCKED) precedes every member write; roles limited to member/admin; invites email-bound, lower-cased, always member
+- 41-05: `POST /api/photos` runs banned (403) -> `canMutateCollection` (403) -> Featured cap (409) before the buffer read and `processImage`; route handlers return UI-SPEC copy strings in `{ error }`, not ActionResult codes
+- 41-05: Placeholder SVG `GET()` takes no arguments and returns constant markup (`--muted`/`--text-dim` hex) with nosniff + `default-src 'none'; style-src 'unsafe-inline'; sandbox`
+- 41-06: Photo dropdown is driven by pure `buildPhotoMenu` (photos/photo-menu.ts); the server page pre-filters collections per photo with `canAddPhotoToCollection` and passes `deleteAction` only when `canDeletePhoto`; Manage Featured link owner-only
+- 41-06: Radix DropdownMenu tests under happy-dom: open the root with `pointerDown` only (adding Enter toggles it closed), open sub-menus with `keyDown ArrowRight` on the sub-trigger
+- 41-07: Album page computes `canManage = canMutateCollection(actor, collection)`; non-managers get `SortablePhotoGrid readOnly` (controls removed from DOM), no form/picker; surfaces reached by id call `requireRole(["owner"])`; Delete Collection and Site Surfaces list owner-only; member picker library filtered to `uploadedById === actor.id`
+
 ## Blockers
 
 (none)
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd:new-milestone
+- Review roadmap, then /gsd:plan-phase 41

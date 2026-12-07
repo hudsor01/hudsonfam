@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import type { Readable } from "stream";
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getActiveSession } from "@/lib/session";
 import { resolveImageKey, getS3Client } from "@/lib/images";
 
 // Processed images are always served as WebP; used as the fallback when the
@@ -22,7 +21,7 @@ const DEFAULT_CONTENT_TYPE = "image/webp";
  *   - public, max-age=86400 for originals
  *
  * Auth: photos with `published: true` are public; unpublished photos
- *   require an authenticated session.
+ *   require an authenticated, non-banned session.
  *
  * Graceful degradation (CLOUD-03): if the R2 object is missing (NoSuchKey / 404),
  * returns a 307 redirect to /api/images/placeholder/{photoId} — which serves an
@@ -59,7 +58,8 @@ export async function GET(
   }
 
   // Auth check: photos with published=true are public; unpublished photos
-  // require an authenticated session.
+  // require an authenticated session. A banned user's residual session is
+  // treated as no session (and revoked) via getActiveSession (D-14/D-15).
   //
   // INTENTIONAL DESIGN (single-trusted-family model): this gate is
   // authentication-only, not per-user authorization. Any logged-in family
@@ -69,9 +69,7 @@ export async function GET(
   const requiresAuth = !photo.published;
 
   if (requiresAuth) {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
+    const session = await getActiveSession();
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }

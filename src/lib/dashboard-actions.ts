@@ -4,37 +4,78 @@ import { requireRole } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import { deleteImageFiles } from "@/lib/images";
 import { revalidatePath } from "next/cache";
+import { actionOk, actionError } from "@/lib/action-result";
+import type { ActionResult, ActionErrorCode } from "@/lib/action-result";
+import { inviteFormSchema, memberRoleSchema } from "@/lib/schemas";
 
 // --------------- Members (owner-only) ---------------
+// D-19: expected failures return a fixed code (production redacts thrown
+// server-action messages); unexpected failures and requireRole still throw.
 
-export async function updateUserRole(userId: string, role: string) {
-  await requireRole(["owner"]);
-  await prisma.user.update({
+async function checkManageableUser(
+  actorId: string,
+  userId: string
+): Promise<ActionErrorCode | null> {
+  const target = await prisma.user.findUnique({
     where: { id: userId },
-    data: { role },
+    select: { id: true, role: true },
   });
-  revalidatePath("/dashboard/members");
+  if (!target) return "NOT_FOUND";
+  if (userId === actorId) return "SELF_ACCOUNT_LOCKED";
+  if (target.role === "owner") return "OWNER_ACCOUNT_LOCKED";
+  return null;
 }
 
-export async function banUser(userId: string, reason: string) {
-  await requireRole(["owner"]);
-  await prisma.user.update({
-    where: { id: userId },
-    data: { banned: true, banReason: reason || null },
-  });
+export async function updateUserRole(userId: string, role: string): Promise<ActionResult> {
+  const session = await requireRole(["owner"]);
+  const parsed = memberRoleSchema.safeParse(role);
+  if (!parsed.success) return actionError("INVALID_INPUT");
+
+  const denied = await checkManageableUser(session.user.id, userId);
+  if (denied) return actionError(denied);
+
+  // D-14/D-15: revoke on every role change so a demotion takes effect immediately.
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: userId },
+      data: { role: parsed.data },
+    }),
+    prisma.session.deleteMany({ where: { userId } }),
+  ]);
   revalidatePath("/dashboard/members");
+  return actionOk();
 }
 
-export async function unbanUser(userId: string) {
-  await requireRole(["owner"]);
+export async function banUser(userId: string, reason: string): Promise<ActionResult> {
+  const session = await requireRole(["owner"]);
+  const denied = await checkManageableUser(session.user.id, userId);
+  if (denied) return actionError(denied);
+
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: userId },
+      data: { banned: true, banReason: reason || null },
+    }),
+    prisma.session.deleteMany({ where: { userId } }),
+  ]);
+  revalidatePath("/dashboard/members");
+  return actionOk();
+}
+
+export async function unbanUser(userId: string): Promise<ActionResult> {
+  const session = await requireRole(["owner"]);
+  const denied = await checkManageableUser(session.user.id, userId);
+  if (denied) return actionError(denied);
+
   await prisma.user.update({
     where: { id: userId },
     data: { banned: false, banReason: null, banExpires: null },
   });
   revalidatePath("/dashboard/members");
+  return actionOk();
 }
 
-export async function deletePhoto(id: string) {
+export async function deletePhoto(id: string): Promise<ActionResult> {
   await requireRole(["owner", "admin"]);
 
   // Read paths before deletion so we can clean R2 objects
@@ -42,26 +83,29 @@ export async function deletePhoto(id: string) {
     where: { id },
     select: { originalPath: true, thumbnailPath: true },
   });
+  if (!photo) return actionError("NOT_FOUND");
 
   await prisma.photo.delete({ where: { id } });
 
   // Delete R2 objects after the DB row is gone (best-effort; missing keys are silently ignored)
-  if (photo?.originalPath) {
+  if (photo.originalPath) {
     await deleteImageFiles(id, photo.originalPath);
   }
 
   revalidatePath("/dashboard/photos");
   revalidatePath("/photos");
+  return actionOk();
 }
 
 // --------------- Invites ---------------
 
-export async function createInvite(formData: FormData) {
+export async function createInvite(
+  formData: FormData
+): Promise<ActionResult<{ token: string }>> {
   const session = await requireRole(["owner"]);
-  const email = formData.get("email") as string | null;
-  const rawRole = formData.get("role") as string | null;
-  const allowedRoles = ["member", "admin"];
-  const role = rawRole && allowedRoles.includes(rawRole) ? rawRole : "member";
+  // D-03/D-10: email required; invites always grant member (any role field is ignored).
+  const parsed = inviteFormSchema.safeParse({ email: formData.get("email") ?? "" });
+  if (!parsed.success) return actionError("INVITE_EMAIL_INVALID");
 
   const token = crypto.randomUUID();
   const expiresAt = new Date();
@@ -70,15 +114,15 @@ export async function createInvite(formData: FormData) {
   await prisma.inviteToken.create({
     data: {
       token,
-      email: email || null,
-      role,
+      email: parsed.data.email.toLowerCase(),
+      role: "member",
       expiresAt,
       createdBy: session.user.id,
     },
   });
 
   revalidatePath("/dashboard/members");
-  return token;
+  return actionOk({ token });
 }
 
 export async function deleteInvite(id: string) {

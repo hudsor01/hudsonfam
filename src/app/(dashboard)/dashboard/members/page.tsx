@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
+import { pendingInviteWhere } from "@/lib/invite";
 import { connection } from "next/server";
 import { SectionHeader } from "@/components/ui/section-header";
 import { DashboardBreadcrumbs } from "@/components/dashboard/breadcrumbs";
@@ -9,7 +10,7 @@ import { MembersDataTable } from "./members-data-table";
 
 export default async function MembersPage() {
   await connection();
-  await requireRole(["owner"]);
+  const session = await requireRole(["owner"]);
 
   const [users, invites] = await Promise.all([
     prisma.user.findMany({
@@ -26,7 +27,7 @@ export default async function MembersPage() {
       },
     }),
     prisma.inviteToken.findMany({
-      where: { usedAt: null, expiresAt: { gt: new Date() } },
+      where: pendingInviteWhere(),
       orderBy: { createdAt: "desc" },
     }),
   ]);
@@ -38,6 +39,7 @@ export default async function MembersPage() {
     role: user.role || "member",
     banned: user.banned || false,
     createdAt: user.createdAt.toISOString(),
+    isSelf: user.id === session.user.id,
   }));
 
   return (

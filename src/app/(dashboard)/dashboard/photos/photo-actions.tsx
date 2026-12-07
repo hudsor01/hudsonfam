@@ -28,22 +28,27 @@ import {
   addPhotoToCollection,
   removePhotoFromCollection,
 } from "@/lib/collection-actions";
+import { actionErrorMessage, type ActionResult } from "@/lib/action-result";
+import type { Role } from "@/lib/permissions";
+import { buildPhotoMenu, type MenuCollection } from "./photo-menu";
 
-interface Collection {
-  id: string;
-  title: string;
-  kind: string;
-}
+const COLLECTION_FALLBACK = "Failed to update collection";
+const DELETE_FALLBACK = "Failed to delete";
 
 interface PhotoActionsProps {
   photoId: string;
-  collections: Collection[];
+  role: Role;
+  isPhotoOwner: boolean;
+  collections: MenuCollection[];
   memberCollectionIds: string[];
-  deleteAction: () => Promise<void>;
+  /** Passed only when the viewer may delete (owner/admin); omitted hides Delete. */
+  deleteAction?: () => Promise<ActionResult>;
 }
 
 export function PhotoActions({
   photoId,
+  role,
+  isPhotoOwner,
   collections,
   memberCollectionIds,
   deleteAction,
@@ -51,13 +56,27 @@ export function PhotoActions({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  const menu = buildPhotoMenu({
+    role,
+    isPhotoOwner,
+    collections,
+    canDelete: Boolean(deleteAction),
+  });
+
+  // D-19: read the returned result; thrown server-action messages are redacted
+  // in production, so failures always show fixed copy.
   async function handleDelete() {
+    if (!deleteAction) return;
     setLoading(true);
     try {
-      await deleteAction();
+      const result = await deleteAction();
+      if (!result.ok) {
+        toast.error(actionErrorMessage(result.error, DELETE_FALLBACK));
+        return;
+      }
       toast.success("Photo deleted");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to delete");
+    } catch {
+      toast.error(DELETE_FALLBACK);
     } finally {
       setLoading(false);
       setConfirmOpen(false);
@@ -66,21 +85,18 @@ export function PhotoActions({
 
   async function handleCollectionToggle(collectionId: string, isMember: boolean) {
     try {
-      if (isMember) {
-        await removePhotoFromCollection(collectionId, photoId);
-        toast.success("Removed from collection");
-      } else {
-        await addPhotoToCollection(collectionId, photoId);
-        toast.success("Added to collection");
+      const result = isMember
+        ? await removePhotoFromCollection(collectionId, photoId)
+        : await addPhotoToCollection(collectionId, photoId);
+      if (!result.ok) {
+        toast.error(actionErrorMessage(result.error, COLLECTION_FALLBACK));
+        return;
       }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update collection");
+      toast.success(isMember ? "Removed from collection" : "Added to collection");
+    } catch {
+      toast.error(COLLECTION_FALLBACK);
     }
   }
-
-  // Surface collections first, then alphabetical within each group
-  const surfaceCollections = collections.filter((c) => c.kind === "surface");
-  const albumCollections = collections.filter((c) => c.kind !== "surface");
 
   return (
     <>
@@ -99,14 +115,15 @@ export function PhotoActions({
             <ExternalLink className="size-4" />
             View Full Size
           </DropdownMenuItem>
-          {collections.length > 0 && (
+          {menu.showCollections && (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
                 <FolderPlus className="size-4" />
                 Add to collection
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent>
-                {surfaceCollections.map((c) => (
+                {/* Surface collections (owner only) first, then albums */}
+                {menu.surfaceItems.map((c) => (
                   <DropdownMenuCheckboxItem
                     key={c.id}
                     checked={memberCollectionIds.includes(c.id)}
@@ -114,14 +131,11 @@ export function PhotoActions({
                       handleCollectionToggle(c.id, memberCollectionIds.includes(c.id))
                     }
                   >
-                    {c.title}{" "}
-                    <span className="text-xs text-muted-foreground">(Memorial)</span>
+                    {c.title}
                   </DropdownMenuCheckboxItem>
                 ))}
-                {surfaceCollections.length > 0 && albumCollections.length > 0 && (
-                  <DropdownMenuSeparator />
-                )}
-                {albumCollections.map((c) => (
+                {menu.showSeparatorBetweenGroups && <DropdownMenuSeparator />}
+                {menu.albumItems.map((c) => (
                   <DropdownMenuCheckboxItem
                     key={c.id}
                     checked={memberCollectionIds.includes(c.id)}
@@ -135,33 +149,39 @@ export function PhotoActions({
               </DropdownMenuSubContent>
             </DropdownMenuSub>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => setConfirmOpen(true)}
-          >
-            <Trash2 className="size-4" />
-            Delete
-          </DropdownMenuItem>
+          {menu.showDelete && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setConfirmOpen(true)}
+              >
+                <Trash2 className="size-4" />
+                Delete
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete photo?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete this photo. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} disabled={loading}>
-              {loading ? "Deleting..." : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {menu.showDelete && (
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete photo?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently delete this photo. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDelete} disabled={loading}>
+                {loading ? "Deleting..." : "Delete"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   );
 }

@@ -188,7 +188,7 @@ export default async function RichardHudsonSrMemorialPage() {
         {heroPhoto ? (
           <div className="grid grid-cols-1 sm:grid-cols-[300px_1fr] lg:grid-cols-[380px_1fr] gap-8 sm:gap-10 lg:gap-14 items-center">
             {/* Portrait — full photo, no crop */}
-            <div className="relative w-full max-w-[320px] sm:max-w-none mx-auto aspect-[3/4] rounded-2xl overflow-hidden shadow-[0_28px_70px_-34px_rgba(67,52,42,0.55)] ring-1 ring-border/60">
+            <div className="relative w-full max-w-[320px] sm:max-w-none mx-auto aspect-[3/4] rounded-2xl overflow-hidden shadow-portrait ring-1 ring-border/60">
               <Image
                 src={`/api/images/${heroPhoto.photo.id}?size=medium`}
                 alt="Richard Hudson Sr."
@@ -218,7 +218,7 @@ export default async function RichardHudsonSrMemorialPage() {
         ) : (
           <div className="relative overflow-hidden">
             <div className="relative max-w-3xl mx-auto text-center px-5 py-16 sm:py-24">
-              <div className="size-20 rounded-full bg-linear-to-br/oklch from-accent/20 to-accent/5 border border-accent/20 flex items-center justify-center mx-auto mb-8">
+              <div className="size-20 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-8">
                 <span className="text-3xl font-serif text-accent">R</span>
               </div>
               <p className="text-xs tracking-[5px] text-accent/80 uppercase mb-4 font-sans">
@@ -296,7 +296,7 @@ export default async function RichardHudsonSrMemorialPage() {
 
           {/* Survived by his children */}
           <aside>
-            <div className="lg:sticky lg:top-8 bg-card border border-border rounded-2xl p-6 shadow-[0_16px_40px_-28px_rgba(67,52,42,0.4)]">
+            <div className="lg:sticky lg:top-8 bg-card border border-border rounded-2xl p-6 shadow-panel">
               <h2 className="text-xs font-sans font-semibold tracking-[4px] text-primary uppercase mb-5">
                 Survived by his children
               </h2>

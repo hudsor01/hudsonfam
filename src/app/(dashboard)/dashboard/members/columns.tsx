@@ -17,6 +17,7 @@ export type MemberRow = {
   role: string;
   banned: boolean;
   createdAt: string;
+  isSelf: boolean;
 };
 
 function getRoleVariant(role: string): BadgeVariant {
@@ -141,6 +142,7 @@ export const memberColumns: ColumnDef<MemberRow>[] = [
           userId={row.original.id}
           currentRole={row.original.role}
           isBanned={row.original.banned}
+          isSelf={row.original.isSelf}
         />
       </div>
     ),

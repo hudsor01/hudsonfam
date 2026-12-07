@@ -2,22 +2,31 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useZodForm } from "@/lib/form-utils";
 import { collectionFormSchema } from "@/lib/schemas";
+import { actionErrorMessage, type ActionResult } from "@/lib/action-result";
 
 interface CollectionFormProps {
-  action: (input: { title: string; description?: string }) => Promise<void>;
+  action: (input: { title: string; description?: string }) => Promise<ActionResult>;
   initial?: {
     title: string;
     description: string | null;
   };
+  /**
+   * Where to navigate after a successful save. The action must return a result
+   * rather than calling redirect(): a server-action redirect rejects the awaited
+   * client promise, which would land in the catch block as a false failure.
+   */
+  successHref?: string;
 }
 
-export function CollectionForm({ action, initial }: CollectionFormProps) {
+export function CollectionForm({ action, initial, successHref }: CollectionFormProps) {
+  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
@@ -41,15 +50,21 @@ export function CollectionForm({ action, initial }: CollectionFormProps) {
     setIsPending(true);
     try {
       const values = form.state.values;
-      await action({
+      const result = await action({
         title: values.title,
         description: values.description || undefined,
       });
+      if (!result.ok) {
+        const msg = actionErrorMessage(result.error, "Something went wrong");
+        setServerError(msg);
+        toast.error(msg);
+        return;
+      }
       toast.success(initial ? "Collection updated" : "Collection created");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Something went wrong";
-      setServerError(msg);
-      toast.error(msg);
+      if (successHref) router.push(successHref);
+    } catch {
+      setServerError("Something went wrong");
+      toast.error("Something went wrong");
     } finally {
       setIsPending(false);
     }

@@ -2,22 +2,41 @@
 
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
-const Toaster = ({ ...props }: ToasterProps) => {
+import { cn } from "@/lib/utils";
+
+const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="dark"
+      // Light-only site (globals.css). Colors map to the popover surface tokens,
+      // as in stock shadcn; success/error vars apply only with `richColors`.
+      theme="light"
       className="toaster group"
+      // sonner's own CSS is unlayered and hard-codes a black-alpha shadow and
+      // focus ring on every toast, beating any @layer utilities rule, so the
+      // warm shadow needs `!`. The ring composes into the same box-shadow via
+      // --tw-ring-shadow (the toast itself sets `outline: none`).
+      toastOptions={{
+        ...toastOptions,
+        classNames: {
+          ...toastOptions?.classNames,
+          toast: cn(
+            "shadow-elevated! focus-visible:ring-2 focus-visible:ring-ring",
+            toastOptions?.classNames?.toast,
+          ),
+        },
+      }}
       style={
         {
-          "--normal-bg": "oklch(0.20 0.02 258)",
-          "--normal-text": "oklch(0.94 0.02 80)",
-          "--normal-border": "oklch(0.28 0.02 256)",
-          "--success-bg": "oklch(0.20 0.02 258)",
-          "--success-text": "oklch(0.70 0.18 160)",
-          "--success-border": "oklch(0.35 0.10 160)",
-          "--error-bg": "oklch(0.20 0.02 258)",
-          "--error-text": "oklch(0.65 0.20 25)",
-          "--error-border": "oklch(0.35 0.12 25)",
+          "--normal-bg": "var(--popover)",
+          "--normal-text": "var(--popover-foreground)",
+          "--normal-border": "var(--border)",
+          "--success-bg": "var(--popover)",
+          "--success-text": "var(--success)",
+          "--success-border": "var(--border)",
+          "--error-bg": "var(--popover)",
+          "--error-text": "var(--destructive)",
+          "--error-border": "var(--border)",
+          "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
       {...props}

@@ -33,7 +33,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 
 **Shipped:** **v6.0 Photo Management Overhaul — closed 2026-06-27.** Owner-curated photos: a 3×3 featured homepage grid driven by a `featured` surface collection (dashboard manager with live preview + drag + capped add-from-library), collections as the single organizing unit (a photo lives in ≤1 collection; everything else is "All Photos"), public /photos = collection cards + All Photos, no rendered filenames, and no publish step (every upload is public). 12/12 REQs across 4 phases (37–40). Shipped to production + gated live-DB setup (featured + 3 starter collections seeded, "Moving to Dallas" removed keeping its photos, all photos visible); verified live. _(Prior: v5.0 Site Consolidation — closed 2026-06-03, tag `v5.0`.)_
 
-**Current milestone:** none active — ready to start the next milestone (`/gsd:new-milestone`).
+**Current milestone:** v7.0 Security & Dependency Hardening (started 2026-12-06) — see below.
 **Re-platform context:** K3s homelab offline indefinitely (flood; equipment in storage). Data is safe but disconnected — recoverable later via FUTURE-01.
 
 ## Last Milestone: v6.0 Photo Management Overhaul (shipped 2026-06-27)
@@ -63,9 +63,21 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 - **v5.0 (2026-06-03):** Blog + Family Updates pruned end-to-end (routes, MDX, `BlogPost`/`FamilyUpdate` models + migration, dashboard CRUD, redirects, prune-guard test) · recipes-first homepage · R2 photo pipeline fixed (album-less auth-gate D-01 data fix + `R2_ENDPOINT` normalization) · navbar/footer rebuilt to surviving IA (Home · Recipes · Photos · Events · In Memory) with active-route + a11y · quality gate (lint 0, 233 tests, build 1036 pages). 24/24 REQs (PRUNE/HOME/PHOTO/NAV/FOOT/DASH/QUAL). Shipped + verified live.
 - **v6.0 (2026-06-27):** Photo Management Overhaul — `featured` surface collection drives a 3×3 homepage grid curated from a dashboard manager (live preview + drag + max-9 add-from-library); collections are the single organizing unit (album-exclusive membership, "All Photos" = uncollected); public /photos = collection cards + All Photos; no rendered filenames; no publish step (all uploads public). 3 starter collections seeded, "Moving to Dallas" removed (photos kept). 12/12 REQs (FEAT/COLL/PHOTOS/VIS) across phases 37–40. Shipped + verified live. _(Note: the Events feature and the light/dark theme switcher were also removed in standalone work between v5.0 and v6.0; nav is now Home · Recipes · Photos · In Memory, light-only.)_
 
-## Next Milestone
+## Current Milestone: v7.0 Security & Dependency Hardening
 
-None defined. Run `/gsd:new-milestone` to scope the next one (questioning → research → requirements → roadmap).
+**Goal:** Close every issue found by the 2026-12-06 codebase audit (`.planning/v7.0-AUDIT.md` — 47 canonical issues: 1 critical, 6 high) and land every dependency version in the owner-edited `package.json` target manifest, without regressing the live site.
+
+**Target features:**
+- **Auth & access lockdown** — server-side invite-gated signup (atomic token consume, invite role/email applied), Better Auth admin-plugin endpoints locked to owner, owner-only surface collections (memorial/featured) incl. upload path + FEATURED_MAX, role/ban validation with session revocation, placeholder SVG XSS removed.
+- **Security dependency upgrades** — next 16.5.0, sharp 0.35.6, better-auth 1.7.29, zod 4.6.7, postcss 8.5.34; vulnerable `resolutions` pins removed; bun-only package-manager hygiene; working Renovate security automation + CI `bun audit` gate.
+- **Upload pipeline** — browser-side resize/re-encode before upload (fixes Vercel 4.5 MB limit + HEIC), magic-byte sniffing, pixel limits, single decode, per-user rate limit, EXIF `takenAt` actually extracted, atomic upload/delete.
+- **HTTP hardening & exposure** — site-wide security headers + Report-Only CSP, private caching for auth-gated photos, `published` filter on every public query, unused Image Optimizer disabled, raw recipe `_inbox` photos out of `public/`.
+- **Account lifecycle** — email verification + password reset via an email provider; OWNER_EMAIL promotion only on verified email; account linking; branded auth errors.
+- **Remaining dependency targets** — every minor/patch and major in `package.json` (react 19.3, radix-ui 1.8.3, prisma 7.10.1, @tanstack/react-table 9, vitest 5, msw 3, jest-dom 8, happy-dom 21, @types/node 26, eslint 10, TypeScript 7) landed one-per-plan, or explicitly deferred if peer deps still block; unused `motion`/`date-fns`/`@tanstack/zod-form-adapter` removed.
+- **Correctness & data integrity** — sortOrder collisions, dashboard pagination, collection form errors/slugs, FK + enum schema hygiene, surface collections seeded by migration, soft-delete, backup runbook, canonical host, `'use cache'` on public queries.
+- **Quality, a11y, tests, CI, docs** — behavioral tests for security-critical paths, build + `prisma validate` CI gates, token-only colors, TanStack Form everywhere, accessibility fixes, AI-generated photo alt text (SEED-002), hydration synthetic check (SEED-007), docs drift fixed.
+
+**Constraints:** `package.json` stays as the target manifest (owner directive) — each phase commits `package.json` + `bun.lock` together for the packages it lands; Aikido Safe Chain 48h min-age is never bypassed; bun is the only package manager. Owner decisions locked at scoping: remove unused `motion`/`date-fns`/`@tanstack/zod-form-adapter`; fix uploads with browser-side resize (not presigned R2).
 
 **Carried forward (FUTURE backlog):**
 - **FUTURE-01:** Restore homelab Postgres → migrate data into Neon once equipment is back online (data safe but disconnected).
@@ -97,6 +109,9 @@ None defined. Run `/gsd:new-milestone` to scope the next one (questioning → re
 - useMemo for derived state, not useEffect prop-to-state sync
 - Explicit timezone (America/Chicago) on all date formatters to prevent hydration mismatch
 - First registered user auto-promoted to owner via databaseHooks
+- **(v7.0)** Invite gate enforced server-side in Better Auth `databaseHooks.user.create.before` — never client-only
+- **(v7.0)** Unused deps are removed rather than upgraded (motion, date-fns, @tanstack/zod-form-adapter)
+- **(v7.0)** Uploads resized/re-encoded in the browser before POST to stay under Vercel's 4.5 MB body limit
 
 ## Evolution
 
@@ -114,4 +129,4 @@ This document evolves at phase transitions and milestone boundaries.
 3. Audit Out of Scope — reasons still valid?
 4. Update Context with current state
 
-Last updated: 2026-06-03 — v5.0 Site Consolidation & Navigation Redesign shipped (tag `v5.0`)
+Last updated: 2026-12-06 — v7.0 Security & Dependency Hardening started (audit-driven)

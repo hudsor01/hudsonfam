@@ -1,19 +1,31 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { admin } from "better-auth/plugins";
+import { admin, oAuthProxy } from "better-auth/plugins";
+import { createAuthMiddleware } from "better-auth/api";
 import prisma from "@/lib/prisma";
+import { resolveAuthOrigins } from "@/lib/auth-origins";
+import {
+  guardAuthPaths,
+  guardOAuthProxyCallback,
+  inviteFinalizeAfter,
+  inviteGateBefore,
+  ownerPromoteOnSession,
+  type HookCtx,
+} from "@/lib/auth-hooks";
+
+// Base URL + trusted origins per environment (D-20): production uses
+// PRODUCTION_URL (the apex, the one registered Google callback host) and the canonical apex/www
+// hosts; Vercel previews use their own branch alias / deployment host from
+// Vercel system env (no per-branch config); localhost is trusted only outside
+// production builds.
+const authOrigins = resolveAuthOrigins(process.env);
 
 export const auth = betterAuth({
-  baseURL: process.env.BETTER_AUTH_URL,
-  // Both the apex and www are valid origins (the non-canonical one 308-redirects
-  // to the canonical). Without this, better-auth only trusts baseURL's origin and
-  // rejects sign-in requests from the other host with a 403 on /api/auth/sign-in/*.
-  // localhost is dev-only — never a trusted origin in production.
-  trustedOrigins: [
-    "https://thehudsonfam.com",
-    "https://www.thehudsonfam.com",
-    ...(process.env.NODE_ENV !== "production" ? ["http://localhost:3000"] : []),
-  ],
+  baseURL: authOrigins.baseURL,
+  trustedOrigins: authOrigins.trustedOrigins,
+  // Production never serves /oauth-proxy-callback (404): it only forwards
+  // preview profiles from its /callback/:id hook.
+  disabledPaths: authOrigins.disabledPaths,
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, {
     provider: "postgresql",
@@ -31,19 +43,23 @@ export const auth = betterAuth({
     admin({
       defaultRole: "member",
     }),
+    // Preview Google sign-in goes through production's registered callback and
+    // back to the preview, where the account is created (so the hf_invite gate
+    // still runs there). Production skips the proxy for same-origin sign-ins.
+    // Production and previews must run the same Better Auth version: the
+    // state/profile encryption and hand-off path differ between 1.6 and 1.7.
+    ...(authOrigins.oAuthProxy
+      ? [oAuthProxy(authOrigins.oAuthProxyOptions)]
+      : []),
   ],
   databaseHooks: {
     user: {
       create: {
-        after: async (user) => {
-          const ownerEmail = process.env.OWNER_EMAIL;
-          if (ownerEmail && user.email === ownerEmail) {
-            await prisma.user.update({
-              where: { id: user.id },
-              data: { role: "owner" },
-            });
-          }
-        },
+        // Invite gate (AUTHZ-01/02): fires for email sign-up AND OAuth account
+        // creation; throws INVITE_* codes, forces role "member" (D-10).
+        before: (user, ctx) => inviteGateBefore(user, ctx as HookCtx),
+        // Records usedById on the claimed invite; promotes verified OWNER_EMAIL.
+        after: (user, ctx) => inviteFinalizeAfter(user, ctx as HookCtx),
       },
     },
     // Self-heal the owner role on sign-in too. The create hook above only fires
@@ -51,30 +67,34 @@ export const auth = betterAuth({
     // existed before OWNER_EMAIL was configured) links via OAuth without ever
     // running it, leaving the owner stuck as "member". This idempotent check
     // promotes on session creation, writing only when the role is actually wrong.
+    // Promotion requires emailVerified === true (D-16), so an email/password
+    // sign-up for OWNER_EMAIL can never claim the owner role.
     session: {
       create: {
         after: async (session) => {
-          const ownerEmail = process.env.OWNER_EMAIL;
-          if (!ownerEmail) return;
-          const u = await prisma.user.findUnique({
-            where: { id: session.userId },
-          });
-          if (u && u.email === ownerEmail && u.role !== "owner") {
-            await prisma.user.update({
-              where: { id: u.id },
-              data: { role: "owner" },
-            });
-          }
+          await ownerPromoteOnSession(session);
         },
       },
     },
   },
-  session: {
-    cookieCache: {
-      enabled: true,
-      maxAge: 5 * 60,
-    },
+  // Every /admin/* endpoint is disabled for every caller (D-12, AUTHZ-03); the
+  // admin plugin stays for its role/banned schema and BANNED_USER session block.
+  // /sign-up/email needs a valid invite for the submitted email before Better
+  // Auth's user-exists check runs (enumeration guard, T-41-05).
+  // /oauth-proxy-callback needs a pending OAuth state bound to this browser's
+  // signed state cookie (single use, no replay or login CSRF; D-20).
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      await guardOAuthProxyCallback(ctx);
+      await guardAuthPaths(ctx as HookCtx);
+    }),
   },
+  // OAuth callback errors land on the branded /login page, never /api/auth/error.
+  onAPIError: {
+    errorURL: "/login",
+  },
+  // No session cookie cache (D-15): every getSession hits the DB, so deleting
+  // session rows (ban / role change) takes effect on the next request.
 });
 
 export type Session = typeof auth.$Infer.Session;
