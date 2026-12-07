@@ -103,10 +103,20 @@ describe('dashboard-actions', () => {
 
   describe('deletePhoto', () => {
     it('deletes photo (owner/admin only)', async () => {
-      await deletePhoto('photo-1');
+      prismaMock.photo.findUnique.mockResolvedValue({ originalPath: null, thumbnailPath: null });
+
+      expect(await deletePhoto('photo-1')).toEqual({ ok: true });
 
       expect(mockRequireRole).toHaveBeenCalledWith(['owner', 'admin']);
       expect(prismaMock.photo.delete).toHaveBeenCalledWith({ where: { id: 'photo-1' } });
+    });
+
+    it('returns NOT_FOUND and deletes nothing when the photo is missing', async () => {
+      prismaMock.photo.findUnique.mockResolvedValue(null);
+
+      expect(await deletePhoto('missing')).toEqual({ ok: false, error: 'NOT_FOUND' });
+
+      expect(prismaMock.photo.delete).not.toHaveBeenCalled();
     });
   });
 
