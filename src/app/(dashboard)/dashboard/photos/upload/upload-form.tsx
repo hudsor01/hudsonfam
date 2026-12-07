@@ -16,7 +16,6 @@ import {
 interface Collection {
   id: string;
   title: string;
-  kind: string;
 }
 
 interface UploadResult {

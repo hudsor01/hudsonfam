@@ -18,7 +18,7 @@ export default async function UploadPage() {
   // The upload route re-checks the same rule server-side.
   const eligible = collections
     .filter((c) => canMutateCollection(actor, c))
-    .map(({ id, title, kind }) => ({ id, title, kind }));
+    .map(({ id, title }) => ({ id, title }));
 
   return (
     <div>
