@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-07T14:53:39.403Z"
-last_activity: 2026-12-07 -- Completed 41-02-PLAN.md
+last_updated: "2026-12-07T15:02:19.162Z"
+last_activity: 2026-12-07 -- Completed 41-03-PLAN.md
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 9
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 41 (Auth & Access Lockdown) — EXECUTING
-Plan: 3 of 9
+Plan: 4 of 9
 Status: Ready to execute
-Last activity: 2026-12-07 -- Completed 41-02-PLAN.md (collection ownership + ActionResult contract)
+Last activity: 2026-12-07 -- Completed 41-03-PLAN.md (invite cookie action, server /signup, branded /login alerts)
 
 ## What's Done
 
@@ -74,6 +74,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 41-02: Server actions return `ActionResult` codes for expected failures (D-19); clients map via `actionErrorMessage(code, fallback)`; NOT_FOUND/INVALID_INPUT use the caller's fallback copy
 - 41-02: Permission predicates are pure in `src/lib/permissions.ts`; surfaces owner-only, members own-album/own-photo only, `createdById` null = owner-created
 - 41-02: Migration `20261206210000_add_collection_created_by` hand-authored and UNAPPLIED — owner applies in 41-08 before deploy
+- 41-03: `/signup` classifies the invite server-side (read-only); `startInviteSignup` server action sets `hf_invite` right before `signUp.email` / `signIn.social`
+- 41-03: Auth pages render only `AUTH_COPY` via `AuthAlert`; raw `?error=` values and Better Auth messages are never displayed; `/login?reason=banned` + `BANNED_USER` show banned copy
 
 ## Blockers
 
