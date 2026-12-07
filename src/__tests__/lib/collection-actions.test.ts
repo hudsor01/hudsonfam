@@ -86,6 +86,16 @@ function useTransactionPassthrough() {
   );
 }
 
+// Authorization is only as good as the row it checks: pin the lookup to the
+// target collection id so a wrong-id lookup cannot pass against a fixture.
+function expectCollectionLookup(id: string) {
+  expect(prismaMock.collection.findUnique).toHaveBeenCalledTimes(1);
+  expect(prismaMock.collection.findUnique).toHaveBeenCalledWith({
+    where: { id },
+    select: { kind: true, slug: true, createdById: true },
+  });
+}
+
 function expectNoCollectionWrites() {
   expect(prismaMock.collectionPhoto.create).not.toHaveBeenCalled();
   expect(prismaMock.collectionPhoto.delete).not.toHaveBeenCalled();
@@ -735,6 +745,7 @@ describe('addPhotoToCollection — surface and ownership rules', () => {
     prismaMock.photo.findUnique.mockResolvedValue({ uploadedById: 'member-1' });
 
     expect(await addPhotoToCollection('mine', 'p1')).toEqual({ ok: true });
+    expectCollectionLookup('mine');
     expect(prismaMock.photo.findUnique).toHaveBeenCalledWith({
       where: { id: 'p1' },
       select: { uploadedById: true },
@@ -748,6 +759,7 @@ describe('addPhotoToCollection — surface and ownership rules', () => {
     prismaMock.photo.findUnique.mockResolvedValue({ uploadedById: 'member-1' });
 
     expect(await addPhotoToCollection('theirs', 'p1')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
+    expectCollectionLookup('theirs');
     expectNoCollectionWrites();
   });
 
@@ -818,6 +830,7 @@ describe('removePhotoFromCollection — surface and ownership rules', () => {
     prismaMock.collection.findUnique.mockResolvedValue(otherAlbum);
 
     expect(await removePhotoFromCollection('theirs', 'p1')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
+    expectCollectionLookup('theirs');
     expectNoCollectionWrites();
   });
 
@@ -826,6 +839,7 @@ describe('removePhotoFromCollection — surface and ownership rules', () => {
     prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
 
     expect(await removePhotoFromCollection('mine', 'p1')).toEqual({ ok: true });
+    expectCollectionLookup('mine');
     expect(prismaMock.collectionPhoto.delete).toHaveBeenCalledTimes(1);
   });
 
@@ -867,6 +881,7 @@ describe('setPhotoLayout — surface and ownership rules', () => {
     prismaMock.collection.findUnique.mockResolvedValue(otherAlbum);
 
     expect(await setPhotoLayout('theirs', 'p1', 'wide')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
+    expectCollectionLookup('theirs');
     expectNoCollectionWrites();
   });
 
@@ -875,6 +890,7 @@ describe('setPhotoLayout — surface and ownership rules', () => {
     prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
 
     expect(await setPhotoLayout('mine', 'p1', 'wide')).toEqual({ ok: true });
+    expectCollectionLookup('mine');
   });
 
   it('missing collection returns NOT_FOUND', async () => {
@@ -913,6 +929,7 @@ describe('reorderCollectionPhoto — surface, ownership, and membership rules', 
     prismaMock.collection.findUnique.mockResolvedValue(otherAlbum);
 
     expect(await reorderCollectionPhoto('theirs', ['pA'])).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
+    expectCollectionLookup('theirs');
     expectNoCollectionWrites();
   });
 
@@ -921,6 +938,7 @@ describe('reorderCollectionPhoto — surface, ownership, and membership rules', 
     prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
 
     expect(await reorderCollectionPhoto('mine', ['pA', 'pB'])).toEqual({ ok: true });
+    expectCollectionLookup('mine');
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
   });
 
@@ -1026,6 +1044,7 @@ describe('updateCollection — surface, ownership, and cover rules', () => {
     prismaMock.collection.findUnique.mockResolvedValue(otherAlbum);
 
     expect(await updateCollection('theirs', { title: 'Mine now' })).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
+    expectCollectionLookup('theirs');
     expectNoCollectionWrites();
   });
 
@@ -1042,6 +1061,7 @@ describe('updateCollection — surface, ownership, and cover rules', () => {
     prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
 
     expect(await updateCollection('mine', { title: 'Renamed' })).toEqual({ ok: true });
+    expectCollectionLookup('mine');
     expect(prismaMock.collection.update).toHaveBeenCalledTimes(1);
   });
 
