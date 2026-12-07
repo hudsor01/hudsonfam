@@ -4,6 +4,8 @@ import { requireRole } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import { deleteImageFiles } from "@/lib/images";
 import { revalidatePath } from "next/cache";
+import { actionOk, actionError } from "@/lib/action-result";
+import type { ActionResult } from "@/lib/action-result";
 
 // --------------- Members (owner-only) ---------------
 
@@ -34,7 +36,7 @@ export async function unbanUser(userId: string) {
   revalidatePath("/dashboard/members");
 }
 
-export async function deletePhoto(id: string) {
+export async function deletePhoto(id: string): Promise<ActionResult> {
   await requireRole(["owner", "admin"]);
 
   // Read paths before deletion so we can clean R2 objects
@@ -42,16 +44,18 @@ export async function deletePhoto(id: string) {
     where: { id },
     select: { originalPath: true, thumbnailPath: true },
   });
+  if (!photo) return actionError("NOT_FOUND");
 
   await prisma.photo.delete({ where: { id } });
 
   // Delete R2 objects after the DB row is gone (best-effort; missing keys are silently ignored)
-  if (photo?.originalPath) {
+  if (photo.originalPath) {
     await deleteImageFiles(id, photo.originalPath);
   }
 
   revalidatePath("/dashboard/photos");
   revalidatePath("/photos");
+  return actionOk();
 }
 
 // --------------- Invites ---------------
