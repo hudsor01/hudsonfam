@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useZodForm } from "@/lib/form-utils";
 import { collectionFormSchema } from "@/lib/schemas";
+import { actionErrorMessage, type ActionResult } from "@/lib/action-result";
 
 interface CollectionFormProps {
-  action: (input: { title: string; description?: string }) => Promise<void>;
+  action: (input: { title: string; description?: string }) => Promise<ActionResult>;
   initial?: {
     title: string;
     description: string | null;
@@ -41,15 +42,20 @@ export function CollectionForm({ action, initial }: CollectionFormProps) {
     setIsPending(true);
     try {
       const values = form.state.values;
-      await action({
+      const result = await action({
         title: values.title,
         description: values.description || undefined,
       });
+      if (!result.ok) {
+        const msg = actionErrorMessage(result.error, "Something went wrong");
+        setServerError(msg);
+        toast.error(msg);
+        return;
+      }
       toast.success(initial ? "Collection updated" : "Collection created");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Something went wrong";
-      setServerError(msg);
-      toast.error(msg);
+    } catch {
+      setServerError("Something went wrong");
+      toast.error("Something went wrong");
     } finally {
       setIsPending(false);
     }

@@ -3,11 +3,16 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { DashboardBreadcrumbs } from "@/components/dashboard/breadcrumbs";
 import { CollectionForm } from "../collection-form";
 import { createCollection } from "@/lib/collection-actions";
+import type { ActionResult } from "@/lib/action-result";
 
 export default function NewCollectionPage() {
-  async function handleCreate(input: { title: string; description?: string }) {
+  async function handleCreate(input: {
+    title: string;
+    description?: string;
+  }): Promise<ActionResult> {
     "use server";
-    await createCollection(input);
+    const result = await createCollection(input);
+    if (!result.ok) return result;
     redirect("/dashboard/photos/albums");
   }
 
