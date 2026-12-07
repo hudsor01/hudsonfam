@@ -6,7 +6,7 @@ status: planning
 last_updated: "2026-12-06T23:50:11.912Z"
 last_activity: 2026-12-06
 progress:
-  total_phases: 0
+  total_phases: 9
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,13 +20,13 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** v7.0 Security & Dependency Hardening — defining requirements
+**Current focus:** v7.0 Security & Dependency Hardening — roadmap created (phases 41-49)
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 41 (Auth & Access Lockdown) — not started
 Plan: —
-Status: Defining requirements
+Status: Roadmap created, ready to plan
 Last activity: 2026-12-06 — Milestone v7.0 started
 
 ## What's Done
@@ -37,12 +37,13 @@ Last activity: 2026-12-06 — Milestone v7.0 started
 
 ## What's Next
 
-Plan Phase 37: Data Model & Actions Foundation
+Plan Phase 41: Auth & Access Lockdown (`/gsd:plan-phase 41`)
 
-- Single-collection enforcement in server actions
-- "All Photos" = no-collectionId query
-- `featured` surface collection (kind=surface, mirrors memorial pattern)
-- Bulk `published=true` migration for existing photos; upload default flip
+- Server-enforced invite-only signup (API + Google OAuth), atomic invite consumption
+- Block Better Auth admin-plugin escalation; owner-only surface collections
+- Role validation, session revocation on ban/demote, placeholder XSS fix
+
+v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45 Account/email -> 46 Remaining deps -> 47 Data integrity -> 48 Tests/CI/automation -> 49 A11y/alt text/monitoring/docs
 
 ## Deferred Items
 
@@ -70,4 +71,4 @@ Plan Phase 37: Data Model & Actions Foundation
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd:new-milestone
+- Review roadmap, then /gsd:plan-phase 41

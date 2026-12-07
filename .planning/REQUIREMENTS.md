@@ -115,8 +115,69 @@ Deferred — tracked, not in this milestone.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| AUTHZ-01 | Phase 41 | Pending |
+| AUTHZ-02 | Phase 41 | Pending |
+| AUTHZ-03 | Phase 41 | Pending |
+| AUTHZ-04 | Phase 41 | Pending |
+| AUTHZ-05 | Phase 41 | Pending |
+| AUTHZ-06 | Phase 41 | Pending |
+| SEC-01 | Phase 41 | Pending |
+| DEPS-01 | Phase 42 | Pending |
+| DEPS-02 | Phase 42 | Pending |
+| DEPS-03 | Phase 42 | Pending |
+| DEPS-04 | Phase 42 | Pending |
+| DEPS-05 | Phase 42 | Pending |
+| SEC-05 | Phase 42 | Pending |
+| UPL-01 | Phase 43 | Pending |
+| UPL-02 | Phase 43 | Pending |
+| UPL-03 | Phase 43 | Pending |
+| UPL-04 | Phase 43 | Pending |
+| UPL-05 | Phase 43 | Pending |
+| UPL-06 | Phase 43 | Pending |
+| SEC-02 | Phase 44 | Pending |
+| SEC-03 | Phase 44 | Pending |
+| SEC-04 | Phase 44 | Pending |
+| SEC-06 | Phase 44 | Pending |
+| SEC-07 | Phase 44 | Pending |
+| AUTHZ-07 | Phase 44 | Pending |
+| AUTHZ-08 | Phase 44 | Pending |
+| ACCT-01 | Phase 45 | Pending |
+| ACCT-02 | Phase 45 | Pending |
+| ACCT-03 | Phase 45 | Pending |
+| ACCT-04 | Phase 45 | Pending |
+| DEPS-06 | Phase 46 | Pending |
+| DEPS-07 | Phase 46 | Pending |
+| DEPS-08 | Phase 46 | Pending |
+| DEPS-09 | Phase 46 | Pending |
+| DEPS-10 | Phase 46 | Pending |
+| DEPS-11 | Phase 46 | Pending |
+| DEPS-12 | Phase 46 | Pending |
+| DEPS-13 | Phase 46 | Pending |
+| DEPS-14 | Phase 46 | Pending |
+| DEPS-15 | Phase 46 | Pending |
+| DATA-01 | Phase 47 | Pending |
+| DATA-02 | Phase 47 | Pending |
+| DATA-03 | Phase 47 | Pending |
+| DATA-04 | Phase 47 | Pending |
+| DATA-05 | Phase 47 | Pending |
+| DATA-06 | Phase 47 | Pending |
+| DATA-07 | Phase 47 | Pending |
+| DATA-08 | Phase 47 | Pending |
+| DATA-09 | Phase 47 | Pending |
+| QUAL-01 | Phase 48 | Pending |
+| QUAL-02 | Phase 48 | Pending |
+| QUAL-03 | Phase 48 | Pending |
+| DEPS-16 | Phase 48 | Pending |
+| DEPS-17 | Phase 48 | Pending |
+| QUAL-04 | Phase 49 | Pending |
+| QUAL-05 | Phase 49 | Pending |
+| QUAL-06 | Phase 49 | Pending |
+| QUAL-07 | Phase 49 | Pending |
+| QUAL-08 | Phase 49 | Pending |
+| QUAL-09 | Phase 49 | Pending |
+| QUAL-10 | Phase 49 | Pending |
 
-_Filled by roadmapper._
+Coverage: 61/61 mapped, no orphans.
 
 ---
 *Requirements defined: 2026-12-06*
