@@ -52,6 +52,14 @@
      fixed values, never mapped through :root/.dark. Used by the memorial hero. */
   --color-overlay: #281e16; /* warm near-black scrim */
   --color-overlay-foreground: #fff7ec; /* warm white text on the scrim */
+
+  /* Third-party brand marks (theme-agnostic). Google's sign-in branding
+     guidelines require the official four-color "G" logo, so these are fixed
+     values, never mapped through :root. Used only by the Google sign-in button. */
+  --color-google-blue: #4285f4;
+  --color-google-green: #34a853;
+  --color-google-yellow: #fbbc05;
+  --color-google-red: #ea4335;
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
