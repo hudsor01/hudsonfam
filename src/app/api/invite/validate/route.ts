@@ -24,5 +24,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ valid: false, error: "Invite expired" });
   }
 
-  return NextResponse.json({ valid: true, email: invite.email, role: invite.role });
+  return NextResponse.json({ valid: true, email: invite.email });
 }
