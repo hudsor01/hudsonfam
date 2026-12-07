@@ -65,7 +65,7 @@ export default async function PhotosPage() {
         )}
         <a
           href="/dashboard/photos/upload"
-          className="text-sm text-white bg-primary hover:bg-primary/90 rounded-lg px-4 py-2 transition-colors"
+          className="text-sm text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg px-4 py-2 transition-colors"
         >
           Upload Photos
         </a>

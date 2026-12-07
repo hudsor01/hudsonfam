@@ -94,7 +94,7 @@ export default function Lightbox({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center"
+      className="fixed inset-0 z-50 bg-overlay/95 flex items-center justify-center"
       onClick={onClose}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
@@ -103,7 +103,7 @@ export default function Lightbox({
       {/* Close button */}
       <button
         onClick={onClose}
-        className="absolute top-4 right-4 z-10 text-white/70 hover:text-white transition-colors p-2"
+        className="absolute top-4 right-4 z-10 text-overlay-foreground/70 hover:text-overlay-foreground transition-colors p-2"
         aria-label="Close lightbox"
       >
         <svg
@@ -129,7 +129,7 @@ export default function Lightbox({
             e.stopPropagation();
             goPrev();
           }}
-          className="absolute left-4 top-1/2 -translate-y-1/2 z-10 text-white/70 hover:text-white transition-colors p-2"
+          className="absolute left-4 top-1/2 -translate-y-1/2 z-10 text-overlay-foreground/70 hover:text-overlay-foreground transition-colors p-2"
           aria-label="Previous photo"
         >
           <svg
@@ -155,7 +155,7 @@ export default function Lightbox({
             e.stopPropagation();
             goNext();
           }}
-          className="absolute right-4 top-1/2 -translate-y-1/2 z-10 text-white/70 hover:text-white transition-colors p-2"
+          className="absolute right-4 top-1/2 -translate-y-1/2 z-10 text-overlay-foreground/70 hover:text-overlay-foreground transition-colors p-2"
           aria-label="Next photo"
         >
           <svg
@@ -191,7 +191,7 @@ export default function Lightbox({
         />
 
         {/* Counter */}
-        <p className="text-white/40 text-xs mt-3">
+        <p className="text-overlay-foreground/40 text-xs mt-3">
           {currentIndex + 1} / {photos.length}
         </p>
       </div>

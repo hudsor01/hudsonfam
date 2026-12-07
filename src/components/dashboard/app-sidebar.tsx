@@ -63,7 +63,7 @@ export function AppSidebar({ navLinks, userName, userEmail, userRole }: AppSideb
     <Sidebar>
       <SidebarHeader>
         <div className="flex items-center gap-2.5 px-2 py-1.5">
-          <div className="size-8 rounded-md bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-white text-sm font-bold">
+          <div className="size-8 rounded-md bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center text-primary-foreground text-sm font-bold">
             H
           </div>
           <span className="text-foreground text-sm font-medium">Dashboard</span>

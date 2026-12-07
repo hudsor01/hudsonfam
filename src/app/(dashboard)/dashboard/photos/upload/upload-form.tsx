@@ -128,7 +128,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
           multiple
           accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
           onChange={handleFileChange}
-          className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-white hover:file:bg-primary/90 file:cursor-pointer"
+          className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer"
         />
         {files.length > 0 && (
           <p className="text-xs text-text-dim">
