@@ -22,7 +22,7 @@ export type UpdateFormValues = z.infer<typeof updateFormSchema>;
 
 // ─── Collection ───────────────────────────────────────────────────────────────
 export const collectionFormSchema = z.object({
-  title: z.string().min(1, "Title is required"),
+  title: z.string().trim().min(1, "Title is required"),
   description: z.string().optional(),
 });
 

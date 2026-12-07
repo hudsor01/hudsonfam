@@ -226,6 +226,10 @@ export async function updateCollection(
   if (!collection) return actionError("NOT_FOUND");
   if (!canMutateCollection(actor, collection)) return actionError("PERMISSION_DENIED");
 
+  // A supplied title must survive trimming, matching createCollection.
+  const title = input.title?.trim();
+  if (input.title !== undefined && !title) return actionError("TITLE_REQUIRED");
+
   if (typeof input.coverPhotoId === "string") {
     const membership = await prisma.collectionPhoto.findUnique({
       where: { collectionId_photoId: { collectionId: id, photoId: input.coverPhotoId } },
@@ -236,7 +240,7 @@ export async function updateCollection(
   await prisma.collection.update({
     where: { id },
     data: {
-      ...(input.title ? { title: input.title.trim() } : {}),
+      ...(title ? { title } : {}),
       ...(input.description !== undefined
         ? { description: input.description?.trim() || null }
         : {}),

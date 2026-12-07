@@ -1091,4 +1091,40 @@ describe('updateCollection — surface, ownership, and cover rules', () => {
     expect(await updateCollection('missing', { title: 'X' })).toEqual(NOT_FOUND);
     expectNoCollectionWrites();
   });
+
+  it.each([['  '], ['']])(
+    'blank title %j returns TITLE_REQUIRED with no update',
+    async (title) => {
+      mockRequireRole.mockResolvedValue(fakeSession);
+      prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+
+      expect(await updateCollection('col1', { title })).toEqual({
+        ok: false,
+        error: 'TITLE_REQUIRED',
+      });
+      expectNoCollectionWrites();
+    }
+  );
+
+  it('trims a padded title before saving', async () => {
+    mockRequireRole.mockResolvedValue(fakeSession);
+    prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+
+    expect(await updateCollection('col1', { title: '  Lake Trip  ' })).toEqual({ ok: true });
+    expect(prismaMock.collection.update).toHaveBeenCalledWith({
+      where: { id: 'col1' },
+      data: { title: 'Lake Trip' },
+    });
+  });
+
+  it('leaves the title untouched when omitted', async () => {
+    mockRequireRole.mockResolvedValue(fakeSession);
+    prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+
+    expect(await updateCollection('col1', { description: 'New' })).toEqual({ ok: true });
+    expect(prismaMock.collection.update).toHaveBeenCalledWith({
+      where: { id: 'col1' },
+      data: { description: 'New' },
+    });
+  });
 });
