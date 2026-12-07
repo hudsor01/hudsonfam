@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-07T15:26:19.118Z"
-last_activity: 2026-12-07 -- Completed 41-06-PLAN.md
+last_updated: "2026-12-07T15:30:57.897Z"
+last_activity: 2026-12-07 -- Completed 41-07-PLAN.md
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 9
-  completed_plans: 6
+  completed_plans: 7
   percent: 0
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 41 (Auth & Access Lockdown) — EXECUTING
-Plan: 7 of 9
+Plan: 8 of 9
 Status: Ready to execute
-Last activity: 2026-12-07 -- Completed 41-06-PLAN.md (role-aware photo dropdown via pure buildPhotoMenu, ActionResult-code toasts, owner-only Manage Featured, upload selector filtered by canMutateCollection)
+Last activity: 2026-12-07 -- Completed 41-07-PLAN.md (album page gated by canMutateCollection with read-only grid fallback, surfaces-by-id owner-only, owner-only Delete Collection and Site Surfaces, member picker filtered to own uploads, ActionResult codes in grid/picker/delete/collection form)
 
 ## What's Done
 
@@ -82,6 +82,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 41-05: Placeholder SVG `GET()` takes no arguments and returns constant markup (`--muted`/`--text-dim` hex) with nosniff + `default-src 'none'; style-src 'unsafe-inline'; sandbox`
 - 41-06: Photo dropdown is driven by pure `buildPhotoMenu` (photos/photo-menu.ts); the server page pre-filters collections per photo with `canAddPhotoToCollection` and passes `deleteAction` only when `canDeletePhoto`; Manage Featured link owner-only
 - 41-06: Radix DropdownMenu tests under happy-dom: open the root with `pointerDown` only (adding Enter toggles it closed), open sub-menus with `keyDown ArrowRight` on the sub-trigger
+- 41-07: Album page computes `canManage = canMutateCollection(actor, collection)`; non-managers get `SortablePhotoGrid readOnly` (controls removed from DOM), no form/picker; surfaces reached by id call `requireRole(["owner"])`; Delete Collection and Site Surfaces list owner-only; member picker library filtered to `uploadedById === actor.id`
 
 ## Blockers
 
