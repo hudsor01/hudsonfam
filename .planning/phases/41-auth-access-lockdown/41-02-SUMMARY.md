@@ -151,3 +151,20 @@ The owner must apply `prisma/migrations/20261206210000_add_collection_created_by
 - FOUND: src/__tests__/lib/permissions.test.ts
 - FOUND: src/__tests__/lib/action-result.test.ts
 - FOUND commits: 57afc30, ae5ce7e, 55179a3, 15c4096
+
+## Review Fixes
+
+Both independent-review findings were confirmed against the code and fixed.
+
+**1. [minor] updateCollection saved an empty title for whitespace-only input (commit f70c717)**
+- Root cause: only `createCollection` enforced `TITLE_REQUIRED`. `updateCollection` used `input.title ? { title: input.title.trim() } : {}`, so `'   '` saved `""`, and `""` was silently skipped. The zod `collectionFormSchema` used `min(1)` without trimming.
+- Fix: `updateCollection` trims a supplied title and returns `TITLE_REQUIRED` before any write when the result is empty. `collectionFormSchema.title` is now `z.string().trim().min(1, "Title is required")`, so the form shows the error itself.
+- Tests: blank `'  '` and `''` both return `TITLE_REQUIRED` with no writes. A padded title is saved trimmed. An omitted title leaves `data` without a title. New `src/__tests__/lib/schemas.test.ts` rejects a whitespace-only title.
+
+**2. [minor] No test checked which collection id the permission lookup used (commit 4acf546)**
+- Fix: added an `expectCollectionLookup(id)` helper. It asserts `collection.findUnique` ran exactly once with `{ where: { id }, select: { kind: true, slug: true, createdById: true } }`. Applied to the allow and deny paths for add, remove, reorder, layout, and update.
+- Mutation check: changing `removePhotoFromCollection` to `loadCollection(photoId)` fails 2 tests. Source restored afterward.
+
+**Rejected:** none.
+
+**Gate after fixes:** `npm test` passed 22 files, 431/431 tests. `npm run lint` and `npm run typecheck` were both clean.
