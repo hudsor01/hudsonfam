@@ -67,7 +67,8 @@ export const auth = betterAuth({
   },
   // Every /admin/* endpoint is disabled for every caller (D-12, AUTHZ-03); the
   // admin plugin stays for its role/banned schema and BANNED_USER session block.
-  // Cookie-less /sign-up/email is rejected before the user-exists check.
+  // /sign-up/email needs a valid invite for the submitted email before Better
+  // Auth's user-exists check runs (enumeration guard, T-41-05).
   hooks: {
     before: createAuthMiddleware(async (ctx) => guardAuthPaths(ctx as HookCtx)),
   },

@@ -96,6 +96,12 @@ describe('readInviteCookie', () => {
 });
 
 describe('guardAuthPaths', () => {
+  const signUp = (cookie: string | null, email: unknown = 'kid@example.com') => ({
+    path: '/sign-up/email',
+    body: { email },
+    getCookie: () => cookie,
+  });
+
   it.each([
     '/admin/set-role',
     '/admin/impersonate-user',
@@ -105,26 +111,56 @@ describe('guardAuthPaths', () => {
     '/admin/list-users',
     '/admin/anything',
   ])('blocks %s with ADMIN_ENDPOINTS_DISABLED', async (path) => {
-    expect(await codeOf(() => guardAuthPaths({ path, getCookie: () => 'tok' }))).toBe(
+    expect(await codeOf(guardAuthPaths({ path, getCookie: () => 'tok' }))).toBe(
       'ADMIN_ENDPOINTS_DISABLED',
     );
   });
 
   it.each(['/sign-in/email', '/sign-in/social', '/get-session', '/callback/google', '/sign-out'])(
-    'allows %s',
-    (path) => {
-      expect(() => guardAuthPaths({ path, getCookie: () => null })).not.toThrow();
+    'allows %s without touching the database',
+    async (path) => {
+      await expect(guardAuthPaths({ path, getCookie: () => null })).resolves.toBeUndefined();
+      expect(prismaMock.inviteToken.findUnique).not.toHaveBeenCalled();
     },
   );
 
   it('rejects /sign-up/email without invite cookie', async () => {
-    expect(await codeOf(() => guardAuthPaths({ path: '/sign-up/email', getCookie: () => null }))).toBe(
-      'INVITE_REQUIRED',
+    expect(await codeOf(guardAuthPaths(signUp(null)))).toBe('INVITE_REQUIRED');
+    expect(prismaMock.inviteToken.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rejects /sign-up/email with an unknown cookie value (enumeration guard)', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(null);
+    expect(await codeOf(guardAuthPaths(signUp('bogus')))).toBe('INVITE_REQUIRED');
+  });
+
+  it('rejects /sign-up/email with a used invite', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(invite({ usedAt: NOW, usedById: 'u1' }));
+    expect(await codeOf(guardAuthPaths(signUp('tok')))).toBe('INVITE_USED');
+  });
+
+  it('rejects /sign-up/email with an expired invite', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(invite({ expiresAt: NOW }));
+    expect(await codeOf(guardAuthPaths(signUp('tok')))).toBe('INVITE_EXPIRED');
+  });
+
+  it('rejects /sign-up/email for an email other than the invite email', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(invite());
+    expect(await codeOf(guardAuthPaths(signUp('tok', 'other@example.com')))).toBe(
+      'INVITE_EMAIL_MISMATCH',
     );
   });
 
-  it('allows /sign-up/email with an invite cookie', () => {
-    expect(() => guardAuthPaths(withCookie())).not.toThrow();
+  it('fails closed when the sign-up body has no string email', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(invite());
+    expect(await codeOf(guardAuthPaths(signUp('tok', null)))).toBe('INVITE_EMAIL_MISMATCH');
+  });
+
+  it('allows /sign-up/email with a valid invite for the same (normalized) email without claiming it', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(invite());
+    await expect(guardAuthPaths(signUp('tok', ' KID@example.com'))).resolves.toBeUndefined();
+    expect(prismaMock.inviteToken.findUnique).toHaveBeenCalledWith({ where: { token: 'tok' } });
+    expect(prismaMock.inviteToken.updateMany).not.toHaveBeenCalled();
   });
 });
 

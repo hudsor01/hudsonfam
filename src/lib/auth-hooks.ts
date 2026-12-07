@@ -7,12 +7,14 @@ import {
   INVITE_COOKIE,
   INVITE_COOKIE_PATH,
   INVITE_RESERVATION_MS,
+  classifyInvite,
   normalizeEmail,
 } from "@/lib/invite";
 
 export type HookCtx =
   | {
       path?: string;
+      body?: unknown;
       getCookie?: (key: string) => string | null | undefined;
       setCookie?: (key: string, value: string, opts?: Record<string, unknown>) => unknown;
       request?: Request;
@@ -48,10 +50,14 @@ function isOwnerEmail(email: string): boolean {
 
 /**
  * hooks.before guard (D-12, AUTHZ-03): every /admin/* endpoint is disabled for
- * every caller, including the owner. /sign-up/email without an invite cookie is
- * rejected before Better Auth's user-exists check (enumeration guard).
+ * every caller, including the owner.
+ *
+ * /sign-up/email (T-41-05, D-13): Better Auth checks whether the email already
+ * has an account before databaseHooks run, so the invite must be fully validated
+ * here. Only the holder of a valid invite for email X ever reaches the
+ * user-exists response, and only for X.
  */
-export function guardAuthPaths(ctx: HookCtx): void {
+export async function guardAuthPaths(ctx: HookCtx): Promise<void> {
   const path = ctx?.path ?? "";
   if (path.startsWith("/admin/")) {
     throw APIError.from("FORBIDDEN", {
@@ -59,8 +65,20 @@ export function guardAuthPaths(ctx: HookCtx): void {
       message: AUTH_ERROR_CODES.ADMIN_ENDPOINTS_DISABLED,
     });
   }
-  if (path === "/sign-up/email" && !readInviteCookie(ctx)) {
-    throw inviteError(AUTH_ERROR_CODES.INVITE_REQUIRED);
+  if (path !== "/sign-up/email") return;
+
+  const state = await classifyInvite(readInviteCookie(ctx));
+  switch (state.kind) {
+    case "none":
+      throw inviteError(AUTH_ERROR_CODES.INVITE_REQUIRED);
+    case "used":
+      throw inviteError(AUTH_ERROR_CODES.INVITE_USED);
+    case "expired":
+      throw inviteError(AUTH_ERROR_CODES.INVITE_EXPIRED);
+  }
+  const email = (ctx?.body as { email?: unknown } | undefined)?.email;
+  if (typeof email !== "string" || normalizeEmail(email) !== state.email) {
+    throw inviteError(AUTH_ERROR_CODES.INVITE_EMAIL_MISMATCH);
   }
 }
 

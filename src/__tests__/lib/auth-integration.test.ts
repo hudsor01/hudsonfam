@@ -126,6 +126,56 @@ describe('Better Auth instance with invite gate (memory adapter)', () => {
     expect(db.user).toHaveLength(0);
   });
 
+  describe('enumeration guard (T-41-05, D-13)', () => {
+    const existing = 'family@example.com';
+    const fresh = 'stranger@example.com';
+    const signUp = (email: string, cookie: string) =>
+      auth.api.signUpEmail({
+        body: { ...body, email },
+        headers: new Headers({ cookie: `hf_invite=${cookie}` }),
+      });
+
+    beforeEach(() => {
+      const now = new Date();
+      db.user.push({
+        id: 'existing-1',
+        email: existing,
+        name: 'Family',
+        emailVerified: true,
+        role: 'member',
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    it('returns INVITE_REQUIRED for a bogus cookie whether or not the email has an account', async () => {
+      prismaMock.inviteToken.findUnique.mockResolvedValue(null);
+      const forExisting = await codeOf(signUp(existing, 'bogus'));
+      const forFresh = await codeOf(signUp(fresh, 'bogus'));
+      expect(forExisting).toBe('INVITE_REQUIRED');
+      expect(forFresh).toBe(forExisting);
+      expect(db.user).toHaveLength(1);
+      expect(prismaMock.inviteToken.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('returns INVITE_EMAIL_MISMATCH when a valid invite is used to probe another email', async () => {
+      prismaMock.inviteToken.findUnique.mockResolvedValue(inviteRow());
+      const forExisting = await codeOf(signUp(existing, 'tok'));
+      const forFresh = await codeOf(signUp(fresh, 'tok'));
+      expect(forExisting).toBe('INVITE_EMAIL_MISMATCH');
+      expect(forFresh).toBe(forExisting);
+      expect(prismaMock.inviteToken.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['used', { usedAt: new Date(), usedById: 'u9' }, 'INVITE_USED'],
+      ['expired', { expiresAt: new Date(Date.now() - DAY) }, 'INVITE_EXPIRED'],
+    ])('returns the %s code before the user-exists check', async (_label, overrides, code) => {
+      prismaMock.inviteToken.findUnique.mockResolvedValue(inviteRow({ email: existing, ...overrides }));
+      expect(await codeOf(signUp(existing, 'tok'))).toBe(code);
+    });
+  });
+
   it('blocks admin listUsers with ADMIN_ENDPOINTS_DISABLED', async () => {
     expect(await codeOf(auth.api.listUsers({ query: {}, headers: new Headers() }))).toBe(
       'ADMIN_ENDPOINTS_DISABLED',
