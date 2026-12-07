@@ -153,56 +153,73 @@
 ## Phase Details
 
 ### Phase 37: Data Model & Actions Foundation
+
 **Goal**: The data layer enforces collection exclusivity and exposes the queries public and dashboard surfaces need — a photo can belong to at most one collection, "All Photos" returns uncollected photos, and a `featured` surface collection exists to drive the homepage grid
 **Depends on**: Nothing (first phase of v6.0; builds on v5.0 baseline)
 **Requirements**: COLL-01, FEAT-04, VIS-01, VIS-02
 **Success Criteria** (what must be TRUE):
+
   1. Assigning a photo to a collection via any server action removes it from any previous collection in the same operation (no photo appears in two collections)
   2. The "All Photos" query returns exactly the photos with no `collectionId` — adding a photo to a collection removes it from this set, removing it from a collection returns it here
   3. A `featured` surface collection (kind=surface, name=featured) row exists in the database and its `CollectionPhoto` join rows drive the homepage grid (same pattern as `memorial`)
   4. All existing photos have `published=true` in the database; newly uploaded photos default to `published=true`; no owner action is required to publish
+
 **Plans**: 2 plans
+
 - [x] 37-01-PLAN.md — Album exclusivity (COLL-01) + max-9 featured guard (FEAT-04) in addPhotoToCollection + tests
 - [x] 37-02-PLAN.md — getUncollectedPhotos() All-Photos helper + upload default published:true (VIS-01/VIS-02) + tests
 
 ### Phase 38: Public Surfaces
+
 **Goal**: Visitors see a curated 3×3 featured grid on the homepage and a reorganized /photos page — collection cards on top, uncollected photos below — with no filenames rendered anywhere
 **Depends on**: Phase 37
 **Requirements**: FEAT-01, PHOTOS-01, PHOTOS-02, PHOTOS-03
 **Success Criteria** (what must be TRUE):
+
   1. The homepage shows up to 9 featured photos in a grid; if fewer than 9 are in the featured set, only those tiles render (no empty placeholders)
   2. Visiting /photos shows every collection as a card at the top of the page
   3. Below the collection cards, /photos shows an "All Photos" section containing every photo that is in no collection
   4. No photo filename, file path, or title text is visible anywhere on the public site — not on the homepage grid, not on /photos, not inside the lightbox
+
 **Plans**: 2 plans
+
 - [x] 38-01-PLAN.md — getFeaturedPhotos() query + unit tests; homepage 3×3 featured grid (no placeholder tiles, graceful empty) [FEAT-01]
 - [x] 38-02-PLAN.md — /photos All Photos via getUncollectedPhotos() + keep collection cards; strip title/caption overlays from album grid & lightbox; prod-readiness assertions [PHOTOS-01/02/03]
+
 **UI hint**: yes
 
 ### Phase 39: Dashboard Management
+
 **Goal**: The owner can curate the featured homepage grid (live preview, add from library, drag to reorder, max 9) and manage each collection's photos (add from library, reorder) — all from the dashboard — with the publish toggle gone
 **Depends on**: Phase 37
 **Requirements**: FEAT-02, FEAT-03, COLL-02
 **Success Criteria** (what must be TRUE):
+
   1. The owner opens the featured manager and sees a live preview that mirrors how the homepage grid will appear, including the current order of featured photos
   2. The owner can add any photo from the full library to the featured set and drag to reorder; the set enforces a maximum of 9 with no duplicates
   3. The owner can open a per-collection manage page, add photos from the library (which removes them from any other collection), and drag to reorder photos within the collection
   4. No publish toggle, publish button, or publish-related UI element appears anywhere in the dashboard photo or upload flows
+
 **Plans**: 3 plans
+
 - [x] 39-01-PLAN.md — Featured manager (/dashboard/photos/featured): live 3×3 preview + SortablePhotoGrid reorder + add-from-library, max-9 surfaced, graceful when featured collection absent; generalize PhotoLibraryPicker [FEAT-02, FEAT-03]
 - [x] 39-02-PLAN.md — Per-collection manage page: add-from-library (getUncollectedPhotos → addPhotoToCollection album-exclusive) alongside existing reorder grid [COLL-02]
 - [x] 39-03-PLAN.md — Remove publish toggle (photo-actions Switch + upload checkbox → always published:true), quiet status label instead of filename + Featured link on photos page, source-level regression tests [crit-4 / VIS-02 UI]
+
 **UI hint**: yes
 
 ### Phase 40: Data Setup & Quality Gate
+
 **Goal**: Live data matches the intended state — "Moving to Dallas" collection removed (photos preserved), three starter collections exist, the featured surface collection is seeded — and the build is clean
 **Depends on**: Phase 38, Phase 39
 **Requirements**: COLL-03
 **Success Criteria** (what must be TRUE):
+
   1. The "Moving to Dallas" collection no longer exists; photos that were in it appear in the "All Photos" section on /photos (no photos deleted)
   2. Three collections exist in the live database: "Extending 1407 Judy Driveway", "Richard Jr's 38th Birthday Dinner", "Dad's Trips to Japan"
   3. The featured surface collection exists and the homepage featured grid renders correctly on thehudsonfam.com
   4. `npm run lint`, `npm test`, and `npm run build` all exit 0 with no new errors or warnings
+
 **Plans**: TBD
 
 ## Progress
@@ -226,6 +243,7 @@
 **Source:** `.planning/v7.0-AUDIT.md`
 
 **Milestone-wide rules (apply to every phase):**
+
 - Every phase ends with `bun run lint`, `bun run typecheck`, `bun run test` green and a successful Vercel preview build.
 - Packages landed in a phase commit `package.json` + `bun.lock` together. The owner-edited `package.json` is the target manifest: never reverted wholesale.
 - Aikido 48h min-age is never bypassed; bun is the only package manager.
@@ -246,138 +264,177 @@
 ### Phase Details
 
 ### Phase 41: Auth & Access Lockdown
+
 **Goal**: Only invited people can create accounts, and no non-owner can escalate privileges or touch owner-only surface collections
 **Depends on**: Nothing (first phase of v7.0; critical open-signup fix ships first)
 **Requirements**: AUTHZ-01, AUTHZ-02, AUTHZ-03, AUTHZ-04, AUTHZ-05, AUTHZ-06, SEC-01
 **Success Criteria** (what must be TRUE):
+
   1. A POST to `/api/auth/sign-up/email` or a Google OAuth sign-in with no valid, unused, unexpired invite is rejected on the server and creates no user
   2. An invite works exactly once: two concurrent signups with the same token cannot both succeed; the new user gets the invite's role; a mismatched invite email is rejected
   3. An admin or member calling set-role, impersonate, set-user-password, remove-user, ban or list-users gets 403, and an admin cannot promote themselves to owner or act on the owner
   4. A member cannot add, remove or reorder photos in memorial/featured (actions or upload route), Featured respects the 9-photo cap, and members see no owner-only controls
   5. Banning or demoting a user revokes their sessions immediately, role changes accept only valid roles and cannot target the owner or self, and `/api/images/placeholder/[id]` with a `<script>` payload returns safe output with `nosniff` and a restrictive CSP
+
 **Plans**: 9 plans
 Plans:
+**Wave 1**
+
 - [ ] 41-01-PLAN.md — Better Auth invite gate (user.create.before, atomic claim), /admin/* block, cookieCache removed, error-code/copy module
-- [ ] 41-02-PLAN.md — Collection.createdById schema + hand-authored migration (unapplied), permission helpers, surface/ownership rules in collection actions
+- [ ] 41-02-PLAN.md — Collection.createdById schema + hand-authored migration (unapplied), permission helpers, typed ActionResult contract + code→copy map (D-19), surface/ownership rules in collection actions
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 41-03-PLAN.md — Invite cookie server action, server-validated /signup, branded /login refusal/banned alerts, mark-used POST removed
-- [ ] 41-04-PLAN.md — Role validation, owner/self guards, session revocation on ban/role change, banned requireSession, email-required member-only invites + Members UI
+- [ ] 41-04-PLAN.md — Role validation, owner/self guards, session revocation on ban/role change, banned requireSession, email-required member-only invites, typed action results + Members UI
 - [ ] 41-05-PLAN.md — Upload route surface/Featured-cap/album-ownership checks before processing; placeholder SVG XSS fix (SEC-01)
-- [ ] 41-06-PLAN.md — Role-aware photo actions menu, photos page and upload selector (no owner-only controls for members)
-- [ ] 41-07-PLAN.md — Album page/collections list gating, read-only photo grid, safe error toasts
+- [ ] 41-06-PLAN.md — Role-aware photo actions menu (result-code toasts), photos page and upload selector (no owner-only controls for members)
+- [ ] 41-07-PLAN.md — Album page/collections list gating, read-only photo grid, result-code toasts in grid/picker/collection form
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 41-08-PLAN.md — [BLOCKING] owner applies D-08 migration; build gate; branch push + Vercel preview
-- [ ] 41-09-PLAN.md — Human UAT of Google invite round trip on preview (D-17); post-deploy production user audit (D-01)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 41-09-PLAN.md — Human UAT of Google invite round trip on preview (D-17); dedicated Phase 41 PR to main, owner-merged (D-18); post-deploy production user audit (D-01)
+
 **Owner decisions**: none
 **Notes**: May need a deliberate migration step for invite consumption if schema changes; owner-confirmed, never auto-applied.
 **UI hint**: yes
 
 ### Phase 42: Security Dependency Upgrades & Package Hygiene
+
 **Goal**: The repo builds on bun only and the exploitable dependency advisories are closed, with the image optimizer attack surface removed
 **Depends on**: Phase 41
 **Requirements**: DEPS-01, DEPS-02, DEPS-03, DEPS-04, DEPS-05, SEC-05
 **Success Criteria** (what must be TRUE):
+
   1. `pnpm-lock.yaml` and `pnpm-workspace.yaml` are gone, `packageManager` is `bun@1.3.14`, and a clean `bun install --frozen-lockfile` plus lint, typecheck and test pass on the real tree (first plan)
   2. next/eslint-config-next 16.5.0 and sharp 0.35.6 are installed, and an upload round-trip plus every photo surface still work
   3. better-auth 1.7.29 and zod 4.6.7 are installed, Google and email sign-in work on a Vercel preview, and any `@better-auth/cli generate` schema changes are migrated with owner confirmation
   4. The vite, postcss, @hono/node-server, defu and kysely overrides are removed (postcss 8.5.34 direct), and prisma/@prisma/client/adapter-pg 7.10.1 and @aws-sdk/client-s3 3.1185.0 are installed with a regenerated client
   5. `/_next/image` is disabled via `images.unoptimized` and every photo still renders
+
 **Plans**: TBD
 **Owner decisions**: none (DEPS-01 plan must be first). Respects Aikido 48h age; wait rather than bypass.
 **Notes**: Better Auth schema migration (if any) is an owner-confirmed step.
 
 ### Phase 43: Upload Pipeline
+
 **Goal**: Family members can upload real phone photos reliably and safely, and uploads and deletes never leave orphans
 **Depends on**: Phase 42 (sharp 0.35.6, zod 4.6.7)
 **Requirements**: UPL-01, UPL-02, UPL-03, UPL-04, UPL-05, UPL-06
 **Success Criteria** (what must be TRUE):
+
   1. A 12 MB phone JPEG and an iPhone HEIC photo both upload successfully from the dashboard; the browser resizes to about 2400px first, the server rejects HEIC/HEIF, and an oversized request shows a clear message
   2. A file whose magic bytes are not JPEG/PNG/WebP/GIF is rejected regardless of declared type, and sharp runs with an input-pixel limit and a single full-resolution decode
   3. Exceeding the per-user rate limit or daily cap returns a clear error
   4. Uploaded photos record `takenAt` from EXIF under the documented timezone rule
   5. A failed upload or delete leaves no orphaned R2 objects or DB rows, deleting an album cover photo clears `coverPhotoId` via FK, and the preview creates and revokes one blob URL per file
+
 **Plans**: TBD
 **Owner decisions**: Upload architecture (client resize chosen; presigned deferred to UPL-F1); EXIF timezone semantics (closes WR-04); keep full-resolution originals in R2 (affects resize/derivative design).
 **Notes**: FK for `coverPhotoId` is a deliberate, owner-confirmed migration.
 **UI hint**: yes
 
 ### Phase 44: HTTP Hardening & Exposure
+
 **Goal**: Responses, caches and public data expose only what they should, and server-side checks are explicit rather than layout-dependent
 **Depends on**: Phase 42 (next 16.5.0), Phase 43 (stable photo upload surfaces)
 **Requirements**: SEC-02, SEC-03, SEC-04, SEC-06, SEC-07, AUTHZ-07, AUTHZ-08
 **Success Criteria** (what must be TRUE):
+
   1. Every response carries `X-Content-Type-Options`, `X-Frame-Options: DENY`/`frame-ancestors 'none'`, `Referrer-Policy` and `Permissions-Policy`, and a site-wide Report-Only CSP shows no violations on main pages; `src/proxy.ts` is deleted or deliberately wired
   2. Auth-required photo responses are `private, no-store` and public ones are not `immutable`; every public photo query filters `published: true` and public client components receive no user IDs or R2 keys
   3. Raw recipe-source photos are no longer served from `public/` and no public asset carries EXIF/location data
   4. Photo page indexing follows the owner's decision, auth/utility pages are `noindex`, and titles do not repeat the site name
   5. Every owner-only dashboard page and query runs its own role check; server actions and the upload route validate with zod and return readable errors; `server-only` guards, boot-time env validation, DB-backed rate limiting and removal of stored OAuth tokens are in place
+
 **Plans**: TBD
 **Owner decisions**: Search indexing of family photos; raw `_inbox` photos (move only vs purge from git history).
 **Notes**: Dropping stored OAuth token columns/data is an owner-confirmed migration step.
 
 ### Phase 45: Account Lifecycle & Email
+
 **Goal**: Users can recover and verify accounts by email, and owner promotion and OAuth linking are safe
 **Depends on**: Phase 41, Phase 42 (better-auth 1.7.29)
 **Requirements**: ACCT-01, ACCT-02, ACCT-03, ACCT-04
 **Success Criteria** (what must be TRUE):
+
   1. A user can reset a forgotten password via an emailed link, and the forgot-password page shows real errors without revealing whether an account exists
   2. A new email/password account cannot sign in until the email is verified
   3. `OWNER_EMAIL` auto-promotion only happens for a verified email
   4. A user who signed up with email/password can sign in with Google on the same account (and vice versa), and OAuth errors land on a branded page
+
 **Plans**: TBD
 **Owner decisions**: Email provider for verification and password reset (decide in discuss-phase; blocks planning).
 **UI hint**: yes
 
 ### Phase 46: Remaining Dependency Targets
+
 **Goal**: Every remaining changed entry in the owner's `package.json` is landed or explicitly resolved, one major at a time
 **Depends on**: Phase 42
 **Requirements**: DEPS-06, DEPS-07, DEPS-08, DEPS-09, DEPS-10, DEPS-11, DEPS-12, DEPS-13, DEPS-14, DEPS-15
 **Success Criteria** (what must be TRUE):
+
   1. All listed minor/patch targets (react 19.3.1, radix-ui, tailwindcss 4.3.5, tanstack form, lucide, pg, and the rest) are installed and the app builds and renders correctly
   2. `@tanstack/react-table` 9.3.1 is installed with `data-table.tsx` and column definitions migrated and the members table working
   3. vitest 5.1.2, msw 3.0.9, jest-dom 8.0.0 and happy-dom 21.0.4 are installed (one plan per major) and the full suite passes
   4. `@types/node` 26.6.11 is installed and the Vercel Node runtime major matches
   5. eslint 10.16.0 and TypeScript 7.0.2 are installed if peer ranges allow, otherwise the exact peer-range blocker is recorded, `package.json` keeps the current version for that entry, and a re-check note is in STATE.md; `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed and `dotenv` is declared
+
 **Plans**: TBD
 **Owner decisions**: `motion` removal (already decided: remove, not upgrade).
 **Notes**: eslint 10 and TypeScript 7 are conditional on peer support at execution time. One plan per major.
 
 ### Phase 47: Correctness & Data Integrity
+
 **Goal**: Photo and collection data behaves correctly, the schema enforces integrity, and deleted photos are recoverable
 **Depends on**: Phase 43 (upload/delete atomicity and FKs), Phase 46
 **Requirements**: DATA-01, DATA-02, DATA-03, DATA-04, DATA-05, DATA-06, DATA-07, DATA-08, DATA-09
 **Success Criteria** (what must be TRUE):
+
   1. Adding photos after removals never produces duplicate `sortOrder`, the sortable grid reflects server order after refresh, and the owner can page through every photo with no 60-photo cap
   2. The collection form shows readable validation messages and empty, duplicate or reserved slugs give a clear error or a unique slug
   3. The schema enforces user-reference FKs and enums for role, collection kind and invite role, and a fresh Neon branch has `memorial` and `featured` via an idempotent migration
   4. A deleted photo can be recovered within a defined window, and a backup/restore runbook (Neon PITR plus R2 copy) is documented and tested once
   5. Metadata, sitemap, robots and canonical URLs use one canonical host; public photo data uses `'use cache'` with tags invalidated by every mutation; the pg pool uses `attachDatabasePool`; hard-coded prod-ID scripts are deleted or guarded
+
 **Plans**: TBD
 **Owner decisions**: Canonical host apex vs www; keep full-resolution originals in R2 (informs soft-delete/trash design).
 **Notes**: Contains migrations (FKs, enums, surface-collection seed, soft-delete). Each is an owner-confirmed step, never auto-applied.
 **UI hint**: yes
 
 ### Phase 48: Tests, CI & Automation
+
 **Goal**: The security fixes are locked in by behavioral tests, CI blocks regressions and vulnerable dependencies, and update automation runs
 **Depends on**: Phase 41-47 (all fixes and upgrades landed)
 **Requirements**: QUAL-01, QUAL-02, QUAL-03, DEPS-16, DEPS-17
 **Success Criteria** (what must be TRUE):
+
   1. Behavioral tests cover the image proxy, upload route, `requireRole`, auth hooks and recipe slug traversal guard, and tests asserting their own constants are removed
   2. CI blocks merges on `next build` or `prisma validate` failure and checkout does not persist credentials
   3. Test output has no `localStorage is not available` ExperimentalWarning, fixed at the cause
   4. Renovate is installed with `security:only-security-updates`, 48h min age, a passing `renovate-config-validator` and an existing Dependency Dashboard issue
   5. CI fails on new high/critical advisories via a `bun audit` gate, and at close `bun audit` shows zero reachable high/critical advisories with residual risk (e.g. `effect` via `@prisma/config`) recorded in STATE.md
+
 **Plans**: TBD
 **Owner decisions**: Owner must install/grant the Renovate GitHub app (owner action).
 
 ### Phase 49: Accessibility, Alt Text, Monitoring & Docs
+
 **Goal**: The UI is consistent and accessible, every photo has meaningful alt text, production hydration is monitored, and docs match reality
 **Depends on**: Phase 46, Phase 47, Phase 48
 **Requirements**: QUAL-04, QUAL-05, QUAL-06, QUAL-07, QUAL-08, QUAL-09, QUAL-10
 **Success Criteria** (what must be TRUE):
+
   1. No `.tsx` file contains hardcoded color names or hex/rgb values, toasts use light-theme tokens, and every form uses `@tanstack/react-form` with schemas from `src/lib/schemas.ts`
   2. Auth inputs have labels, the lightbox is an accessible dialog (role, focus trap, Escape), and photo actions are keyboard-reachable and visible on focus
   3. New uploads receive an AI caption and alt text the owner can accept, edit or reject, and existing photos are backfilled so every photo has alt text
   4. A scheduled external check confirms production hydrates (`window.__next_f`, no `text/rocketscript`, correct title) and alerts the owner on failure
   5. Audit-identified dead code is removed, and `CLAUDE.md`, `STATE.md`, `PROJECT.md` and `globals.css` comments match the codebase
+
 **Plans**: TBD
 **Owner decisions**: AI alt-text provider (homelab Qwen is offline; decide in discuss-phase).
 **UI hint**: yes
