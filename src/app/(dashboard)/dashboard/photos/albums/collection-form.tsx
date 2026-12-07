@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,9 +17,16 @@ interface CollectionFormProps {
     title: string;
     description: string | null;
   };
+  /**
+   * Where to navigate after a successful save. The action must return a result
+   * rather than calling redirect(): a server-action redirect rejects the awaited
+   * client promise, which would land in the catch block as a false failure.
+   */
+  successHref?: string;
 }
 
-export function CollectionForm({ action, initial }: CollectionFormProps) {
+export function CollectionForm({ action, initial, successHref }: CollectionFormProps) {
+  const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
@@ -53,6 +61,7 @@ export function CollectionForm({ action, initial }: CollectionFormProps) {
         return;
       }
       toast.success(initial ? "Collection updated" : "Collection created");
+      if (successHref) router.push(successHref);
     } catch {
       setServerError("Something went wrong");
       toast.error("Something went wrong");
