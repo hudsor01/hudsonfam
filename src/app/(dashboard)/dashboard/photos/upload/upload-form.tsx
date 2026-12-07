@@ -112,7 +112,6 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
             {collections.map((collection) => (
               <SelectItem key={collection.id} value={collection.id}>
                 {collection.title}
-                {collection.kind === "memorial" ? " (Memorial)" : ""}
               </SelectItem>
             ))}
           </SelectContent>
