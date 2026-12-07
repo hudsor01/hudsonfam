@@ -22,6 +22,16 @@ export function inviteCookieMaxAge(expiresAt: Date, now: Date = new Date()): num
   );
 }
 
+/**
+ * Pending-invite filter for the owner's list. Matches every invite that can
+ * still be claimed (including an abandoned reservation, which classifyInvite
+ * treats as valid after INVITE_RESERVATION_MS) so the owner can see and revoke
+ * any working link. Only usedById marks an invite as consumed.
+ */
+export function pendingInviteWhere(now: Date = new Date()) {
+  return { usedById: null, expiresAt: { gt: now } };
+}
+
 export type InviteState =
   | { kind: "valid"; email: string; expiresAt: Date }
   | { kind: "used" }

@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
 import {
@@ -8,6 +10,7 @@ import {
   classifyInvite,
   inviteCookieMaxAge,
   normalizeEmail,
+  pendingInviteWhere,
 } from '@/lib/invite';
 
 const NOW = new Date('2026-06-01T12:00:00Z');
@@ -123,5 +126,29 @@ describe('classifyInvite', () => {
       email: 'kid@example.com',
       expiresAt: r.expiresAt,
     });
+  });
+});
+
+describe('pendingInviteWhere', () => {
+  it('lists every unexpired invite not finalized by a user, including abandoned claims', () => {
+    expect(pendingInviteWhere(NOW)).toEqual({ usedById: null, expiresAt: { gt: NOW } });
+  });
+
+  it('covers every invite classifyInvite can return as valid (stale reservation stays visible)', async () => {
+    const stale = row({ usedAt: new Date(NOW.getTime() - INVITE_RESERVATION_MS - 1) });
+    prismaMock.inviteToken.findUnique.mockResolvedValue(stale);
+    expect((await classifyInvite('tok', NOW)).kind).toBe('valid');
+    const where = pendingInviteWhere(NOW);
+    expect(stale.usedById).toBe(where.usedById);
+    expect(stale.expiresAt.getTime()).toBeGreaterThan(where.expiresAt.gt.getTime());
+  });
+
+  it('is the filter the members page uses for Pending Invites', () => {
+    const src = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/app/(dashboard)/dashboard/members/page.tsx'),
+      'utf8',
+    );
+    expect(src).toMatch(/where:\s*pendingInviteWhere\(/);
+    expect(src).not.toMatch(/usedAt:\s*null/);
   });
 });

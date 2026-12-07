@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
+import { pendingInviteWhere } from "@/lib/invite";
 import { connection } from "next/server";
 import { SectionHeader } from "@/components/ui/section-header";
 import { DashboardBreadcrumbs } from "@/components/dashboard/breadcrumbs";
@@ -26,7 +27,7 @@ export default async function MembersPage() {
       },
     }),
     prisma.inviteToken.findMany({
-      where: { usedAt: null, expiresAt: { gt: new Date() } },
+      where: pendingInviteWhere(),
       orderBy: { createdAt: "desc" },
     }),
   ]);
