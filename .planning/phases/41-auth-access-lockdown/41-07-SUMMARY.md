@@ -95,3 +95,29 @@ None - all surface covered by T-41-35..T-41-38 in the plan's threat model.
 
 - FOUND: src/__tests__/components/sortable-photo-grid.test.tsx
 - FOUND: 4f3b406, ef72b41, 7dcc78b
+
+## Review Fixes
+
+### Fixed
+
+**1. [Rule 1 - Bug] A successful collection create showed "Something went wrong" (two reviewers reported this; both are fixed by the same change)**
+- **Issue:** `new/page.tsx` `handleCreate` called `redirect()` after a successful `createCollection`. In Next 16.2.6, a server-action redirect rejects the client's awaited promise with NEXT_REDIRECT (`server-action-reducer.js` 215-233). So `CollectionForm` always fell into its catch block. It set the destructive alert and showed `toast.error("Something went wrong")`, and "Collection created" never appeared, even though the album had been created.
+- **Fix:** `handleCreate` now returns the `ActionResult` from `createCollection` and no longer calls `redirect()`. `CollectionForm` takes an optional `successHref` and calls `router.push(successHref)` after the success toast, which matches `DeleteCollectionButton`. The new page passes `/dashboard/photos/albums`. The edit page passes no `successHref`, so it stays put and shows "Collection updated", which is unchanged.
+- **Test:** `src/__tests__/components/collection-form.test.tsx` has 6 tests:
+  - Create success shows the toast and navigates.
+  - An error code shows the mapped copy, no success toast and no navigation.
+  - A thrown error shows the generic copy and no navigation.
+  - Update shows its toast and does not navigate.
+  - The new page's action returns `{ ok: true }` and does not call `redirect`.
+  - Error results pass through unchanged.
+  The success test failed against the old form. The page-level test failed against the old page, which was checked by swapping the old page in temporarily.
+- **Files:** `src/app/(dashboard)/dashboard/photos/albums/collection-form.tsx`, `src/app/(dashboard)/dashboard/photos/albums/new/page.tsx`, `src/__tests__/components/collection-form.test.tsx`
+- **Commit:** bea4aee
+
+### Rejected
+
+None.
+
+### Gate
+
+`npm test` passed: 33 files, 590 tests. `npm run lint` exited 0. `npm run typecheck` exited 0.
