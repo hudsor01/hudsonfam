@@ -74,15 +74,17 @@ describe('buildPhotoMenu', () => {
 
 // ---- rendered dropdown ----------------------------------------------------------
 
+// Radix opens the root menu on a primary-button pointerdown; following it with
+// Enter would toggle it closed again, so only pointerdown is fired. Sub-menus
+// open on ArrowRight from the focused sub-trigger.
 function openMenu(trigger: HTMLElement) {
   fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
-  fireEvent.keyDown(trigger, { key: 'Enter' });
 }
 
 async function openCollectionsSubMenu() {
   openMenu(screen.getByRole('button', { name: 'Photo actions' }));
   const sub = await screen.findByText('Add to collection');
-  openMenu(sub.closest('[role="menuitem"]') as HTMLElement);
+  fireEvent.keyDown(sub.closest('[role="menuitem"]') as HTMLElement, { key: 'ArrowRight' });
 }
 
 function renderOwner(deleteAction = vi.fn()) {

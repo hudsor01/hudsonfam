@@ -5,10 +5,19 @@ import prisma from "@/lib/prisma";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { deletePhoto } from "@/lib/dashboard-actions";
+import { requireRole } from "@/lib/session";
+import {
+  actorFromSession,
+  canAddPhotoToCollection,
+  canDeletePhoto,
+} from "@/lib/permissions";
 import { PhotoActions } from "./photo-actions";
 
 export default async function PhotosPage() {
   await connection();
+  const session = await requireRole(["owner", "admin", "member"]);
+  const actor = actorFromSession(session);
+  const canDelete = canDeletePhoto(actor);
   const [photos, totalPhotos, collections] = await Promise.all([
     prisma.photo.findMany({
       orderBy: { createdAt: "desc" },
@@ -18,7 +27,10 @@ export default async function PhotosPage() {
       take: 60,
     }),
     prisma.photo.count(),
-    prisma.collection.findMany({ orderBy: { title: "asc" } }),
+    prisma.collection.findMany({
+      orderBy: { title: "asc" },
+      select: { id: true, title: true, kind: true, createdById: true },
+    }),
   ]);
 
   // Build a collectionId → title lookup for album-kind collections only
@@ -43,12 +55,14 @@ export default async function PhotosPage() {
         >
           Manage Collections
         </Link>
-        <Link
-          href="/dashboard/photos/featured"
-          className="text-sm text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-4 py-2 transition-colors"
-        >
-          Manage Featured
-        </Link>
+        {actor.role === "owner" && (
+          <Link
+            href="/dashboard/photos/featured"
+            className="text-sm text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-4 py-2 transition-colors"
+          >
+            Manage Featured
+          </Link>
+        )}
         <a
           href="/dashboard/photos/upload"
           className="text-sm text-white bg-primary hover:bg-primary/90 rounded-lg px-4 py-2 transition-colors"
@@ -95,12 +109,18 @@ export default async function PhotosPage() {
               <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
                 <PhotoActions
                   photoId={photo.id}
-                  collections={collections}
+                  role={actor.role}
+                  isPhotoOwner={photo.uploadedById === actor.id}
+                  collections={collections
+                    .filter((c) => canAddPhotoToCollection(actor, c, photo))
+                    .map(({ id, title, kind }) => ({ id, title, kind }))}
                   memberCollectionIds={photo.collections.map((c) => c.collectionId)}
-                  deleteAction={async () => {
-                    "use server";
-                    await deletePhoto(photo.id);
-                  }}
+                  {...(canDelete && {
+                    deleteAction: async () => {
+                      "use server";
+                      return deletePhoto(photo.id);
+                    },
+                  })}
                 />
               </div>
             </div>
