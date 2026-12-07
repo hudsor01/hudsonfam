@@ -188,7 +188,7 @@ export default async function RichardHudsonSrMemorialPage() {
         {heroPhoto ? (
           <div className="grid grid-cols-1 sm:grid-cols-[300px_1fr] lg:grid-cols-[380px_1fr] gap-8 sm:gap-10 lg:gap-14 items-center">
             {/* Portrait — full photo, no crop */}
-            <div className="relative w-full max-w-[320px] sm:max-w-none mx-auto aspect-[3/4] rounded-2xl overflow-hidden shadow-[0_28px_70px_-34px_rgba(67,52,42,0.55)] ring-1 ring-border/60">
+            <div className="relative w-full max-w-[320px] sm:max-w-none mx-auto aspect-[3/4] rounded-2xl overflow-hidden shadow-portrait ring-1 ring-border/60">
               <Image
                 src={`/api/images/${heroPhoto.photo.id}?size=medium`}
                 alt="Richard Hudson Sr."
@@ -296,7 +296,7 @@ export default async function RichardHudsonSrMemorialPage() {
 
           {/* Survived by his children */}
           <aside>
-            <div className="lg:sticky lg:top-8 bg-card border border-border rounded-2xl p-6 shadow-[0_16px_40px_-28px_rgba(67,52,42,0.4)]">
+            <div className="lg:sticky lg:top-8 bg-card border border-border rounded-2xl p-6 shadow-panel">
               <h2 className="text-xs font-sans font-semibold tracking-[4px] text-primary uppercase mb-5">
                 Survived by his children
               </h2>

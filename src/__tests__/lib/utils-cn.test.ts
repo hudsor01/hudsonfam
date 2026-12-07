@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { cn } from '@/lib/utils';
 
 describe('cn: theme shadows from globals.css', () => {
-  it.each(['card', 'elevated', 'subtle'])('shadow-%s replaces a default shadow', (name) => {
+  it.each(['card', 'elevated', 'subtle', 'portrait', 'panel'])('shadow-%s replaces a default shadow', (name) => {
     expect(cn('border shadow-xs', `shadow-${name}`)).toBe(`border shadow-${name}`);
   });
 

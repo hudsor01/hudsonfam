@@ -60,14 +60,41 @@
   --color-google-green: #34a853;
   --color-google-yellow: #fbbc05;
   --color-google-red: #ea4335;
+
+  /* Shadows — warm, soft, tinted with --foreground (rgb 67 52 42), never
+     Tailwind's neutral black. Literal values live here (not behind a var()) so
+     Tailwind can still swap in a shadow color, e.g. `shadow-card shadow-primary/10`. */
+  --shadow-subtle: 0 1px 2px rgba(67, 52, 42, 0.06);
+  --shadow-card: 0 1px 3px rgba(67, 52, 42, 0.1), 0 1px 2px rgba(67, 52, 42, 0.06);
+  --shadow-elevated: 0 4px 12px rgba(67, 52, 42, 0.12), 0 2px 4px rgba(67, 52, 42, 0.08);
+  /* Memorial page (richard-hudson-sr): long, soft drop under the portrait and
+     under the sticky details panel. */
+  --shadow-portrait: 0 28px 70px -34px rgba(67, 52, 42, 0.55);
+  --shadow-panel: 0 16px 40px -28px rgba(67, 52, 42, 0.4);
+
+  /* Tailwind's default shadow scale is black-alpha. Vendored shadcn primitives
+     (button, input, popover, dropdown, dialog, sheet, ...) use shadow-xs/sm/md/lg,
+     so alias that scale onto the warm tokens above instead of editing every
+     primitive: xs/sm -> subtle, md -> card, lg/xl -> elevated. `shadow` (bare)
+     is v4's old shadow-sm. Aliased scale steps take no shadow color; use the
+     named token (shadow-card etc.) when a colored shadow is needed. */
+  --shadow: --theme(--shadow-subtle inline);
+  --shadow-2xs: --theme(--shadow-subtle inline);
+  --shadow-xs: --theme(--shadow-subtle inline);
+  --shadow-sm: --theme(--shadow-subtle inline);
+  --shadow-md: --theme(--shadow-card inline);
+  --shadow-lg: --theme(--shadow-elevated inline);
+  --shadow-xl: --theme(--shadow-elevated inline);
+  --shadow-2xl: --theme(--shadow-elevated inline);
+  --inset-shadow-2xs: inset 0 1px rgba(67, 52, 42, 0.05);
+  --inset-shadow-xs: inset 0 1px 1px rgba(67, 52, 42, 0.05);
+  --inset-shadow-sm: inset 0 2px 4px rgba(67, 52, 42, 0.05);
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
    Runtime theme mapping. Every semantic/custom color token is mapped to a
-   runtime CSS variable so the look switches by toggling the `.dark` class on
-   <html> (next-themes, attribute="class"). Utilities like bg-background /
-   text-foreground / bg-primary/10 re-resolve to whichever value `:root` or
-   `.dark` currently provides.
+   runtime CSS variable defined in `:root` below. Utilities like bg-background /
+   text-foreground / bg-primary/10 resolve to those variables.
    ─────────────────────────────────────────────────────────────────────────── */
 @theme inline {
   --color-background: var(--background);
@@ -104,12 +131,6 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-
-  /* Shadow utilities (shadow-card / shadow-elevated / shadow-subtle) — values
-     switch per theme via :root / .dark. */
-  --shadow-card: var(--shadow-card-value);
-  --shadow-elevated: var(--shadow-elevated-value);
-  --shadow-subtle: var(--shadow-subtle-value);
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -150,11 +171,39 @@
   --sidebar-accent-foreground: #43342a;
   --sidebar-border: #eadfce;
   --sidebar-ring: #c0673f;
+}
 
-  /* Warm, soft shadows */
-  --shadow-card-value: 0 1px 3px rgba(67, 52, 42, 0.1), 0 1px 2px rgba(67, 52, 42, 0.06);
-  --shadow-elevated-value: 0 4px 12px rgba(67, 52, 42, 0.12), 0 2px 4px rgba(67, 52, 42, 0.08);
-  --shadow-subtle-value: 0 1px 2px rgba(67, 52, 42, 0.06);
+/* ───────────────────────────────────────────────────────────────────────────
+   Base layer. Tailwind v4 preflight leaves borders and outlines at
+   currentColor, so a bare `border` / `border-r` / `outline-1` drew in the
+   element's text color (#43342a dark brown) — every shadcn primitive that
+   relies on this rule (outline Button, Popover, DropdownMenu, HoverCard,
+   Dialog, CommandInput, Sheet and Sidebar edges) leaked it. Default them to
+   the theme tokens instead. Explicit border-* / outline-* utilities live in
+   @layer utilities and still win.
+   ─────────────────────────────────────────────────────────────────────────── */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    @apply border-border;
+  }
+
+  * {
+    @apply outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+
+  /* v4 preflight resets buttons to the arrow cursor (v3 used pointer). */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* Radius scale (references base --radius) */

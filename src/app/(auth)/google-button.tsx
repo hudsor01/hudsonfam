@@ -9,10 +9,10 @@ type GoogleButtonProps = {
 // it has no state of its own and is only rendered inside client components
 // (it takes an onClick, which a server boundary could not serialize).
 // Colors come only from globals.css: card surface + card-foreground text, the
-// theme border (globals.css sets no base border color, so `border-border` is
-// required or the outline border falls back to currentColor), the warm
-// shadow-subtle, secondary on hover, and the --color-google-* brand tokens for
-// the logo (Google's branding guidelines require the official colors).
+// theme border (also the globals.css base-layer default; kept explicit so the
+// button never depends on it), the warm shadow-subtle, secondary on hover, and
+// the --color-google-* brand tokens for the logo (Google's branding guidelines
+// require the official colors).
 export function GoogleButton({ onClick, disabled }: GoogleButtonProps) {
   return (
     <Button

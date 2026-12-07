@@ -19,8 +19,8 @@ const Card = forwardRef<HTMLDivElement, CardProps>(
       <div
         ref={ref}
         className={cn(
-          "bg-card border border-border rounded-xl inset-ring-1 inset-ring-white/5 inset-shadow-xs contrast-more:border-foreground/30 contrast-less:border-transparent",
-          hover && "transition-all duration-200 hover:border-primary/30 hover:bg-card/80 hover:shadow-md hover:shadow-primary/10",
+          "bg-card border border-border rounded-xl inset-shadow-xs contrast-more:border-foreground/30 contrast-less:border-transparent",
+          hover && "transition-all duration-200 hover:border-primary/30 hover:bg-card/80 hover:shadow-card hover:shadow-primary/10",
           paddingStyles[padding],
           className
         )}
