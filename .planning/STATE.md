@@ -83,6 +83,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 41-06: Photo dropdown is driven by pure `buildPhotoMenu` (photos/photo-menu.ts); the server page pre-filters collections per photo with `canAddPhotoToCollection` and passes `deleteAction` only when `canDeletePhoto`; Manage Featured link owner-only
 - 41-06: Radix DropdownMenu tests under happy-dom: open the root with `pointerDown` only (adding Enter toggles it closed), open sub-menus with `keyDown ArrowRight` on the sub-trigger
 - 41-07: Album page computes `canManage = canMutateCollection(actor, collection)`; non-managers get `SortablePhotoGrid readOnly` (controls removed from DOM), no form/picker; surfaces reached by id call `requireRole(["owner"])`; Delete Collection and Site Surfaces list owner-only; member picker library filtered to `uploadedById === actor.id`
+- 42-03: effect 3.20.0 (GHSA-7589, ReDoS) stays pinned exactly by @prisma/config 7.10.1. This is the accepted DEP-08 residual; re-check when Prisma releases a fix.
+- 42-03: prisma CLI 7.10.x was published by npm user prismabot without dist.attestations (other @prisma 7.10.1 packages have provenance). The owner approved it in 42-01 because its install scripts are equivalent to 7.8.0; re-check provenance on the next Prisma bump.
 
 ## Blockers
 
