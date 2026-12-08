@@ -77,6 +77,11 @@ Every other changed `package.json` entry belongs to the final dependency phase: 
   3. Leave that entry's target in the working-tree `package.json` uncommitted; don't overwrite the owner's target.
   - If a target is under 48h old when its plan runs, wait. Never bypass.
 
+### Owner decisions from research (2026-12-08)
+- **D-12:** Turn off Next.js 16.5's agent features in `next.config.ts`, in the next/sharp plan: `agentRules: false` (no managed `AGENTS.md`) and `experimental.agentUpgrade: false` (no upgrade nudge in dev or build).
+- **D-13:** In PR B, disable the deprecated `/oauth-proxy-callback` on every environment, previews included. Production additionally lists `/callback/google/oauth-proxy` literally in `disabledPaths`, because `disabledPaths` does not match route templates.
+- **D-14:** In PR A, run `bun run verify:roundtrip` against production R2 as an owner-approved step before the preview UAT. It writes 3 random-UUID keys and deletes them, and exercises sharp 0.35 plus the new AWS SDK. The D-07 preview upload round-trip remains the authoritative check.
+
 ### Claude's Discretion
 - Plan split inside each PR (one package group per plan is preferred), and the order of plans after DEPS-01.
 - How to verify the R2 cleanup read-only (a list/head via the existing R2 client in a throwaway script, or an S3 API call).
