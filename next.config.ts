@@ -4,22 +4,11 @@ const nextConfig: NextConfig = {
   // Transpile MDX package for server components
   transpilePackages: ["next-mdx-remote"],
 
-  // Image optimization
+  // /_next/image is never used: every <Image> loads a pre-made R2 derivative
+  // through /api/images. Disabling the optimizer removes its attack surface
+  // (SEC-05).
   images: {
-    // Allow images served from R2 via our proxied /api/images route
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "thehudsonfam.com",
-        pathname: "/api/images/**",
-      },
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-      },
-    ],
-    // Use sharp for WebP/AVIF optimization
-    formats: ["image/avif", "image/webp"],
+    unoptimized: true,
   },
 
   // Disable x-powered-by header
