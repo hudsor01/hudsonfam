@@ -55,6 +55,12 @@ const nextConfig: NextConfig = {
   // Prerendering — static shells stream dynamic holes wrapped in <Suspense>.
   cacheComponents: true,
 
+  // Next 16.5 warns when cacheComponents is set without partialPrefetching.
+  // false pins the existing prefetch behavior (dynamic data included), which
+  // is identical to leaving it unset; adopting Partial Prefetching is a
+  // separate behavior change.
+  partialPrefetching: false,
+
   // Experimental features
   experimental: {
     // Server Actions enabled by default in Next.js 16
