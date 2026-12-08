@@ -88,6 +88,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 42-05: resolutions trimmed to kysely 0.28.17 (temporary exact pin for the better-auth 1.6.12 kysely-adapter; remove with better-auth 1.7.29 in 42-09); postcss 8.5.34 is direct; vite/postcss/@hono/node-server/defu overrides removed
 - Phase 42-05: full bun.lock re-resolve accepted by owner (2026-12-08); zod 4.6.7 landed in PR A
 - 42-05: bun audit carry-forwards: happy-dom (>=17.0.0 <=21.0.3) and vitest/@vitest/mocker (<4.1.11) go to Phase 46/48; effect stays the DEP-08 residual; better-auth <1.6.13 closes in PR B
+- 42-06: SEC-05 images is { unoptimized: true } (remotePatterns/formats/unsplash removed); self-hosted /_next/image 404 verified; Vercel preview probe (A1, localPatterns: [] fallback) still required in 42-08
 
 ## Blockers
 
