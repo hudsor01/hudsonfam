@@ -35,7 +35,7 @@
 ### Dependencies & Supply Chain — DEPS
 
 - [x] **DEPS-01**: The local environment is re-baselined on bun only: `pnpm-lock.yaml` and `pnpm-workspace.yaml` removed, `"packageManager": "bun@1.3.14"` declared, a clean `bun install --frozen-lockfile`, and lint, typecheck and test re-run on the real tree. _(audit DEP-06)_
-- [ ] **DEPS-02**: `next` and `eslint-config-next` 16.5.0 and `sharp` 0.35.6 are landed, and the upload round-trip plus every photo surface are verified. _(audit DEP-01)_
+- [x] **DEPS-02**: `next` and `eslint-config-next` 16.5.0 and `sharp` 0.35.6 are landed, and the upload round-trip plus every photo surface are verified. _(audit DEP-01)_
 - [ ] **DEPS-03**: `better-auth` 1.7.29 and `zod` 4.6.7 are landed. Any schema changes from `@better-auth/cli generate` are migrated, Google and email sign-in are verified on a Vercel preview, and the `kysely` resolution is removed. _(audit DEP-01, DEP-02)_
 - [ ] **DEPS-04**: `resolutions` no longer force vulnerable versions: the `vite`, `postcss`, `@hono/node-server` and `defu` overrides are removed, and `postcss` 8.5.34 is a direct dependency. Any override that remains is a floor with a removal note. _(audit DEP-02)_
 - [ ] **DEPS-05**: `prisma`, `@prisma/client` and `@prisma/adapter-pg` 7.10.1 and `@aws-sdk/client-s3` 3.1185.0 are landed, and the client is regenerated. _(audit DEP-03)_
@@ -123,7 +123,7 @@ Deferred — tracked, not in this milestone.
 | AUTHZ-06 | Phase 41 | Complete |
 | SEC-01 | Phase 41 | Complete |
 | DEPS-01 | Phase 42 | Complete |
-| DEPS-02 | Phase 42 | Pending |
+| DEPS-02 | Phase 42 | Complete |
 | DEPS-03 | Phase 42 | Pending |
 | DEPS-04 | Phase 42 | Pending |
 | DEPS-05 | Phase 42 | Pending |
