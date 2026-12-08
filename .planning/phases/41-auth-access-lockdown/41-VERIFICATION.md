@@ -1,9 +1,14 @@
 ---
 phase: 41-auth-access-lockdown
 verified: 2026-12-08T00:10:25Z
-status: human_needed
-score: 31/32 must-haves verified (5/5 success criteria, 7/7 requirements, 19/20 decisions; D-17 needs a human check)
-overrides_applied: 0
+status: passed
+score: 32/32 must-haves verified (5/5 success criteria, 7/7 requirements, 20/20 decisions; D-17 by owner-accepted override)
+overrides_applied: 1
+overrides:
+  - must_have: "D-17 Google invite-cookie round trip verified by a human check"
+    reason: "Owner has a single Google account. The hf_invite gate is the same user.create.before hook for email and Google (email path human-verified on production, UAT step 3); the Google path is covered by auth-oauth-proxy integration tests; production owner Google sign-in proves the SameSite=Lax state cookie survives the same redirect chain."
+    accepted_by: "owner"
+    accepted_at: "2026-12-08T00:30:00Z"
 human_verification:
   - test: "Invited Google sign-up round trip on production (D-17, as amended by D-20). The owner creates an invite for a second Google account they control, opens the /signup?token=... link on https://www.thehudsonfam.com, and picks Continue with Google with that account."
     expected: "The account is created as member and lands on /dashboard. The invite shows as used (usedAt and usedById set). Opening the same link again shows the 'already been used' refusal."
@@ -14,7 +19,7 @@ human_verification:
 
 **Phase Goal:** Only invited people can create accounts, and no non-owner can escalate privileges or touch owner-only surface collections
 **Verified:** 2026-12-08T00:10:25Z
-**Status:** human_needed
+**Status:** passed (D-17 closed by owner-accepted override, 2026-12-08)
 **Re-verification:** No (initial verification)
 **Code under test:** milestone/v7.0-hardening @ 607da3f. Its tree equals production merge bf2a3cf plus the 41-09 summary doc.
 

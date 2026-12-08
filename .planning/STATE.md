@@ -2,15 +2,16 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: executing
-last_updated: "2026-12-07T15:30:57.897Z"
+status: ready_to_plan
+last_updated: 2026-12-08T00:24:19.435Z
 last_activity: 2026-12-07 -- Completed 41-07-PLAN.md
 progress:
   total_phases: 9
   completed_phases: 0
   total_plans: 9
-  completed_plans: 7
+  completed_plans: 9
   percent: 0
+stopped_at: Phase 41 complete (9/9) — ready to discuss Phase 42
 ---
 
 # State
@@ -20,14 +21,14 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 41 — Auth & Access Lockdown
+**Current focus:** Phase 42 — security dependency upgrades & package hygiene
 
 ## Current Position
 
-Phase: 41 (Auth & Access Lockdown) — EXECUTING
-Plan: 8 of 9
-Status: Ready to execute
-Last activity: 2026-12-07 -- Completed 41-07-PLAN.md (album page gated by canMutateCollection with read-only grid fallback, surfaces-by-id owner-only, owner-only Delete Collection and Site Surfaces, member picker filtered to own uploads, ActionResult codes in grid/picker/delete/collection form)
+Phase: 42
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-08
 
 ## What's Done
 

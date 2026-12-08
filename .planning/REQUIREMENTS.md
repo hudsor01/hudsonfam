@@ -16,7 +16,7 @@
 - [x] **AUTHZ-01**: A visitor without a valid, unused, unexpired invite cannot create an account by any path (the `/api/auth/sign-up/email` API, or Google OAuth started from `/login` or `/signup`). This is enforced on the server, not in the browser. _(audit SEC-01)_
 - [x] **AUTHZ-02**: Signing up with an invite consumes it atomically: it works once, and two concurrent signups with the same token can't both succeed. The new account gets the invite's role, and signup is rejected if the invite names a different email. _(audit SEC-01)_
 - [x] **AUTHZ-03**: An admin or member who calls Better Auth admin-plugin endpoints (set-role, impersonate, set-user-password, remove-user, ban, list-users) gets 403. An admin can't promote themselves to owner, impersonate the owner, or reset the owner's password. _(audit SEC-03)_
-- [ ] **AUTHZ-04**: Only the owner can add, remove or reorder photos in surface collections (memorial, featured). This applies to server actions and to the upload route. Uploading into Featured respects the 9-photo cap. Members see no owner-only controls, and surface collections are labelled by their own name. _(audit SEC-04)_
+- [x] **AUTHZ-04**: Only the owner can add, remove or reorder photos in surface collections (memorial, featured). This applies to server actions and to the upload route. Uploading into Featured respects the 9-photo cap. Members see no owner-only controls, and surface collections are labelled by their own name. _(audit SEC-04)_
 - [x] **AUTHZ-05**: Role changes accept only valid roles (`owner`/`admin`/`member`) and can't target the owner or the acting user. _(audit SEC-05)_
 - [x] **AUTHZ-06**: Banning or demoting a user immediately revokes their existing sessions, and `requireRole` rejects banned users. _(audit SEC-05)_
 - [ ] **AUTHZ-07**: Every owner-only dashboard page and query runs its own role check, not just the layout's. Server actions and the upload route validate input on the server with zod and return readable errors instead of generic production-redacted throws. _(audit SEC-07)_
@@ -118,7 +118,7 @@ Deferred — tracked, not in this milestone.
 | AUTHZ-01 | Phase 41 | Complete |
 | AUTHZ-02 | Phase 41 | Complete |
 | AUTHZ-03 | Phase 41 | Complete |
-| AUTHZ-04 | Phase 41 | Pending |
+| AUTHZ-04 | Phase 41 | Complete |
 | AUTHZ-05 | Phase 41 | Complete |
 | AUTHZ-06 | Phase 41 | Complete |
 | SEC-01 | Phase 41 | Complete |

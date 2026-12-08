@@ -251,7 +251,7 @@
 
 ### Phases
 
-- [ ] **Phase 41: Auth & Access Lockdown** - Invite-only signup enforced on the server, admin-plugin escalation closed, surface collections owner-only, role/ban hardening, placeholder XSS fixed
+- [x] **Phase 41: Auth & Access Lockdown** - Invite-only signup enforced on the server, admin-plugin escalation closed, surface collections owner-only, role/ban hardening, placeholder XSS fixed (completed 2026-12-08)
 - [ ] **Phase 42: Security Dependency Upgrades & Package Hygiene** - bun-only re-baseline, next/sharp/better-auth/zod/prisma/aws-sdk security upgrades, vulnerable overrides removed, image optimizer disabled
 - [ ] **Phase 43: Upload Pipeline** - Phone/HEIC uploads work via browser resize, magic-byte validation, rate limits, EXIF date, atomic upload/delete
 - [ ] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation
@@ -293,11 +293,11 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 41-08-PLAN.md — [BLOCKING] owner applies D-08 migration; build gate; branch push + Vercel preview
+- [x] 41-08-PLAN.md — [BLOCKING] owner applies D-08 migration; build gate; branch push + Vercel preview
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 41-09-PLAN.md — Human UAT of Google invite round trip on preview (D-17); dedicated Phase 41 PR to main, owner-merged (D-18); post-deploy production user audit (D-01)
+- [x] 41-09-PLAN.md — Human UAT of Google invite round trip on preview (D-17); dedicated Phase 41 PR to main, owner-merged (D-18); post-deploy production user audit (D-01)
 
 **Owner decisions**: none
 **Notes**: May need a deliberate migration step for invite consumption if schema changes; owner-confirmed, never auto-applied.
@@ -443,7 +443,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 41. Auth & Access Lockdown | 7/9 | In Progress|  |
+| 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 0/TBD | Not started | - |
 | 43. Upload Pipeline | 0/TBD | Not started | - |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
