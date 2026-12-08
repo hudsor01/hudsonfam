@@ -56,7 +56,7 @@ export function AppSidebar({ navLinks, userName, userEmail, userRole }: AppSideb
 
   async function handleSignOut() {
     await authClient.signOut();
-    window.location.href = "/login";
+    window.location.replace("/login");
   }
 
   return (

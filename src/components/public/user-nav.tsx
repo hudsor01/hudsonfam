@@ -35,7 +35,7 @@ export function UserNav() {
 
   async function handleSignOut() {
     await authClient.signOut();
-    window.location.href = "/login";
+    window.location.replace("/login");
   }
 
   return (
