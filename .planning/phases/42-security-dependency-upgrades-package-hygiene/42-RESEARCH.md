@@ -581,17 +581,20 @@ better-auth 1.7.29 lists `zod ^4.5.4` as a regular **dependency** (not a peer); 
 | A7 | Safe Chain wraps `bunx`/`bun -e` transparently for non-install use | Code Examples | Minor. Run the command without the wrapper's flags. |
 | A8 | Package legitimacy (slopcheck not run) | Legitimacy Audit | All are existing official deps. Gate only the `auth` CLI fetch. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Disable Next 16.5's `AGENTS.md` writer?**
    - Known: `next dev` writes a managed `AGENTS.md` block by default (since 16.3). `agentRules: false` disables it (and removes an existing block). `experimental.agentUpgrade` (since 16.4, default `'security'`) adds an upgrade block in dev and also runs an upgrade nudge during `next build`, including Vercel builds; `experimental.agentUpgrade: false` disables both.
    - Unclear: whether the owner wants `AGENTS.md` at all. `CLAUDE.md` is now gitignored in their working tree.
    - Recommendation: ask the owner in the SEC-05/next plan. If yes, add `agentRules: false` in the same `next.config.ts` change.
+   - RESOLVED: D-12. Both are turned off in `next.config.ts` in the next/sharp plan (42-02): `agentRules: false` and `experimental.agentUpgrade: false`.
 2. **Should previews also disable the deprecated `/oauth-proxy-callback`?**
    - Recommendation: yes. 1.7.29's sign-in hook never generates it, and disabling it removes a guard-bypass surface. It is low risk because previews and production run the same version after PR B.
+   - RESOLVED: D-13. `/oauth-proxy-callback` is disabled on every environment in PR B (42-09); production also lists `/callback/google/oauth-proxy` literally in `disabledPaths`.
 3. **Run `bun run verify:roundtrip` in PR A?**
    - It exercises the real sharp 0.35 binary and the new AWS SDK against **production R2**: it writes three random-UUID keys and deletes them.
    - Recommendation: run it as an owner-approved step before the preview UAT. It is a fast local signal. The preview upload round-trip (D-07) remains authoritative.
+   - RESOLVED: D-14. It runs in PR A as an owner-approved step before the preview UAT (42-07 Tasks 2-3); the D-07 preview upload remains authoritative.
 
 ## Environment Availability
 
