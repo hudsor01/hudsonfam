@@ -8,7 +8,11 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const pkg = JSON.parse(
   fs.readFileSync(path.resolve(ROOT, 'package.json'), 'utf8'),
-) as { packageManager?: string };
+) as {
+  packageManager?: string;
+  dependencies?: Record<string, string>;
+  resolutions?: Record<string, string>;
+};
 
 describe('package hygiene (DEPS-01)', () => {
   it('declares packageManager bun@1.3.14', () => {
@@ -21,5 +25,19 @@ describe('package hygiene (DEPS-01)', () => {
 
   it('has no pnpm-workspace.yaml at the repo root', () => {
     expect(fs.existsSync(path.resolve(ROOT, 'pnpm-workspace.yaml'))).toBe(false);
+  });
+});
+
+// DEPS-04: kysely is a temporary exact pin for the Better Auth 1.6.12
+// kysely-adapter (it imports DEFAULT_MIGRATION_LOCK_TABLE from the kysely root,
+// which 0.29 dropped). It is removed in PR B (42-09). No other override may
+// force a version onto the dependency graph.
+describe('resolutions policy (DEPS-04)', () => {
+  it('keeps only the temporary kysely 0.28.17 resolution', () => {
+    expect(pkg.resolutions).toEqual({ kysely: '0.28.17' });
+  });
+
+  it('declares postcss 8.5.34 as a direct dependency', () => {
+    expect(pkg.dependencies?.postcss).toBe('8.5.34');
   });
 });

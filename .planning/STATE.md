@@ -85,6 +85,9 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 41-07: Album page computes `canManage = canMutateCollection(actor, collection)`; non-managers get `SortablePhotoGrid readOnly` (controls removed from DOM), no form/picker; surfaces reached by id call `requireRole(["owner"])`; Delete Collection and Site Surfaces list owner-only; member picker library filtered to `uploadedById === actor.id`
 - 42-03: effect 3.20.0 (GHSA-7589, ReDoS) stays pinned exactly by @prisma/config 7.10.1. This is the accepted DEP-08 residual; re-check when Prisma releases a fix.
 - 42-03: prisma CLI 7.10.x was published by npm user prismabot without dist.attestations (other @prisma 7.10.1 packages have provenance). The owner approved it in 42-01 because its install scripts are equivalent to 7.8.0; re-check provenance on the next Prisma bump.
+- 42-05: resolutions trimmed to kysely 0.28.17 (temporary exact pin for the better-auth 1.6.12 kysely-adapter; remove with better-auth 1.7.29 in 42-09); postcss 8.5.34 is direct; vite/postcss/@hono/node-server/defu overrides removed
+- Phase 42-05: full bun.lock re-resolve accepted by owner (2026-12-08); zod 4.6.7 landed in PR A
+- 42-05: bun audit carry-forwards: happy-dom (>=17.0.0 <=21.0.3) and vitest/@vitest/mocker (<4.1.11) go to Phase 46/48; effect stays the DEP-08 residual; better-auth <1.6.13 closes in PR B
 
 ## Blockers
 
