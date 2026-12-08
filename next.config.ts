@@ -61,8 +61,15 @@ const nextConfig: NextConfig = {
   // separate behavior change.
   partialPrefetching: false,
 
+  // Next 16.3+ writes a managed AGENTS.md block during next dev; the project
+  // does not use it (D-12).
+  agentRules: false,
+
   // Experimental features
   experimental: {
+    // Next 16.4+ adds an upgrade block in dev and runs an upgrade nudge during
+    // next build, including on Vercel (D-12).
+    agentUpgrade: false,
     // Server Actions enabled by default in Next.js 16
     serverActions: {
       bodySizeLimit: "10mb", // Allow photo uploads
