@@ -13,7 +13,7 @@ import { RecipeSearch } from "@/components/public/recipe-search";
 import { AddToMenuButton } from "@/components/public/add-to-menu-button";
 
 export const metadata: Metadata = {
-  title: "Grandma Hudson's Recipes | Hudson Family",
+  title: "Grandma Hudson's Recipes",
   description:
     "Grandma Hudson's recipes, digitized and typed out clear and easy to read, in the order they appear in the book.",
 };

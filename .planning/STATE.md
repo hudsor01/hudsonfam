@@ -90,6 +90,11 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 42-05: bun audit carry-forwards: happy-dom (>=17.0.0 <=21.0.3) and vitest/@vitest/mocker (<4.1.11) go to Phase 46/48; effect stays the DEP-08 residual; better-auth <1.6.13 closes in PR B
 - 42-06: SEC-05 images is { unoptimized: true } (remotePatterns/formats/unsplash removed); self-hosted /_next/image 404 verified; Vercel preview probe (A1, localPatterns: [] fallback) still required in 42-08
 - 42-08: pre-existing bug found in UAT: public album page <title> doubles the site suffix (photos/[album]/page.tsx generateMetadata vs layout.tsx title.template). Scheduled for PR B (plans 42-09..42-12) per owner decision.
+- 42-09: better-auth 1.7.29 + zod ^4.6.7 committed (4d9b219); kysely resolution and the resolutions key removed (no D-11 floors; kysely resolves 0.28.17 unforced); bun.lock has no overrides
+- 42-09: oAuthProxy guard targets the 1.7 completion route /callback/:id/oauth-proxy (deriveProxyKey mirrors upstream derivePurposeKey, parity-tested; auth-state: identifiers); /oauth-proxy-callback disabled everywhere, production also disables /callback/google/oauth-proxy (D-13); tripwire ^1.7. (D-03)
+- 42-09: bun audit carry-forwards after PR B packages: happy-dom (>=17.0.0 <=21.0.3), vitest and @vitest/mocker (<4.1.11) owned by Phase 46/48; effect stays the DEP-08 residual; better-auth advisories closed
+- 42-09: page-title double suffix fixed (2b85653, owner-approved PR B scope): album, my-menu, recipes titles no longer carry the site name; page-titles.test.ts guards child route titles
+- 42-09: DEPS-03 stays Pending until the 42-10 schema step and preview sign-in verification land
 
 ## Blockers
 

@@ -28,13 +28,11 @@ describe('package hygiene (DEPS-01)', () => {
   });
 });
 
-// DEPS-04: kysely is a temporary exact pin for the Better Auth 1.6.12
-// kysely-adapter (it imports DEFAULT_MIGRATION_LOCK_TABLE from the kysely root,
-// which 0.29 dropped). It is removed in PR B (42-09). No other override may
-// force a version onto the dependency graph.
+// DEPS-04: the temporary kysely pin was removed with Better Auth 1.7.29
+// (DEPS-03, 42-09). No override may force a version onto the dependency graph.
 describe('resolutions policy (DEPS-04)', () => {
-  it('keeps only the temporary kysely 0.28.17 resolution', () => {
-    expect(pkg.resolutions).toEqual({ kysely: '0.28.17' });
+  it('has no resolutions key', () => {
+    expect(pkg.resolutions).toBeUndefined();
   });
 
   it('declares postcss 8.5.34 as a direct dependency', () => {

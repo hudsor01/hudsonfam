@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
-  OAUTH_PROXY_CALLBACK_PATH,
+  LEGACY_OAUTH_PROXY_CALLBACK_PATH,
+  OAUTH_PROXY_COMPLETION_PATHS,
   PRODUCTION_URL,
   resolveAuthOrigins,
 } from "@/lib/auth-origins";
@@ -38,24 +39,28 @@ describe("resolveAuthOrigins", () => {
     expect(r.baseURL).toBe(PRODUCTION_URL);
   });
 
-  it("production disables the oauth-proxy hand-off endpoint", () => {
+  it("production disables both oauth-proxy hand-off routes (legacy + 1.7 completion)", () => {
     const r = resolveAuthOrigins({
       NODE_ENV: "production",
       VERCEL_ENV: "production",
       BETTER_AUTH_URL: "https://www.thehudsonfam.com",
     });
-    expect(OAUTH_PROXY_CALLBACK_PATH).toBe("/oauth-proxy-callback");
-    expect(r.disabledPaths).toEqual([OAUTH_PROXY_CALLBACK_PATH]);
+    expect(LEGACY_OAUTH_PROXY_CALLBACK_PATH).toBe("/oauth-proxy-callback");
+    expect(OAUTH_PROXY_COMPLETION_PATHS).toEqual(["/callback/google/oauth-proxy"]);
+    expect(r.disabledPaths).toEqual([
+      "/oauth-proxy-callback",
+      "/callback/google/oauth-proxy",
+    ]);
   });
 
   it.each([
     ["preview", { NODE_ENV: "production", VERCEL_ENV: "preview", VERCEL_URL: "hudsonfam-x-hudson-dev.vercel.app" }],
     ["local dev", { NODE_ENV: "development", BETTER_AUTH_URL: "http://localhost:3000" }],
     ["non-Vercel production build", { NODE_ENV: "production", BETTER_AUTH_URL: "http://localhost:3000" }],
-  ])("%s keeps every path enabled and is not production", (_label, env) => {
+  ])("%s disables only the legacy hand-off path and is not production", (_label, env) => {
     const r = resolveAuthOrigins(env);
     expect(r.isProduction).toBe(false);
-    expect(r.disabledPaths).toEqual([]);
+    expect(r.disabledPaths).toEqual(["/oauth-proxy-callback"]);
   });
 
   it("production never trusts the deployment's vercel.app host", () => {

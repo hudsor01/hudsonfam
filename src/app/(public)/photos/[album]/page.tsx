@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: AlbumPageProps) {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
   return {
-    title: `${title} | Photos | The Hudson Family`,
+    title: `${title} | Photos`,
     description: `Photo album: ${title}`,
   };
 }

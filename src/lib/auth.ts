@@ -23,8 +23,11 @@ const authOrigins = resolveAuthOrigins(process.env);
 export const auth = betterAuth({
   baseURL: authOrigins.baseURL,
   trustedOrigins: authOrigins.trustedOrigins,
-  // Production never serves /oauth-proxy-callback (404): it only forwards
-  // preview profiles from its /callback/:id hook.
+  // Exact-path 404s for the OAuth proxy hand-off routes: /oauth-proxy-callback
+  // everywhere, plus /callback/google/oauth-proxy on production (which only
+  // forwards preview profiles from its /callback/:id hook). Case or
+  // percent-encoded variants of the latter are not matched here; they reach
+  // guardOAuthProxyCallback and the plugin's provider check (auth-origins.ts).
   disabledPaths: authOrigins.disabledPaths,
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, {
@@ -81,8 +84,9 @@ export const auth = betterAuth({
   // admin plugin stays for its role/banned schema and BANNED_USER session block.
   // /sign-up/email needs a valid invite for the submitted email before Better
   // Auth's user-exists check runs (enumeration guard, T-41-05).
-  // /oauth-proxy-callback needs a pending OAuth state bound to this browser's
-  // signed state cookie (single use, no replay or login CSRF; D-20).
+  // The hand-off route /callback/:id/oauth-proxy needs a pending OAuth state
+  // bound to this browser's signed state cookie (single use, no replay or
+  // login CSRF; D-20).
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       await guardOAuthProxyCallback(ctx);
