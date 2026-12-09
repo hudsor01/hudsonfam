@@ -260,3 +260,30 @@ deferred-items.md marks the entry resolved.
 - `git show HEAD:package.json` has better-auth 1.7.29, zod ^4.6.7 and no resolutions.
 - `src/__tests__/lib/page-titles.test.ts` exists.
 - The working-tree package.json is cmp-equal to overlay(HEAD, target).
+
+## Post-review fixes
+
+Two independent reviewers approved 4d9b219 and 2b85653 with two MINOR findings. Both are fixed in commit 4d636c0 on milestone/v7.0-hardening (not pushed).
+
+### Finding 1: route comments overstated the disabledPaths control
+
+- **Issue:** `src/lib/auth-origins.ts` and `src/lib/auth.ts` said production never serves either hand-off route (404). On better-auth 1.7.29, `disabledPaths` is an exact `includes()` check on `normalizePathname()`, which strips the base path and trailing slashes but does not percent-decode or case-fold. So `/callback/google/oauth-proxy` (with or without a trailing slash) 404s, but `/callback/Google/oauth-proxy` and `/callback/%67oogle/oauth-proxy` still reach `/callback/:id/oauth-proxy`. Every spelling of the static `/oauth-proxy-callback` route 404s.
+- **Fix:** The comments now describe the layers accurately. The literal `disabledPaths` entries block the canonical paths. Variant spellings still reach `guardOAuthProxyCallback` and the plugin's provider check (`ctx.params.id !== payload.account.providerId`, where params are not decoded). Neither layer is claimed as the only control. The test-file header and the production describe name ("never completes a hand-off") were corrected the same way.
+- **Tests:** These are in `src/__tests__/lib/auth-oauth-proxy.test.ts` and run against the production config. Each one uses the strongest possible input: an existing linked user, a fresh profile for a pending state, and the matching signed state cookie.
+  - The canonical completion path, the canonical path with a trailing slash, the legacy route, the legacy route with a trailing slash, `/OAuth-Proxy-Callback` and `/oauth%2Dproxy-callback` all return 404, with no session and the state left unconsumed.
+  - `/callback/{Google,GOOGLE,%67oogle}/oauth-proxy` with no bound cookie fail with `state_mismatch`. That proves the guard ran, because the plugin alone would have returned `provider_mismatch` first.
+  - The same paths with a bound cookie and a pending state pass the guard, then the plugin rejects them with `provider_mismatch`. No session is created.
+
+### Finding 2: no test covered the guard's `pending` clause
+
+- **Reachability:** The scenario can happen. The signed state cookie is valid and matches the profile, but the `auth-state:<state>` row is gone. With database state storage and no secondaryStorage, the plugin's `parseGenericState` also rejects a missing row with `state_mismatch`. So a fresh payload cannot tell whether the clause is there. However, the plugin runs its provider and payload-age checks before parsing the state. That means a payload past maxAge would reach a different branch (`payload_expired`) if the guard did not reject first.
+- **Fix:** A new `it.each` in "hand-off is bound to the starting browser and single use" deletes the verification row before the hand-off. With a fresh payload it checks the end-to-end `state_mismatch` (this case does not discriminate). With a payload past maxAge it checks the guard's `state_mismatch`, and this case does discriminate. A comment at the clause in `src/lib/auth-hooks.ts` records how the clause relates to the plugin's own rejection of a missing row.
+- **Mutation evidence:** The mutants were scratch copies wired in with a vitest config alias, so no tracked file was changed.
+  - Removing `&& pending` from the guard fails exactly one test: "rejects a bound hand-off whose OAuth state is no longer pending (a payload past maxAge)", with `expected 'payload_expired' to be 'state_mismatch'`. The other 43 pass.
+  - Removing `...OAUTH_PROXY_COMPLETION_PATHS` from production `disabledPaths` fails exactly one test: "404s the 1.7 completion route /callback/google/oauth-proxy ...", with `expected 302 to be 404`. This shows the canonical 404 test depends on that entry.
+  - With the real code, the file has 44 passing tests.
+- **Note:** The hooks mutant was made before the comment-only edit to `auth-hooks.ts`. The logic it changes is identical.
+
+### Gates
+
+`bun run lint` passed, `bun run typecheck` passed, and `bun run test` passed (45 files, 715 tests).
