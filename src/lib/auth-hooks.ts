@@ -26,7 +26,7 @@ export type HookCtx =
   | null
   | undefined;
 
-/** message === code (space-free) so 1.6.12 and 1.7.29 both redirect with ?error=CODE. */
+/** message === code (space-free) so Better Auth redirects with ?error=CODE. */
 export function inviteError(code: string) {
   return APIError.from("FORBIDDEN", { code, message: code });
 }
@@ -198,8 +198,16 @@ export async function guardOAuthProxyCallback(ctx: ProxyCallbackCtx): Promise<vo
       payloadErrorURL) ||
     ctx.context.options.onAPIError?.errorURL ||
     "/login";
-  const sep = errorURL.includes("?") ? "&" : "?";
-  throw ctx.redirect(`${errorURL}${sep}error=state_mismatch`);
+  throw ctx.redirect(withErrorParam(errorURL, "state_mismatch"));
+}
+
+/** Appends ?error=CODE (or &error=CODE) before any #fragment, as Better Auth's redirectOnError does. */
+function withErrorParam(url: string, code: string): string {
+  const hashAt = url.indexOf("#");
+  const base = hashAt === -1 ? url : url.slice(0, hashAt);
+  const hash = hashAt === -1 ? "" : url.slice(hashAt);
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}error=${encodeURIComponent(code)}${hash}`;
 }
 
 /**

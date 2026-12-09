@@ -14,9 +14,19 @@ const pkg = JSON.parse(
   resolutions?: Record<string, string>;
 };
 
+function atLeast(v: number[], min: number[]): boolean {
+  for (let i = 0; i < min.length; i++) {
+    if (v[i] !== min[i]) return v[i] > min[i];
+  }
+  return true;
+}
+
 describe('package hygiene (DEPS-01)', () => {
-  it('declares packageManager bun@1.3.14', () => {
-    expect(pkg.packageManager).toBe('bun@1.3.14');
+  // Policy, not a literal: Renovate security PRs may bump the pinned version.
+  it('declares an exact bun packageManager (bun >= 1.3.14)', () => {
+    const m = /^bun@(\d+)\.(\d+)\.(\d+)$/.exec(pkg.packageManager ?? '');
+    expect(m).not.toBeNull();
+    expect(atLeast(m!.slice(1).map(Number), [1, 3, 14])).toBe(true);
   });
 
   it('has no pnpm-lock.yaml at the repo root', () => {
@@ -35,7 +45,9 @@ describe('resolutions policy (DEPS-04)', () => {
     expect(pkg.resolutions).toBeUndefined();
   });
 
-  it('declares postcss 8.5.34 as a direct dependency', () => {
-    expect(pkg.dependencies?.postcss).toBe('8.5.34');
+  it('declares postcss as an exact direct dependency (>= 8.5.34)', () => {
+    const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(pkg.dependencies?.postcss ?? '');
+    expect(m).not.toBeNull();
+    expect(atLeast(m!.slice(1).map(Number), [8, 5, 34])).toBe(true);
   });
 });
