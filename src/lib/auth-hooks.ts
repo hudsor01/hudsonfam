@@ -95,6 +95,7 @@ export type ProxyCallbackCtx = {
     secretConfig: SymmetricDecryptOptions["key"];
     createAuthCookie: (name: string) => { name: string };
     internalAdapter: { findVerificationValue: (identifier: string) => Promise<unknown> };
+    isTrustedOrigin: (url: string, settings?: { allowRelativePaths: boolean }) => boolean;
     options: { onAPIError?: { errorURL?: string } };
   };
 };
@@ -187,8 +188,14 @@ export async function guardOAuthProxyCallback(ctx: ProxyCallbackCtx): Promise<vo
     : null;
   if (state && bound === state && pending) return;
 
+  // The payload is sealed with the server secret and its errorURL passed the
+  // sign-in origin check, but the redirect target is re-checked here against
+  // trustedOrigins (same rule as that check) so it never relies on upstream state.
+  const payloadErrorURL = typeof payload?.errorURL === "string" ? payload.errorURL : "";
   const errorURL =
-    (typeof payload?.errorURL === "string" && payload.errorURL) ||
+    (payloadErrorURL &&
+      ctx.context.isTrustedOrigin(payloadErrorURL, { allowRelativePaths: true }) &&
+      payloadErrorURL) ||
     ctx.context.options.onAPIError?.errorURL ||
     "/login";
   const sep = errorURL.includes("?") ? "&" : "?";
