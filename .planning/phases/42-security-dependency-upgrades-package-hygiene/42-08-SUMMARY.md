@@ -1,12 +1,12 @@
 ---
 phase: 42-security-dependency-upgrades-package-hygiene
 plan: 08
-status: in-progress (awaiting Task 4 owner checkpoint)
+status: awaiting Task 4 (milestone branch ff, owner action)
 ---
 
 # Phase 42 Plan 08: PR A release (part 2) Summary
 
-PR A preview UAT passed on shared data, owner approved the merge, PR A merged and deployed (see Task 3).
+PR A preview UAT passed on shared data, owner approved, PR A (#28) merged with a merge commit and deployed to production; milestone branch fast-forward onto main is pending (permission denied for Claude, owner action in Task 4).
 
 ## Evidence
 
@@ -65,6 +65,16 @@ Test photo deleted via Photo actions -> Delete -> confirm ("Photo deleted", 19 p
 
 ### Task 2 (not needed)
 Task 2: not needed (SEC-05 probe non-image)
+
+### Task 3 (complete except milestone ff)
+- Head alignment: PR head f770421; local HEAD 6eae66a; `git diff --name-only f770421..HEAD` listed only .planning/ paths. Pushed `HEAD:refs/heads/phase/42a-security-deps` (ff f770421..6eae66a) and `milestone/v7.0-hardening` (ff f770421..6eae66a), both succeeded. Checks on 6eae66a: Vercel pass, lint/typecheck/test pass (41s, run 48203915555).
+- Merge command: `gh pr merge 28 --merge --match-head-commit 6eae66ac29076201aaff1b0783133d36ac7b7928` (no squash/rebase/admin, no push to main). Result: MERGED, merge SHA 9363619d9b7599f1b455ba4fa5738e6b4c6c47c5.
+- Production deployment: id 8396612648, sha 9363619d9b7599f1b455ba4fa5738e6b4c6c47c5 (= merge SHA), state success.
+- Production probes (anonymous curl, https://www.thehudsonfam.com):
+  - /login -> 200
+  - /_next/image?url=%2Fapi%2Fimages%2F7a6c4975-...%3Fsize%3Dthumbnail&w=640&q=75 -> 400 text/plain; charset=utf-8 (non-image)
+  - /api/images/7a6c4975-...?size=thumbnail -> 200 image/webp
+- Milestone branch (D-06): `git fetch origin --prune` done; `git ls-remote --heads origin milestone/v7.0-hardening` -> present at 6eae66a (the pre-merge PR head). origin/main is now 9363619 (merge commit), so the milestone branch is behind main by the merge commit. Claude's `git merge --ff-only origin/main` was permission-denied by the harness; not worked around. Owner action for Task 4: `git merge --ff-only origin/main && git push origin milestone/v7.0-hardening` on branch milestone/v7.0-hardening.
 
 ## Issues / Deferred
 - Pre-existing bug (not a PR A regression): public album page `<title>` doubles the site suffix, e.g. "Dads Trips To Japan | Photos | The Hudson Family | The Hudson Family". Cause: `src/app/(public)/photos/[album]/page.tsx` generateMetadata returns `${title} | Photos | The Hudson Family` while `src/app/layout.tsx` `title.template` already appends ' | The Hudson Family'. Owner decision: fix in PR B (plans 42-09..42-12). Logged in deferred-items.md and STATE.md.
