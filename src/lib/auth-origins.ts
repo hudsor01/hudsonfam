@@ -23,11 +23,22 @@
  * The OAuth proxy routes preview Google sign-in through PRODUCTION_URL's
  * registered callback. Production runs the plugin only for its /callback/:id
  * hook (it decrypts the proxied state and hands the profile back to the
- * preview) and skips proxying for its own same-origin sign-ins, so it never
- * serves either hand-off route: the Better Auth 1.7 completion route
- * /callback/:id/oauth-proxy (literal /callback/google/oauth-proxy) and the
- * deprecated /oauth-proxy-callback are both disabled there. Previews only need
- * the 1.7 completion route, so /oauth-proxy-callback is disabled everywhere.
+ * preview) and skips proxying for its own same-origin sign-ins, so it has no
+ * use for either hand-off route. disabledPaths is an exact string match on the
+ * request pathname with the base path and trailing slashes stripped; it is not
+ * percent-decoded or case-folded. On production:
+ * - /callback/google/oauth-proxy (and with a trailing slash) 404s.
+ * - Case or percent-encoded provider variants (/callback/Google/oauth-proxy,
+ *   /callback/%67oogle/oauth-proxy) are not matched and still reach the 1.7
+ *   completion route /callback/:id/oauth-proxy. There guardOAuthProxyCallback
+ *   requires a pending state bound to this browser's signed state cookie, and
+ *   the plugin rejects provider_mismatch because the undecoded :id never equals
+ *   the payload's "google".
+ * - The deprecated /oauth-proxy-callback is a static route, so every variant
+ *   of it 404s (disabled path or no matching route).
+ * The literal disabledPaths entries, the guard and the plugin's provider check
+ * are layered; none of them alone is the control. Previews only need the 1.7
+ * completion route, so /oauth-proxy-callback is disabled everywhere.
  */
 
 /**
@@ -47,7 +58,10 @@ export const LEGACY_OAUTH_PROXY_CALLBACK_PATH = "/oauth-proxy-callback";
 /**
  * Literal paths (relative to /api/auth) of the Better Auth 1.7 completion route
  * /callback/:id/oauth-proxy, one per configured social provider. disabledPaths
- * matches the literal normalized request path, not route templates.
+ * matches the normalized request path exactly (not route templates, not
+ * decoded, not case-folded), so these block the canonical paths only; variant
+ * spellings still reach the route and are rejected by guardOAuthProxyCallback
+ * and the plugin's provider check.
  */
 export const OAUTH_PROXY_COMPLETION_PATHS = ["/callback/google/oauth-proxy"] as const;
 
@@ -109,8 +123,10 @@ export function resolveAuthOrigins(env: AuthEnv): AuthOrigins {
     // The hand-off routes turn an encrypted profile into a session. Production
     // only forwards preview profiles from its /callback/:id hook and shares the
     // DB (pending OAuth states) with previews, so it must never complete a
-    // hand-off. Previews only need the 1.7 completion route; the legacy route
-    // is off everywhere (D-13).
+    // hand-off: the canonical completion path 404s here, and variant spellings
+    // that miss this exact match are rejected by the guard and the plugin's
+    // provider check. Previews only need the 1.7 completion route; the legacy
+    // route is off everywhere (D-13).
     disabledPaths: isProduction
       ? [LEGACY_OAUTH_PROXY_CALLBACK_PATH, ...OAUTH_PROXY_COMPLETION_PATHS]
       : [LEGACY_OAUTH_PROXY_CALLBACK_PATH],

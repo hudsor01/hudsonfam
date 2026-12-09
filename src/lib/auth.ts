@@ -23,9 +23,11 @@ const authOrigins = resolveAuthOrigins(process.env);
 export const auth = betterAuth({
   baseURL: authOrigins.baseURL,
   trustedOrigins: authOrigins.trustedOrigins,
-  // Production never serves either OAuth proxy hand-off route (404):
-  // /oauth-proxy-callback or /callback/google/oauth-proxy. It only forwards
-  // preview profiles from its /callback/:id hook.
+  // Exact-path 404s for the OAuth proxy hand-off routes: /oauth-proxy-callback
+  // everywhere, plus /callback/google/oauth-proxy on production (which only
+  // forwards preview profiles from its /callback/:id hook). Case or
+  // percent-encoded variants of the latter are not matched here; they reach
+  // guardOAuthProxyCallback and the plugin's provider check (auth-origins.ts).
   disabledPaths: authOrigins.disabledPaths,
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, {

@@ -176,6 +176,10 @@ export async function guardOAuthProxyCallback(ctx: ProxyCallbackCtx): Promise<vo
   const bound = state
     ? await ctx.getSignedCookie(stateCookie.name, ctx.context.secret)
     : null;
+  // With database state storage (no secondaryStorage) the plugin's own state
+  // parse also rejects a missing auth-state row with state_mismatch, but only
+  // after its provider and payload-age checks; this check rejects first and
+  // does not depend on that upstream path.
   const pending = bound === state
     ? await ctx.context.internalAdapter.findVerificationValue(
         getAuthStateVerificationIdentifier(state),

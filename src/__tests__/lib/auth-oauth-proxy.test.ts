@@ -7,8 +7,10 @@
 // production-side /callback/:id hook builds it and prove the Phase 41 invite
 // gate still runs on the preview side, that the hand-off is bound to the
 // browser that started the sign-in and single use, and that production never
-// serves a hand-off route (D-13: the legacy /oauth-proxy-callback is disabled
-// everywhere).
+// completes a hand-off: the canonical paths 404 (D-13: the legacy
+// /oauth-proxy-callback is disabled everywhere) and variant spellings that
+// miss the exact disabledPaths match are rejected by the guard and the
+// plugin's provider check.
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -473,6 +475,26 @@ describe('invite gate through oAuthProxy /callback/:id/oauth-proxy on a preview 
       expectErrorRedirect(replay, '/login', 'state_mismatch');
     });
 
+    // The state cookie is genuine and matches the profile, but the auth-state row
+    // is gone (purged or consumed before the hand-off). The plugin's own state
+    // parse also fails without the row, so only the stale payload discriminates:
+    // the guard's pending check rejects before the plugin's payload_expired
+    // branch is reached.
+    it.each([
+      ['a fresh payload', {}],
+      ['a payload past maxAge', { timestamp: Date.now() - 120_000 }],
+    ])('rejects a bound hand-off whose OAuth state is no longer pending (%s)', async (_label, overrides) => {
+      seedLinkedUser();
+      const profile = await boundProfile(overrides);
+      expect(db.verification).toHaveLength(1);
+      db.verification.length = 0;
+
+      const res = await proxyCallback(auth, profile, signIn.stateCookie);
+
+      noSession(res);
+      expectErrorRedirect(res, '/login', 'state_mismatch');
+    });
+
     it("rejects login CSRF: another user's fresh profile in a browser with its own pending sign-in", async () => {
       seedLinkedUser();
       // Attacker starts and completes their own Google leg; victim has a different pending state.
@@ -518,34 +540,88 @@ describe('invite gate through oAuthProxy /callback/:id/oauth-proxy on a preview 
   });
 });
 
-describe('production never serves a hand-off route (D-20, D-13)', () => {
+describe('production never completes a hand-off (D-20, D-13)', () => {
   let db: Db;
   let production: Auth;
 
   beforeEach(() => {
     db = { user: [], session: [], account: [], verification: [] };
     production = makeAuth(db, 'production');
+    prismaMock.user.findUnique.mockReset();
+    prismaMock.user.findUnique.mockResolvedValue(null);
   });
 
-  it.each([
-    ['the 1.7 completion route /callback/google/oauth-proxy', PROXY_PATH],
-    ['the legacy /oauth-proxy-callback', LEGACY_PROXY_PATH],
-  ])('404s %s even for a valid profile of an existing user', async (_label, proxyPath) => {
+  function seedLinkedUser() {
     const now = new Date();
     db.user.push({ id: 'existing-1', email: 'kid@example.com', name: 'Kid', emailVerified: true, role: 'member', createdAt: now, updatedAt: now });
     db.account.push({ id: 'acc-1', userId: 'existing-1', providerId: 'google', accountId: GOOGLE_ID, createdAt: now, updatedAt: now });
+  }
 
-    const res = await proxyCallback(
-      production,
-      await encryptProfile(production, proxyPayload()),
-      undefined,
-      PRODUCTION_URL,
-      proxyPath,
-    );
+  /**
+   * The strongest hand-off production could be sent: an existing user, a fresh
+   * profile for a still-pending state (production shares the DB and secret with
+   * previews) and the matching signed state cookie. Only the route stops it.
+   */
+  async function boundHandOff() {
+    seedLinkedUser();
+    const signIn = await startPreviewSignIn(makeAuth(db, 'preview'));
+    const profile = await encryptProfile(production, proxyPayload({ state: signIn.state }));
+    expect(db.verification).toHaveLength(1);
+    return { signIn, profile };
+  }
+
+  // disabledPaths is an exact match on the base-path- and trailing-slash-stripped
+  // pathname; the legacy route is static, so its variants have no route at all.
+  it.each([
+    ['the 1.7 completion route /callback/google/oauth-proxy', PROXY_PATH],
+    ['/callback/google/oauth-proxy with a trailing slash', `${PROXY_PATH}/`],
+    ['the legacy /oauth-proxy-callback', LEGACY_PROXY_PATH],
+    ['the legacy /oauth-proxy-callback with a trailing slash', `${LEGACY_PROXY_PATH}/`],
+    ['a case variant of the legacy route', '/api/auth/OAuth-Proxy-Callback'],
+    ['a percent-encoded variant of the legacy route', '/api/auth/oauth%2Dproxy-callback'],
+  ])('404s %s even for a bound, pending hand-off of an existing user', async (_label, proxyPath) => {
+    const { signIn, profile } = await boundHandOff();
+
+    const res = await proxyCallback(production, profile, signIn.stateCookie, PRODUCTION_URL, proxyPath);
 
     expect(res.status).toBe(404);
     expect(hasSessionCookie(res)).toBe(false);
     expect(db.session).toHaveLength(0);
+    expect(db.verification).toHaveLength(1);
+  });
+
+  // Case and percent-encoded provider segments miss the literal disabledPaths
+  // entry and reach /callback/:id/oauth-proxy, where the guard and the plugin's
+  // provider check (params are not decoded) each reject.
+  const VARIANT_PATHS = [
+    '/api/auth/callback/Google/oauth-proxy',
+    '/api/auth/callback/GOOGLE/oauth-proxy',
+    '/api/auth/callback/%67oogle/oauth-proxy',
+  ];
+
+  it.each(VARIANT_PATHS)('%s is not disabled but the guard rejects a hand-off not bound to this browser', async (proxyPath) => {
+    seedLinkedUser();
+    const signIn = await startPreviewSignIn(makeAuth(db, 'preview'));
+    const profile = await encryptProfile(production, proxyPayload({ state: signIn.state }));
+
+    const res = await proxyCallback(production, profile, undefined, PRODUCTION_URL, proxyPath);
+
+    // state_mismatch, not the plugin's earlier provider_mismatch: the guard ran.
+    expectErrorRedirect(res, '/login', 'state_mismatch', PRODUCTION_URL);
+    expect(hasSessionCookie(res)).toBe(false);
+    expect(db.session).toHaveLength(0);
+    expect(db.verification).toHaveLength(1);
+  });
+
+  it.each(VARIANT_PATHS)('%s passes the guard for a bound hand-off but the plugin rejects provider_mismatch', async (proxyPath) => {
+    const { signIn, profile } = await boundHandOff();
+
+    const res = await proxyCallback(production, profile, signIn.stateCookie, PRODUCTION_URL, proxyPath);
+
+    expectErrorRedirect(res, '/login', 'provider_mismatch', PRODUCTION_URL);
+    expect(hasSessionCookie(res)).toBe(false);
+    expect(db.session).toHaveLength(0);
+    expect(db.verification).toHaveLength(1);
   });
 
   it("still runs the /callback/google forwarding hook: Google errors return to the preview's absolute errorURL", async () => {
