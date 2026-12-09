@@ -24,7 +24,10 @@
  * registered callback. Production runs the plugin only for its /callback/:id
  * hook (it decrypts the proxied state and hands the profile back to the
  * preview) and skips proxying for its own same-origin sign-ins, so it never
- * needs /oauth-proxy-callback: that endpoint is disabled there.
+ * serves either hand-off route: the Better Auth 1.7 completion route
+ * /callback/:id/oauth-proxy (literal /callback/google/oauth-proxy) and the
+ * deprecated /oauth-proxy-callback are both disabled there. Previews only need
+ * the 1.7 completion route, so /oauth-proxy-callback is disabled everywhere.
  */
 
 /**
@@ -33,8 +36,20 @@
  */
 export const PRODUCTION_URL = "https://thehudsonfam.com";
 
-/** The plugin's profile hand-off endpoint (relative to /api/auth). */
-export const OAUTH_PROXY_CALLBACK_PATH = "/oauth-proxy-callback";
+/**
+ * The plugin's legacy profile hand-off endpoint (relative to /api/auth),
+ * deprecated in Better Auth 1.7 but still served by the plugin. It skips the
+ * 1.7 provider check and is not covered by guardOAuthProxyCallback; it bypasses
+ * nothing only because it is disabled in every environment.
+ */
+export const LEGACY_OAUTH_PROXY_CALLBACK_PATH = "/oauth-proxy-callback";
+
+/**
+ * Literal paths (relative to /api/auth) of the Better Auth 1.7 completion route
+ * /callback/:id/oauth-proxy, one per configured social provider. disabledPaths
+ * matches the literal normalized request path, not route templates.
+ */
+export const OAUTH_PROXY_COMPLETION_PATHS = ["/callback/google/oauth-proxy"] as const;
 
 const CANONICAL_ORIGINS = [
   "https://thehudsonfam.com",
@@ -91,9 +106,14 @@ export function resolveAuthOrigins(env: AuthEnv): AuthOrigins {
     // localhost Google callback.
     oAuthProxy: isProduction || isPreview,
     isProduction,
-    // The hand-off endpoint turns an encrypted profile into a session; it is
-    // only needed on the preview that started the sign-in, never production.
-    disabledPaths: isProduction ? [OAUTH_PROXY_CALLBACK_PATH] : [],
+    // The hand-off routes turn an encrypted profile into a session. Production
+    // only forwards preview profiles from its /callback/:id hook and shares the
+    // DB (pending OAuth states) with previews, so it must never complete a
+    // hand-off. Previews only need the 1.7 completion route; the legacy route
+    // is off everywhere (D-13).
+    disabledPaths: isProduction
+      ? [LEGACY_OAUTH_PROXY_CALLBACK_PATH, ...OAUTH_PROXY_COMPLETION_PATHS]
+      : [LEGACY_OAUTH_PROXY_CALLBACK_PATH],
     // Production's own sign-ins must skip the proxy even though they arrive on
     // www; previews resolve their current URL from the request.
     oAuthProxyOptions: isProduction

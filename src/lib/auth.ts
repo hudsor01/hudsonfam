@@ -23,7 +23,8 @@ const authOrigins = resolveAuthOrigins(process.env);
 export const auth = betterAuth({
   baseURL: authOrigins.baseURL,
   trustedOrigins: authOrigins.trustedOrigins,
-  // Production never serves /oauth-proxy-callback (404): it only forwards
+  // Production never serves either OAuth proxy hand-off route (404):
+  // /oauth-proxy-callback or /callback/google/oauth-proxy. It only forwards
   // preview profiles from its /callback/:id hook.
   disabledPaths: authOrigins.disabledPaths,
   secret: process.env.BETTER_AUTH_SECRET,
@@ -81,8 +82,9 @@ export const auth = betterAuth({
   // admin plugin stays for its role/banned schema and BANNED_USER session block.
   // /sign-up/email needs a valid invite for the submitted email before Better
   // Auth's user-exists check runs (enumeration guard, T-41-05).
-  // /oauth-proxy-callback needs a pending OAuth state bound to this browser's
-  // signed state cookie (single use, no replay or login CSRF; D-20).
+  // The hand-off route /callback/:id/oauth-proxy needs a pending OAuth state
+  // bound to this browser's signed state cookie (single use, no replay or
+  // login CSRF; D-20).
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       await guardOAuthProxyCallback(ctx);

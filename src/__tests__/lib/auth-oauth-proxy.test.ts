@@ -1,23 +1,27 @@
 // @vitest-environment node
 //
 // D-20: preview Google sign-in goes through production's registered callback,
-// and production hands the profile back to the preview's /oauth-proxy-callback,
-// where the user is actually created. These tests forge that hand-off exactly as
-// the oAuthProxy plugin's production-side /callback/:id hook builds it and prove
-// the Phase 41 invite gate still runs on the preview side, that the hand-off is
-// bound to the browser that started the sign-in and single use, and that
-// production never serves the hand-off endpoint.
+// and production hands the profile back to the preview's Better Auth 1.7
+// completion route /callback/:id/oauth-proxy, where the user is actually
+// created. These tests forge that hand-off exactly as the oAuthProxy plugin's
+// production-side /callback/:id hook builds it and prove the Phase 41 invite
+// gate still runs on the preview side, that the hand-off is bound to the
+// browser that started the sign-in and single use, and that production never
+// serves a hand-off route (D-13: the legacy /oauth-proxy-callback is disabled
+// everywhere).
 import { describe, it, expect, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
-import { betterAuth } from 'better-auth';
+import { betterAuth, getAuthStateVerificationIdentifier } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { admin, oAuthProxy } from 'better-auth/plugins';
 import { createAuthMiddleware } from 'better-auth/api';
 import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
 import {
+  deriveProxyKey,
   guardAuthPaths,
   guardOAuthProxyCallback,
   inviteFinalizeAfter,
@@ -38,7 +42,10 @@ const DAY = 86_400_000;
 const SECRET = 'test-secret-test-secret-test-secret-0123456789';
 const PREVIEW_HOST = 'hudsonfam-git-feature-x-hudsor01.vercel.app';
 const PREVIEW_URL = `https://${PREVIEW_HOST}`;
-const PROXY_PATH = '/api/auth/oauth-proxy-callback';
+// The 1.7 completion route /callback/:id/oauth-proxy for Google, and the
+// deprecated 1.6 hand-off route (disabled in every environment, D-13).
+const PROXY_PATH = '/api/auth/callback/google/oauth-proxy';
+const LEGACY_PROXY_PATH = '/api/auth/oauth-proxy-callback';
 const GOOGLE_CALLBACK = `${PRODUCTION_URL}/api/auth/callback/google`;
 
 type Deployment = 'preview' | 'production';
@@ -124,12 +131,36 @@ function proxyPayload(overrides: Record<string, unknown> = {}) {
 
 async function encryptProfile(auth: Auth, payload: unknown): Promise<string> {
   const { secretConfig } = await auth.$context;
-  return symmetricEncrypt({ key: secretConfig, data: JSON.stringify(payload) });
+  return symmetricEncrypt({
+    key: deriveProxyKey(secretConfig, 'oauth-proxy-profile'),
+    data: JSON.stringify(payload),
+  });
 }
 
-function proxyCallback(auth: Auth, profile: string, cookie?: string, origin = PREVIEW_URL) {
-  const url = `${origin}${PROXY_PATH}?callbackURL=${encodeURIComponent('/dashboard')}&profile=${encodeURIComponent(profile)}`;
+function proxyCallback(
+  auth: Auth,
+  profile: string,
+  cookie?: string,
+  origin = PREVIEW_URL,
+  proxyPath = PROXY_PATH,
+) {
+  const url = `${origin}${proxyPath}?callbackURL=${encodeURIComponent('/dashboard')}&profile=${encodeURIComponent(profile)}`;
   return auth.handler(new Request(url, { headers: cookie ? { cookie } : {} }));
+}
+
+/**
+ * Asserts an error redirect by parsed URL: 1.7 appends error_description after
+ * the error code, so exact Location strings are not stable. A relative
+ * Location resolves against `origin`, so an absolute redirect to any other
+ * host fails the origin check.
+ */
+function expectErrorRedirect(res: Response, pathname: string, error: string, origin = PREVIEW_URL) {
+  expect(res.status).toBe(302);
+  const location = new URL(res.headers.get('location') ?? '', origin);
+  expect(location.origin).toBe(origin);
+  expect(location.pathname).toBe(pathname);
+  expect(location.searchParams.get('error')).toBe(error);
+  return location;
 }
 
 function signInSocial(auth: Auth, origin: string, errorCallbackURL = '/login') {
@@ -145,7 +176,7 @@ function signInSocial(auth: Auth, origin: string, errorCallbackURL = '/login') {
 type StartedSignIn = {
   /** `name=value` of the signed state cookie the browser now holds. */
   stateCookie: string;
-  /** Raw OAuth state (the verification identifier). */
+  /** Raw OAuth state (stored under getAuthStateVerificationIdentifier(state)). */
   state: string;
   /** The encrypted package Google carries to production's callback. */
   statePackage: string;
@@ -158,7 +189,9 @@ async function startPreviewSignIn(auth: Auth, errorCallbackURL = '/login'): Prom
   const { url } = (await res.json()) as { url: string };
   const statePackage = new URL(url).searchParams.get('state') ?? '';
   const { secretConfig } = await auth.$context;
-  const pkg = JSON.parse(await symmetricDecrypt({ key: secretConfig, data: statePackage })) as {
+  const pkg = JSON.parse(
+    await symmetricDecrypt({ key: deriveProxyKey(secretConfig, 'oauth-proxy-package'), data: statePackage }),
+  ) as {
     state: string;
   };
   const stateCookie = setCookies(res)
@@ -192,7 +225,7 @@ function setCookies(res: Response): string[] {
 const hasSessionCookie = (res: Response) =>
   setCookies(res).some((c) => /^(__Secure-)?better-auth\.session_token=[^;]+/.test(c));
 
-describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview origin (D-20)', () => {
+describe('invite gate through oAuthProxy /callback/:id/oauth-proxy on a preview origin (D-20)', () => {
   let db: Db;
   let auth: Auth;
 
@@ -215,8 +248,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
   it('rejects a new Google user without an hf_invite cookie: INVITE_REQUIRED, no user', async () => {
     const res = await proxyCallback(auth, await boundProfile(), signIn.stateCookie);
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('/login?error=INVITE_REQUIRED');
+    expectErrorRedirect(res, '/login', 'INVITE_REQUIRED');
     expect(db.user).toHaveLength(0);
     expect(db.account).toHaveLength(0);
     expect(db.session).toHaveLength(0);
@@ -227,8 +259,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
   it('falls back to onAPIError.errorURL (/login) when the payload has no errorURL', async () => {
     const res = await proxyCallback(auth, await boundProfile({ errorURL: undefined }), signIn.stateCookie);
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('/login?error=INVITE_REQUIRED');
+    expectErrorRedirect(res, '/login', 'INVITE_REQUIRED');
     expect(db.user).toHaveLength(0);
   });
 
@@ -239,8 +270,8 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       signIn.stateCookie,
     );
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('/signup?token=tok&error=INVITE_REQUIRED');
+    const location = expectErrorRedirect(res, '/signup', 'INVITE_REQUIRED');
+    expect(location.searchParams.get('token')).toBe('tok');
     expect(db.user).toHaveLength(0);
   });
 
@@ -280,8 +311,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
 
     const res = await proxyCallback(auth, await boundProfile(), cookies(signIn.stateCookie, 'hf_invite=tok'));
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('/login?error=INVITE_EMAIL_MISMATCH');
+    expectErrorRedirect(res, '/login', 'INVITE_EMAIL_MISMATCH');
     expect(db.user).toHaveLength(0);
     expect(db.session).toHaveLength(0);
     expect(hasSessionCookie(res)).toBe(false);
@@ -334,8 +364,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       cookies(signIn.stateCookie, 'hf_invite=tok'),
     );
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('/login?error=payload_expired');
+    expectErrorRedirect(res, '/login', 'payload_expired');
     expect(db.user).toHaveLength(0);
     expect(db.session).toHaveLength(0);
     expect(hasSessionCookie(res)).toBe(false);
@@ -349,7 +378,10 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       return good.slice(0, -1) + last;
     }],
     ['a payload encrypted with a different secret', async () =>
-      symmetricEncrypt({ key: 'another-secret-another-secret-0123456789', data: JSON.stringify(proxyPayload()) })],
+      symmetricEncrypt({
+        key: deriveProxyKey('another-secret-another-secret-0123456789', 'oauth-proxy-profile'),
+        data: JSON.stringify(proxyPayload()),
+      })],
     ['plain JSON that is not encrypted', async () => JSON.stringify(proxyPayload())],
   ])('rejects %s with invalid_profile and creates no user', async (_label, forge) => {
     prismaMock.inviteToken.findUnique.mockResolvedValue(inviteRow());
@@ -357,8 +389,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
 
     const res = await proxyCallback(auth, await forge(auth), cookies(signIn.stateCookie, 'hf_invite=tok'));
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('/login?error=invalid_profile');
+    expectErrorRedirect(res, '/login', 'invalid_profile');
     expect(db.user).toHaveLength(0);
     expect(db.session).toHaveLength(0);
     expect(hasSessionCookie(res)).toBe(false);
@@ -370,9 +401,43 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       new Request(`${PREVIEW_URL}${PROXY_PATH}?callbackURL=%2Fdashboard`, { headers: { cookie: 'hf_invite=tok' } }),
     );
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe('/login?error=missing_profile');
+    expectErrorRedirect(res, '/login', 'missing_profile');
     expect(db.user).toHaveLength(0);
+  });
+
+  it('rejects a valid Google payload on another provider\'s completion route with provider_mismatch', async () => {
+    seedLinkedUser();
+
+    const res = await proxyCallback(
+      auth,
+      await boundProfile(),
+      signIn.stateCookie,
+      PREVIEW_URL,
+      '/api/auth/callback/github/oauth-proxy',
+    );
+
+    expectErrorRedirect(res, '/login', 'provider_mismatch');
+    expect(hasSessionCookie(res)).toBe(false);
+    expect(db.session).toHaveLength(0);
+    // The pending state is not consumed by the rejected hand-off.
+    expect(db.verification).toHaveLength(1);
+  });
+
+  it('404s the legacy /oauth-proxy-callback on a preview, even for a bound profile (D-13)', async () => {
+    seedLinkedUser();
+
+    const res = await proxyCallback(
+      auth,
+      await boundProfile(),
+      signIn.stateCookie,
+      PREVIEW_URL,
+      LEGACY_PROXY_PATH,
+    );
+
+    expect(res.status).toBe(404);
+    expect(hasSessionCookie(res)).toBe(false);
+    expect(db.session).toHaveLength(0);
+    expect(db.verification).toHaveLength(1);
   });
 
   describe('hand-off is bound to the starting browser and single use', () => {
@@ -388,7 +453,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       const res = await proxyCallback(auth, await boundProfile());
 
       noSession(res);
-      expect(res.headers.get('location')).toBe('/login?error=state_mismatch');
+      expectErrorRedirect(res, '/login', 'state_mismatch');
       // The legitimate browser can still finish its own sign-in.
       expect(db.verification).toHaveLength(1);
     });
@@ -405,7 +470,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       const replay = await proxyCallback(auth, profile, signIn.stateCookie);
 
       noSession(replay);
-      expect(replay.headers.get('location')).toBe('/login?error=state_mismatch');
+      expectErrorRedirect(replay, '/login', 'state_mismatch');
     });
 
     it("rejects login CSRF: another user's fresh profile in a browser with its own pending sign-in", async () => {
@@ -417,7 +482,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       const res = await proxyCallback(auth, attackerProfile, signIn.stateCookie);
 
       noSession(res);
-      expect(res.headers.get('location')).toBe('/login?error=state_mismatch');
+      expectErrorRedirect(res, '/login', 'state_mismatch');
     });
 
     it('rejects a profile without a state', async () => {
@@ -426,7 +491,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       const res = await proxyCallback(auth, await boundProfile({ state: undefined }), signIn.stateCookie);
 
       noSession(res);
-      expect(res.headers.get('location')).toBe('/login?error=state_mismatch');
+      expectErrorRedirect(res, '/login', 'state_mismatch');
     });
 
     it('rejects a forged state cookie (unsigned value)', async () => {
@@ -436,7 +501,7 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       const res = await proxyCallback(auth, await boundProfile(), `${name}=${signIn.state}`);
 
       noSession(res);
-      expect(res.headers.get('location')).toBe('/login?error=state_mismatch');
+      expectErrorRedirect(res, '/login', 'state_mismatch');
     });
 
     it('sends a state_mismatch to the absolute preview errorURL with the code appended', async () => {
@@ -446,12 +511,14 @@ describe('invite gate through oAuthProxy /oauth-proxy-callback on a preview orig
       );
 
       noSession(res);
-      expect(res.headers.get('location')).toBe(`${PREVIEW_URL}/signup?token=tok&error=state_mismatch`);
+      expect(res.headers.get('location')?.startsWith(`${PREVIEW_URL}/signup?`)).toBe(true);
+      const location = expectErrorRedirect(res, '/signup', 'state_mismatch');
+      expect(location.searchParams.get('token')).toBe('tok');
     });
   });
 });
 
-describe('production never serves the hand-off endpoint (D-20)', () => {
+describe('production never serves a hand-off route (D-20, D-13)', () => {
   let db: Db;
   let production: Auth;
 
@@ -460,7 +527,10 @@ describe('production never serves the hand-off endpoint (D-20)', () => {
     production = makeAuth(db, 'production');
   });
 
-  it('404s /oauth-proxy-callback even for a valid profile of an existing user', async () => {
+  it.each([
+    ['the 1.7 completion route /callback/google/oauth-proxy', PROXY_PATH],
+    ['the legacy /oauth-proxy-callback', LEGACY_PROXY_PATH],
+  ])('404s %s even for a valid profile of an existing user', async (_label, proxyPath) => {
     const now = new Date();
     db.user.push({ id: 'existing-1', email: 'kid@example.com', name: 'Kid', emailVerified: true, role: 'member', createdAt: now, updatedAt: now });
     db.account.push({ id: 'acc-1', userId: 'existing-1', providerId: 'google', accountId: GOOGLE_ID, createdAt: now, updatedAt: now });
@@ -470,6 +540,7 @@ describe('production never serves the hand-off endpoint (D-20)', () => {
       await encryptProfile(production, proxyPayload()),
       undefined,
       PRODUCTION_URL,
+      proxyPath,
     );
 
     expect(res.status).toBe(404);
@@ -488,8 +559,9 @@ describe('production never serves the hand-off endpoint (D-20)', () => {
       ),
     );
 
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe(`${PREVIEW_URL}/signup?token=tok&error=access_denied`);
+    expect(res.headers.get('location')?.startsWith(`${PREVIEW_URL}/signup?`)).toBe(true);
+    const location = expectErrorRedirect(res, '/signup', 'access_denied');
+    expect(location.searchParams.get('token')).toBe('tok');
     expect(hasSessionCookie(res)).toBe(false);
   });
 
@@ -504,22 +576,55 @@ describe('production never serves the hand-off endpoint (D-20)', () => {
     );
 
     // Relative Location resolves against production's host, not the preview.
-    expect(res.headers.get('location')).toBe('/login?error=access_denied');
+    expect(res.headers.get('location')?.startsWith('/login?')).toBe(true);
+    expectErrorRedirect(res, '/login', 'access_denied', PRODUCTION_URL);
   });
 });
 
-describe('Better Auth version tripwire (D-20)', () => {
-  // guardOAuthProxyCallback and the preview/production hand-off are written
-  // against 1.6.x: 1.7 moves the hand-off to /callback/:id/oauth-proxy, derives
-  // per-purpose encryption keys and hashes verification identifiers. A 1.6
-  // production cannot decrypt a 1.7 preview's state (and vice versa), so the
-  // upgrade (Phase 42) must re-verify this guard and ship to production before
-  // relying on preview Google sign-in.
-  it('is still on better-auth 1.6.x', () => {
+describe('Better Auth version tripwire (D-03, D-20)', () => {
+  // The 1.7 guard depends on the completion route path (/callback/:id/oauth-proxy),
+  // the purpose-key parameters (HKDF salt/info/length) and the `auth-state:`
+  // verification identifiers. Re-verify guardOAuthProxyCallback on any Better
+  // Auth minor bump; production and previews must run the same version.
+  it('is on better-auth 1.7.x', () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(process.cwd(), 'node_modules/better-auth/package.json'), 'utf8'),
     ) as { version: string };
-    expect(pkg.version).toMatch(/^1\.6\./);
+    expect(pkg.version).toMatch(/^1\.7\./);
+  });
+});
+
+describe('deriveProxyKey parity with better-auth derivePurposeKey (T-42-30)', () => {
+  const PURPOSES = ['oauth-proxy-profile', 'oauth-proxy-package', 'oauth-proxy-state'] as const;
+  type Secret = Parameters<typeof deriveProxyKey>[0];
+
+  async function upstream(): Promise<(secret: Secret, purpose: string) => Secret> {
+    const mod = (await import(
+      pathToFileURL(path.resolve(process.cwd(), 'node_modules/better-auth/dist/crypto/purpose.mjs')).href
+    )) as { derivePurposeKey: (secret: Secret, purpose: string) => Secret };
+    return mod.derivePurposeKey;
+  }
+
+  it.each(PURPOSES)('matches for a string secret (%s)', async (purpose) => {
+    const derivePurposeKey = await upstream();
+    const ours = deriveProxyKey(SECRET, purpose);
+    expect(ours).toEqual(derivePurposeKey(SECRET, purpose));
+    expect(ours).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it.each(PURPOSES)('matches for a versioned secret config (%s)', async (purpose) => {
+    const derivePurposeKey = await upstream();
+    const withLegacy: Secret = {
+      keys: new Map([
+        [2, 'rotated-secret-rotated-secret-0123456789'],
+        [1, SECRET],
+      ]),
+      currentVersion: 2,
+      legacySecret: 'legacy-secret-legacy-secret-0123456789',
+    };
+    const withoutLegacy: Secret = { keys: new Map([[1, SECRET]]), currentVersion: 1 };
+    expect(deriveProxyKey(withLegacy, purpose)).toEqual(derivePurposeKey(withLegacy, purpose));
+    expect(deriveProxyKey(withoutLegacy, purpose)).toEqual(derivePurposeKey(withoutLegacy, purpose));
   });
 });
 
@@ -542,7 +647,7 @@ describe('oAuthProxy sign-in start: production skips the proxy, previews use it 
     const state = google.searchParams.get('state') ?? '';
     expect(state).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(db.verification).toHaveLength(1);
-    expect(db.verification[0].identifier).toBe(state);
+    expect(db.verification[0].identifier).toBe(getAuthStateVerificationIdentifier(state));
     const stored = JSON.parse(String(db.verification[0].value)) as { callbackURL: string; errorURL: string };
     expect(stored.callbackURL).toBe('/dashboard');
     expect(stored.errorURL).toBe('/login');
@@ -559,12 +664,17 @@ describe('oAuthProxy sign-in start: production skips the proxy, previews use it 
 
     const { secretConfig } = await auth.$context;
     const pkg = JSON.parse(
-      await symmetricDecrypt({ key: secretConfig, data: google.searchParams.get('state') ?? '' }),
+      await symmetricDecrypt({
+        key: deriveProxyKey(secretConfig, 'oauth-proxy-package'),
+        data: google.searchParams.get('state') ?? '',
+      }),
     ) as { isOAuthProxy: boolean; state: string; stateCookie: string };
     expect(pkg.isOAuthProxy).toBe(true);
-    expect(db.verification[0].identifier).toBe(pkg.state);
+    expect(db.verification[0].identifier).toBe(getAuthStateVerificationIdentifier(pkg.state));
 
-    const stateData = JSON.parse(await symmetricDecrypt({ key: secretConfig, data: pkg.stateCookie })) as {
+    const stateData = JSON.parse(
+      await symmetricDecrypt({ key: deriveProxyKey(secretConfig, 'oauth-proxy-state'), data: pkg.stateCookie }),
+    ) as {
       callbackURL: string;
       errorURL: string;
     };

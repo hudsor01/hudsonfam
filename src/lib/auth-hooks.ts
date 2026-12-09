@@ -1,10 +1,11 @@
 // Better Auth hook functions, kept out of auth.ts so they are unit-testable
 // without initializing a Better Auth instance. Do not import "@/lib/auth" here.
+import { hkdfSync } from "node:crypto";
+import { getAuthStateVerificationIdentifier } from "better-auth";
 import { APIError } from "better-auth/api";
 import { symmetricDecrypt, type SymmetricDecryptOptions } from "better-auth/crypto";
 import prisma from "@/lib/prisma";
 import { AUTH_ERROR_CODES } from "@/lib/auth-errors";
-import { OAUTH_PROXY_CALLBACK_PATH } from "@/lib/auth-origins";
 import {
   INVITE_COOKIE,
   INVITE_COOKIE_PATH,
@@ -99,24 +100,72 @@ export type ProxyCallbackCtx = {
 };
 
 /**
- * hooks.before guard for the oAuthProxy hand-off (D-20). Better Auth 1.6.12's
- * /oauth-proxy-callback turns any unexpired encrypted profile into a session:
- * it skips the state-cookie check and swallows the "state already used" error.
- * This restores what the core /callback/:id enforces: the profile's OAuth
- * state must still be pending (single use) and must match the signed state
- * cookie this browser got when it started the sign-in (no replay from another
- * browser, no login CSRF). Undecryptable profiles fall through to the plugin,
- * which rejects them.
+ * The oAuthProxy completion route as hook ctx.path reports it: Better Auth
+ * passes the route template (endpoint.path), not the concrete URL path.
+ */
+export const OAUTH_PROXY_COMPLETION_ROUTE = "/callback/:id/oauth-proxy";
+
+type ProxyKeyPurpose = "oauth-proxy-profile" | "oauth-proxy-package" | "oauth-proxy-state";
+
+const PURPOSE_KEY_SALT = "better-auth:oauth-encryption:v1";
+
+function derivePurposeSecret(secret: string, purpose: ProxyKeyPurpose): string {
+  return Buffer.from(
+    hkdfSync("sha256", secret, PURPOSE_KEY_SALT, `better-auth:${purpose}:v1`, 32),
+  ).toString("hex");
+}
+
+/**
+ * Mirrors better-auth 1.7.29's non-exported derivePurposeKey
+ * (dist/crypto/purpose.mjs): standard HKDF-SHA256 (no custom crypto) with the
+ * upstream salt and info, 32 bytes, hex. A versioned secret config keeps its
+ * shape and currentVersion with every key (and legacySecret) derived. A parity
+ * test against the upstream module trips on any upstream change.
+ */
+export function deriveProxyKey(
+  secret: SymmetricDecryptOptions["key"],
+  purpose: ProxyKeyPurpose,
+): SymmetricDecryptOptions["key"] {
+  if (typeof secret === "string") return derivePurposeSecret(secret, purpose);
+  return {
+    keys: new Map(
+      Array.from(secret.keys, ([version, value]) => [version, derivePurposeSecret(value, purpose)]),
+    ),
+    currentVersion: secret.currentVersion,
+    ...(secret.legacySecret && {
+      legacySecret: derivePurposeSecret(secret.legacySecret, purpose),
+    }),
+  };
+}
+
+/**
+ * hooks.before guard for the oAuthProxy hand-off (D-20), written against
+ * Better Auth 1.7.29. The hand-off lands on the completion route
+ * /callback/:id/oauth-proxy, whose profile is encrypted with the HKDF
+ * "oauth-proxy-profile" purpose key, and pending OAuth states are stored under
+ * `auth-state:` identifiers (getAuthStateVerificationIdentifier). 1.7 consumes
+ * the state (single use) but still skips the browser binding
+ * (`skipStateCookieCheck: true`), so any unexpired profile for a pending state
+ * becomes a session in whichever browser opens the URL. This restores what the
+ * core /callback/:id enforces: the profile's OAuth state must still be pending
+ * and must match the signed state cookie this browser got when it started the
+ * sign-in (no leaked-URL replay from another browser, no login CSRF).
+ * Undecryptable profiles fall through to the plugin, which rejects them. The
+ * deprecated /oauth-proxy-callback is disabled in every environment (D-13), so
+ * it needs no guard.
  */
 export async function guardOAuthProxyCallback(ctx: ProxyCallbackCtx): Promise<void> {
-  if (ctx.path !== OAUTH_PROXY_CALLBACK_PATH) return;
+  if (ctx.path !== OAUTH_PROXY_COMPLETION_ROUTE) return;
   const profile = (ctx.query as { profile?: unknown } | undefined)?.profile;
   if (typeof profile !== "string" || !profile) return;
 
   let payload: { state?: unknown; errorURL?: unknown };
   try {
     payload = JSON.parse(
-      await symmetricDecrypt({ key: ctx.context.secretConfig, data: profile }),
+      await symmetricDecrypt({
+        key: deriveProxyKey(ctx.context.secretConfig, "oauth-proxy-profile"),
+        data: profile,
+      }),
     ) as typeof payload;
   } catch {
     return;
@@ -128,7 +177,9 @@ export async function guardOAuthProxyCallback(ctx: ProxyCallbackCtx): Promise<vo
     ? await ctx.getSignedCookie(stateCookie.name, ctx.context.secret)
     : null;
   const pending = bound === state
-    ? await ctx.context.internalAdapter.findVerificationValue(state)
+    ? await ctx.context.internalAdapter.findVerificationValue(
+        getAuthStateVerificationIdentifier(state),
+      )
     : null;
   if (state && bound === state && pending) return;
 
