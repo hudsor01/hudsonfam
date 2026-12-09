@@ -16,7 +16,7 @@
 - [x] **AUTHZ-01**: A visitor without a valid, unused, unexpired invite cannot create an account by any path (the `/api/auth/sign-up/email` API, or Google OAuth started from `/login` or `/signup`). This is enforced on the server, not in the browser. _(audit SEC-01)_
 - [x] **AUTHZ-02**: Signing up with an invite consumes it atomically: it works once, and two concurrent signups with the same token can't both succeed. The new account gets the invite's role, and signup is rejected if the invite names a different email. _(audit SEC-01)_
 - [x] **AUTHZ-03**: An admin or member who calls Better Auth admin-plugin endpoints (set-role, impersonate, set-user-password, remove-user, ban, list-users) gets 403. An admin can't promote themselves to owner, impersonate the owner, or reset the owner's password. _(audit SEC-03)_
-- [ ] **AUTHZ-04**: Only the owner can add, remove or reorder photos in surface collections (memorial, featured). This applies to server actions and to the upload route. Uploading into Featured respects the 9-photo cap. Members see no owner-only controls, and surface collections are labelled by their own name. _(audit SEC-04)_
+- [x] **AUTHZ-04**: Only the owner can add, remove or reorder photos in surface collections (memorial, featured). This applies to server actions and to the upload route. Uploading into Featured respects the 9-photo cap. Members see no owner-only controls, and surface collections are labelled by their own name. _(audit SEC-04)_
 - [x] **AUTHZ-05**: Role changes accept only valid roles (`owner`/`admin`/`member`) and can't target the owner or the acting user. _(audit SEC-05)_
 - [x] **AUTHZ-06**: Banning or demoting a user immediately revokes their existing sessions, and `requireRole` rejects banned users. _(audit SEC-05)_
 - [ ] **AUTHZ-07**: Every owner-only dashboard page and query runs its own role check, not just the layout's. Server actions and the upload route validate input on the server with zod and return readable errors instead of generic production-redacted throws. _(audit SEC-07)_
@@ -28,17 +28,17 @@
 - [ ] **SEC-02**: Photo responses that require auth are sent `private, no-store` with no CDN cache header. Public photo responses aren't `immutable`, so delete and unpublish take effect within a bounded time. _(audit SEC-08)_
 - [ ] **SEC-03**: Every public photo query filters `published: true`. Public client components receive only the fields they render: no user IDs and no R2 object keys. _(audit SEC-08)_
 - [ ] **SEC-04**: Every response carries `X-Content-Type-Options`, `X-Frame-Options: DENY` / `frame-ancestors 'none'`, `Referrer-Policy` and `Permissions-Policy`. A site-wide CSP runs in Report-Only mode with no violations on the main pages, and the dormant `src/proxy.ts` is either deleted or wired up deliberately. _(audit SEC-09)_
-- [ ] **SEC-05**: The `/_next/image` optimizer is disabled (`images.unoptimized`, with no `remotePatterns` or `formats`), and every photo still renders. _(audit SEC-10)_
+- [x] **SEC-05**: The `/_next/image` optimizer is disabled (`images.unoptimized`, with no `remotePatterns` or `formats`), and every photo still renders. _(audit SEC-10)_
 - [ ] **SEC-06**: The raw recipe-source photos are no longer served from `public/`, and no public asset carries EXIF or location metadata. _(audit SEC-11)_
 - [ ] **SEC-07**: Search indexing of family photo pages follows the owner's decision, and robots and sitemap reflect it. Auth and utility pages are `noindex`, and page titles don't repeat the site name. _(audit PRIV-01, QA-07)_
 
 ### Dependencies & Supply Chain — DEPS
 
-- [ ] **DEPS-01**: The local environment is re-baselined on bun only: `pnpm-lock.yaml` and `pnpm-workspace.yaml` removed, `"packageManager": "bun@1.3.14"` declared, a clean `bun install --frozen-lockfile`, and lint, typecheck and test re-run on the real tree. _(audit DEP-06)_
-- [ ] **DEPS-02**: `next` and `eslint-config-next` 16.5.0 and `sharp` 0.35.6 are landed, and the upload round-trip plus every photo surface are verified. _(audit DEP-01)_
+- [x] **DEPS-01**: The local environment is re-baselined on bun only: `pnpm-lock.yaml` and `pnpm-workspace.yaml` removed, `"packageManager": "bun@1.3.14"` declared, a clean `bun install --frozen-lockfile`, and lint, typecheck and test re-run on the real tree. _(audit DEP-06)_
+- [x] **DEPS-02**: `next` and `eslint-config-next` 16.5.0 and `sharp` 0.35.6 are landed, and the upload round-trip plus every photo surface are verified. _(audit DEP-01)_
 - [ ] **DEPS-03**: `better-auth` 1.7.29 and `zod` 4.6.7 are landed. Any schema changes from `@better-auth/cli generate` are migrated, Google and email sign-in are verified on a Vercel preview, and the `kysely` resolution is removed. _(audit DEP-01, DEP-02)_
-- [ ] **DEPS-04**: `resolutions` no longer force vulnerable versions: the `vite`, `postcss`, `@hono/node-server` and `defu` overrides are removed, and `postcss` 8.5.34 is a direct dependency. Any override that remains is a floor with a removal note. _(audit DEP-02)_
-- [ ] **DEPS-05**: `prisma`, `@prisma/client` and `@prisma/adapter-pg` 7.10.1 and `@aws-sdk/client-s3` 3.1185.0 are landed, and the client is regenerated. _(audit DEP-03)_
+- [x] **DEPS-04**: `resolutions` no longer force vulnerable versions: the `vite`, `postcss`, `@hono/node-server` and `defu` overrides are removed, and `postcss` 8.5.34 is a direct dependency. Any override that remains is a floor with a removal note. _(audit DEP-02)_
+- [x] **DEPS-05**: `prisma`, `@prisma/client` and `@prisma/adapter-pg` 7.10.1 and `@aws-sdk/client-s3` 3.1185.0 are landed, and the client is regenerated. _(audit DEP-03)_
 - [ ] **DEPS-06**: Every minor and patch target is landed: `react`/`react-dom` 19.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `radix-ui` 1.8.3, `tailwindcss` and `@tailwindcss/postcss` 4.3.5, `@tanstack/react-form` 1.33.6, `lucide-react` 1.88.0, `pg` 8.23.1, `@types/pg` 8.23.1, `react-day-picker` 10.0.2, `react-resizable-panels` 4.27.1, `sonner` 2.0.8, `tailwind-merge` 3.7.3, `@vitejs/plugin-react` 6.3.1, `@testing-library/dom` 10.4.2 and `@testing-library/react` 16.3.3. _(audit DEP-03)_
 - [ ] **DEPS-07**: `@tanstack/react-table` 9.3.1 is landed, with `data-table.tsx` and its column definitions migrated and the members table working. _(audit DEP-04)_
 - [ ] **DEPS-08**: `vitest` 5.1.2 is landed and the full suite passes. _(audit DEP-04)_
@@ -118,16 +118,16 @@ Deferred — tracked, not in this milestone.
 | AUTHZ-01 | Phase 41 | Complete |
 | AUTHZ-02 | Phase 41 | Complete |
 | AUTHZ-03 | Phase 41 | Complete |
-| AUTHZ-04 | Phase 41 | Pending |
+| AUTHZ-04 | Phase 41 | Complete |
 | AUTHZ-05 | Phase 41 | Complete |
 | AUTHZ-06 | Phase 41 | Complete |
 | SEC-01 | Phase 41 | Complete |
-| DEPS-01 | Phase 42 | Pending |
-| DEPS-02 | Phase 42 | Pending |
+| DEPS-01 | Phase 42 | Complete |
+| DEPS-02 | Phase 42 | Complete |
 | DEPS-03 | Phase 42 | Pending |
-| DEPS-04 | Phase 42 | Pending |
-| DEPS-05 | Phase 42 | Pending |
-| SEC-05 | Phase 42 | Pending |
+| DEPS-04 | Phase 42 | Complete |
+| DEPS-05 | Phase 42 | Complete |
+| SEC-05 | Phase 42 | Complete |
 | UPL-01 | Phase 43 | Pending |
 | UPL-02 | Phase 43 | Pending |
 | UPL-03 | Phase 43 | Pending |

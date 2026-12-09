@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-07T15:30:57.897Z"
-last_activity: 2026-12-07 -- Completed 41-07-PLAN.md
+last_updated: "2026-12-08T20:24:23.077Z"
+last_activity: 2026-12-08 -- Phase 42 planning complete
 progress:
   total_phases: 9
-  completed_phases: 0
-  total_plans: 9
-  completed_plans: 7
-  percent: 0
+  completed_phases: 1
+  total_plans: 21
+  completed_plans: 10
+  percent: 11
 ---
 
 # State
@@ -20,14 +20,14 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 41 — Auth & Access Lockdown
+**Current focus:** Phase 42 — security dependency upgrades & package hygiene
 
 ## Current Position
 
-Phase: 41 (Auth & Access Lockdown) — EXECUTING
-Plan: 8 of 9
+Phase: 42
+Plan: Not started
 Status: Ready to execute
-Last activity: 2026-12-07 -- Completed 41-07-PLAN.md (album page gated by canMutateCollection with read-only grid fallback, surfaces-by-id owner-only, owner-only Delete Collection and Site Surfaces, member picker filtered to own uploads, ActionResult codes in grid/picker/delete/collection form)
+Last activity: 2026-12-08 -- Phase 42 planning complete
 
 ## What's Done
 
@@ -83,6 +83,13 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 41-06: Photo dropdown is driven by pure `buildPhotoMenu` (photos/photo-menu.ts); the server page pre-filters collections per photo with `canAddPhotoToCollection` and passes `deleteAction` only when `canDeletePhoto`; Manage Featured link owner-only
 - 41-06: Radix DropdownMenu tests under happy-dom: open the root with `pointerDown` only (adding Enter toggles it closed), open sub-menus with `keyDown ArrowRight` on the sub-trigger
 - 41-07: Album page computes `canManage = canMutateCollection(actor, collection)`; non-managers get `SortablePhotoGrid readOnly` (controls removed from DOM), no form/picker; surfaces reached by id call `requireRole(["owner"])`; Delete Collection and Site Surfaces list owner-only; member picker library filtered to `uploadedById === actor.id`
+- 42-03: effect 3.20.0 (GHSA-7589, ReDoS) stays pinned exactly by @prisma/config 7.10.1. This is the accepted DEP-08 residual; re-check when Prisma releases a fix.
+- 42-03: prisma CLI 7.10.x was published by npm user prismabot without dist.attestations (other @prisma 7.10.1 packages have provenance). The owner approved it in 42-01 because its install scripts are equivalent to 7.8.0; re-check provenance on the next Prisma bump.
+- 42-05: resolutions trimmed to kysely 0.28.17 (temporary exact pin for the better-auth 1.6.12 kysely-adapter; remove with better-auth 1.7.29 in 42-09); postcss 8.5.34 is direct; vite/postcss/@hono/node-server/defu overrides removed
+- Phase 42-05: full bun.lock re-resolve accepted by owner (2026-12-08); zod 4.6.7 landed in PR A
+- 42-05: bun audit carry-forwards: happy-dom (>=17.0.0 <=21.0.3) and vitest/@vitest/mocker (<4.1.11) go to Phase 46/48; effect stays the DEP-08 residual; better-auth <1.6.13 closes in PR B
+- 42-06: SEC-05 images is { unoptimized: true } (remotePatterns/formats/unsplash removed); self-hosted /_next/image 404 verified; Vercel preview probe (A1, localPatterns: [] fallback) still required in 42-08
+- 42-08: pre-existing bug found in UAT: public album page <title> doubles the site suffix (photos/[album]/page.tsx generateMetadata vs layout.tsx title.template). Scheduled for PR B (plans 42-09..42-12) per owner decision.
 
 ## Blockers
 

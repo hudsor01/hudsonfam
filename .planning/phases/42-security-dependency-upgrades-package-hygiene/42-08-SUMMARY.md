@@ -1,0 +1,71 @@
+---
+phase: 42-security-dependency-upgrades-package-hygiene
+plan: 08
+status: in-progress (awaiting Task 4 owner checkpoint)
+---
+
+# Phase 42 Plan 08: PR A release (part 2) Summary
+
+PR A preview UAT passed on shared data, owner approved the merge, PR A merged and deployed (see Task 3).
+
+## Evidence
+
+### Task 1 (complete): Chrome UAT on PR A preview (head f770421)
+
+Preview: https://hudsonfam-git-phase-42a-security-deps-hudson-dev.vercel.app (PR #28 head f770421d6ace5939eea1c26a6603accb81e4ebf1; checks: Vercel pass, lint/typecheck/test pass)
+Test photo: scratchpad uat-test-photo.jpg, 2400x1800 gaussian noise sigma 8, 484015 bytes (< 3670016 gate)
+
+#### Production baseline (D-10, read-only, www.thehudsonfam.com)
+- /photos: 18 thumbnails, all /api/images/<id>?size=thumbnail (e.g. 7a6c4975 400x300, f63af77f 400x533, e2b03ce6 400x869, c311e5ab 400x400)
+- /photos/dads-trips-to-japan: 7a6c4975 400x300, 70233841 400x300
+- medium 7a6c4975: 200 image/webp 800x600
+- homepage: thumbnails f63af77f/f77dbd54/bcc7fae9 200 image/webp 400x533
+- memorial hero (/richard-hudson-sr): efbd9459 medium 200 image/webp 719x960
+
+#### Steps 1-2 (D-02)
+Preview opened without SSO prompt (owner session). Owner did Google sign-in; tab landed on /dashboard. PASS.
+
+#### Step 3 SEC-05 probe (A1)
+- `fetch('/_next/image?url=%2Fapi%2Fimages%2F7a6c4975-...%3Fsize%3Dthumbnail&w=640&q=75')` -> 400 text/plain "INVALID_IMAGE_OPTIMIZE_REQUEST" (server: Vercel). Non-image. PASS.
+- Sweep w=16..3840 (16 widths) + /favicon.ico: all 400 non-image.
+- Fallback (localPatterns: []) not needed; no fallback commit.
+
+#### Steps 4-6
+- Album "UAT – delete me" created via /dashboard/photos/albums/new -> Collection id cmxfff4g2000002mmot42na64, slug uat-delete-me
+- Owner picked file; Claude submitted upload -> "1 photo uploaded successfully."
+- SELECT newest Photo: id babbd510-b8c4-4c94-9bd3-a61e441f85fc, originalPath originals/unassigned/babbd510-...webp, thumbnailPath derived/babbd510-...-thumbnail.webp, width 2400, height 1800, published true, collectionId cmxfff4g2000002mmot42na64
+
+#### Step 7 surface table
+| # | Surface | src size | status/type | natural size = prod | console |
+|---|---|---|---|---|---|
+| 1 | Dashboard grid /dashboard/photos | 19-20 imgs, all /api/images thumbnail (test 400x300) | all 200 image/webp | yes, 0 mismatches | 0 errors (re-checked after reload) |
+| 2 | Dashboard album grid /dashboard/photos/albums/<id> | 13 imgs, all /api/images thumbnail (test 400x300) | all 200 image/webp | yes, 0 mismatches | 0 errors |
+| 3 | Public /photos | 19 imgs thumbnail (test 400x300) | all 200 image/webp | yes, 0 mismatches | 0 errors |
+| 4 | Public album /photos/uat-delete-me | 1 img thumbnail 400x300 | 200 image/webp | n/a (test photo; 2400x1800 -> 400x300 thumbnail correct) | 0 errors |
+| 5 | Lightbox (medium) | test medium 1200x900 (+thumbnail); existing 7a6c4975 medium 800x600 | 200 image/webp | yes (800x600 = prod) | 0 errors |
+| 6 | Memorial media picker library (view only, nothing added) | 17 imgs thumbnail incl. test 400x300 | all 200 image/webp | yes, 0 mismatches | 0 errors |
+| 7 | Homepage preview | 9 imgs thumbnail | all 200 image/webp | yes, 0 mismatches | 0 errors |
+| 8 | Memorial hero /richard-hudson-sr | efbd9459 medium | 200 image/webp | 719x960 = prod | 0 errors |
+
+No src on any surface used /_next/image.
+
+#### Step 8 cleanup (in app)
+Test photo deleted via Photo actions -> Delete -> confirm ("Photo deleted", 19 photos total). Album deleted via Delete Collection -> confirm ("Collection deleted").
+
+#### Step 9 cleanup checks
+- SELECT counts: Photo(id)=0, Collection(title)=0, CollectionPhoto(photoId)=0; total Photo = 19
+- R2 (read-only List/Head, endpoint normalized like src/lib/images.ts normalizeR2Endpoint):
+  - positive controls: list derived/7a6c4975 KeyCount 2; head derived/7a6c4975-...-thumbnail PRESENT 16712 bytes
+  - UAT: list derived/babbd510... KeyCount 0; list originals/unassigned/babbd510... KeyCount 0; head original NotFound 404
+  - 42-07 recheck: list derived/524a1bca... KeyCount 0; list originals/test-roundtrip/ KeyCount 0
+- A first attempt with the raw R2_ENDPOINT (bucket path included) returned NoSuchKey/NotFound even for the positive control, i.e. invalid evidence; discarded and redone with normalization and controls.
+
+#### Step 10 owner reply (verbatim)
+"Go, merge (Recommended)" (answer to the question summarizing all UAT results and offering: Go merge / Fix title first / Hold).
+
+### Task 2 (not needed)
+Task 2: not needed (SEC-05 probe non-image)
+
+## Issues / Deferred
+- Pre-existing bug (not a PR A regression): public album page `<title>` doubles the site suffix, e.g. "Dads Trips To Japan | Photos | The Hudson Family | The Hudson Family". Cause: `src/app/(public)/photos/[album]/page.tsx` generateMetadata returns `${title} | Photos | The Hudson Family` while `src/app/layout.tsx` `title.template` already appends ' | The Hudson Family'. Owner decision: fix in PR B (plans 42-09..42-12). Logged in deferred-items.md and STATE.md.
+

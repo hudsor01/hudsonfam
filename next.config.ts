@@ -4,22 +4,11 @@ const nextConfig: NextConfig = {
   // Transpile MDX package for server components
   transpilePackages: ["next-mdx-remote"],
 
-  // Image optimization
+  // /_next/image is never used: every <Image> loads a pre-made R2 derivative
+  // through /api/images. Disabling the optimizer removes its attack surface
+  // (SEC-05).
   images: {
-    // Allow images served from R2 via our proxied /api/images route
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "thehudsonfam.com",
-        pathname: "/api/images/**",
-      },
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-      },
-    ],
-    // Use sharp for WebP/AVIF optimization
-    formats: ["image/avif", "image/webp"],
+    unoptimized: true,
   },
 
   // Disable x-powered-by header
@@ -55,8 +44,21 @@ const nextConfig: NextConfig = {
   // Prerendering — static shells stream dynamic holes wrapped in <Suspense>.
   cacheComponents: true,
 
+  // Next 16.5 warns when cacheComponents is set without partialPrefetching.
+  // false pins the existing prefetch behavior (dynamic data included), which
+  // is identical to leaving it unset; adopting Partial Prefetching is a
+  // separate behavior change.
+  partialPrefetching: false,
+
+  // Next 16.3+ writes a managed AGENTS.md block during next dev; the project
+  // does not use it (D-12).
+  agentRules: false,
+
   // Experimental features
   experimental: {
+    // Next 16.4+ adds an upgrade block in dev and runs an upgrade nudge during
+    // next build, including on Vercel (D-12).
+    agentUpgrade: false,
     // Server Actions enabled by default in Next.js 16
     serverActions: {
       bodySizeLimit: "10mb", // Allow photo uploads
