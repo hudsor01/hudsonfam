@@ -252,7 +252,7 @@
 ### Phases
 
 - [x] **Phase 41: Auth & Access Lockdown** - Invite-only signup enforced on the server, admin-plugin escalation closed, surface collections owner-only, role/ban hardening, placeholder XSS fixed (completed 2026-12-08)
-- [ ] **Phase 42: Security Dependency Upgrades & Package Hygiene** - bun-only re-baseline, next/sharp/better-auth/zod/prisma/aws-sdk security upgrades, vulnerable overrides removed, image optimizer disabled
+- [x] **Phase 42: Security Dependency Upgrades & Package Hygiene** - bun-only re-baseline, next/sharp/better-auth/zod/prisma/aws-sdk security upgrades, vulnerable overrides removed, image optimizer disabled (completed 2026-12-10)
 - [ ] **Phase 43: Upload Pipeline** - Phone/HEIC uploads work via browser resize, magic-byte validation, rate limits, EXIF date, atomic upload/delete
 - [ ] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation
 - [ ] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking
@@ -444,7 +444,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
-| 42. Security Dependency Upgrades & Package Hygiene | 10/12 | In Progress|  |
+| 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 0/TBD | Not started | - |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |

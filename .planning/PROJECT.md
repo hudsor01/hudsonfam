@@ -33,7 +33,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 
 **Shipped:** **v6.0 Photo Management Overhaul — closed 2026-06-27.** Owner-curated photos: a 3×3 featured homepage grid driven by a `featured` surface collection (dashboard manager with live preview + drag + capped add-from-library), collections as the single organizing unit (a photo lives in ≤1 collection; everything else is "All Photos"), public /photos = collection cards + All Photos, no rendered filenames, and no publish step (every upload is public). 12/12 REQs across 4 phases (37–40). Shipped to production + gated live-DB setup (featured + 3 starter collections seeded, "Moving to Dallas" removed keeping its photos, all photos visible); verified live. _(Prior: v5.0 Site Consolidation — closed 2026-06-03, tag `v5.0`.)_
 
-**Current milestone:** v7.0 Security & Dependency Hardening (started 2026-12-06) — see below.
+**Current milestone:** v7.0 Security & Dependency Hardening (started 2026-12-06) — see below. Progress: Phase 41 (auth lockdown) complete 2026-12-08; Phase 42 (security deps + bun-only hygiene: next 16.5.0, sharp 0.35.6, better-auth 1.7.29, zod 4.6.7, prisma 7.10.1, postcss 8.5.34, vulnerable overrides removed, image optimizer off) complete 2026-12-10.
 **Re-platform context:** K3s homelab offline indefinitely (flood; equipment in storage). Data is safe but disconnected — recoverable later via FUTURE-01.
 
 ## Last Milestone: v6.0 Photo Management Overhaul (shipped 2026-06-27)
@@ -129,4 +129,4 @@ This document evolves at phase transitions and milestone boundaries.
 3. Audit Out of Scope — reasons still valid?
 4. Update Context with current state
 
-Last updated: 2026-12-06 — v7.0 Security & Dependency Hardening started (audit-driven)
+Last updated: 2026-12-10 — Phase 42 complete (DEPS-01..05, SEC-05 validated)

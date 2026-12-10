@@ -537,6 +537,25 @@ describe('invite gate through oAuthProxy /callback/:id/oauth-proxy on a preview 
       const location = expectErrorRedirect(res, '/signup', 'state_mismatch');
       expect(location.searchParams.get('token')).toBe('tok');
     });
+
+    it('appends the error before a #fragment in the errorURL', async () => {
+      const res = await proxyCallback(auth, await boundProfile({ errorURL: '/signup?token=tok#form' }));
+
+      noSession(res);
+      expect(res.headers.get('location')).toBe('/signup?token=tok&error=state_mismatch#form');
+    });
+
+    it.each([
+      'https://evil.example/phish',
+      '//evil.example/phish',
+      'https://hudsonfam-x.vercel.app.evil.example/login',
+    ])('never redirects a state_mismatch to an untrusted errorURL (%s): falls back to /login', async (errorURL) => {
+      const res = await proxyCallback(auth, await boundProfile({ errorURL }));
+
+      noSession(res);
+      expect(res.headers.get('location')).not.toContain('evil.example');
+      expectErrorRedirect(res, '/login', 'state_mismatch');
+    });
   });
 });
 
