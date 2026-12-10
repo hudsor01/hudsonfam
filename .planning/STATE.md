@@ -2,15 +2,16 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: executing
-last_updated: "2026-12-08T20:24:23.077Z"
-last_activity: 2026-12-08 -- Phase 42 planning complete
+status: ready_to_plan
+last_updated: 2026-12-10T12:38:16.706Z
+last_activity: 2026-12-10 -- Phase 42 complete (verification passed, HUMAN-UAT 2/2)
 progress:
   total_phases: 9
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 21
-  completed_plans: 10
-  percent: 11
+  completed_plans: 21
+  percent: 22
+stopped_at: Phase 42 complete (12/12) — ready to discuss Phase 43
 ---
 
 # State
@@ -20,14 +21,14 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 42 — security dependency upgrades & package hygiene
+**Current focus:** Phase 43 — upload pipeline
 
 ## Current Position
 
-Phase: 42
+Phase: 43
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-08 -- Phase 42 planning complete
+Status: Ready to plan
+Last activity: 2026-12-10 -- Phase 42 complete
 
 ## What's Done
 
@@ -37,11 +38,11 @@ Last activity: 2026-12-08 -- Phase 42 planning complete
 
 ## What's Next
 
-Plan Phase 41: Auth & Access Lockdown (`/gsd:plan-phase 41`)
+Discuss/plan Phase 43: Upload Pipeline (`/gsd:discuss-phase 43`)
 
-- Server-enforced invite-only signup (API + Google OAuth), atomic invite consumption
-- Block Better Auth admin-plugin escalation; owner-only surface collections
-- Role validation, session revocation on ban/demote, placeholder XSS fix
+- Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
+- Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-up PR for the oauth-proxy errorURL re-check (07443bf) and review fixes (5ad681f) pending merge to main.
+- Dependabot open on main: happy-dom (high) and vitest (moderate), both dev-only and scheduled in Phase 46 (DEPS-08, DEPS-11)
 
 v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45 Account/email -> 46 Remaining deps -> 47 Data integrity -> 48 Tests/CI/automation -> 49 A11y/alt text/monitoring/docs
 
