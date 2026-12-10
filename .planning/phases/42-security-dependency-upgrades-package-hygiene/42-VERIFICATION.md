@@ -1,8 +1,9 @@
 ---
 phase: 42-security-dependency-upgrades-package-hygiene
 verified: 2026-12-09T22:30:36Z
-status: human_needed
-score: 4/5 success criteria verified (SC3 email leg uncertain); 6/6 requirements satisfied in code; 55/57 plan truths verified, 2 uncertain, 0 failed
+re_verified: 2026-12-10T12:50:00Z
+status: passed
+score: 5/5 success criteria verified; 6/6 requirements satisfied; 57/57 plan truths verified (2 closed by HUMAN-UAT 2026-12-10)
 overrides_applied: 0
 human_verification:
   - test: "Email/password sign-in as an existing credential user on Better Auth 1.7.29. Owner unbans the <owner>+uat-c test member on production /dashboard/members, signs in at https://www.thehudsonfam.com/login with that email and the password typed in 42-11, then re-bans the account."
@@ -17,7 +18,7 @@ human_verification:
 
 **Phase Goal:** The repo builds on bun only and the exploitable dependency advisories are closed, with the image optimizer attack surface removed
 **Verified:** 2026-12-09T22:30:36Z
-**Status:** human_needed
+**Status:** passed (human items closed 2026-12-10, see 42-HUMAN-UAT.md)
 **Re-verification:** No (initial verification)
 **Code under test:** local `milestone/v7.0-hardening` HEAD 5a94de1 (committed `package.json` / `bun.lock` read via `git show HEAD:`; working-tree `bun.lock` is byte-identical to HEAD). Production runs merge 3935f67. Its tree equals 60f4d61. The 4 non-doc files changed by 07443bf and 5ad681f are not on production yet.
 
@@ -208,3 +209,13 @@ Bookkeeping to update on close:
 
 _Verified: 2026-12-09T22:30:36Z_
 _Verifier: Claude (gsd-verifier)_
+
+## Human Verification Resolution (2026-12-10)
+
+| Item | Result | Evidence |
+|------|--------|----------|
+| Existing-account email/password sign-in on Better Auth 1.7.29 | PASS | Preview hudsonfam-piz80oaxz (60f4d61, same tree as production). <owner>+uat-c signed in with its password and landed on /dashboard; get-session role=member; Neon showed 1 new session. Re-banned on production: banned=true, 0 sessions; preview reload landed on /login. |
+| Milestone branch catch-up (D-06) | PASS | Owner merged origin/main and pushed (60f4d61..62bb769); `git log origin/milestone/v7.0-hardening..origin/main` is empty. |
+
+SC3 / DEPS-03 email leg is now verified, so the phase status is passed.
+

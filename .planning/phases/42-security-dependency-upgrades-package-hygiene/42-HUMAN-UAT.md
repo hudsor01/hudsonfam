@@ -1,14 +1,14 @@
 ---
-status: partial
+status: complete
 phase: 42-security-dependency-upgrades-package-hygiene
 source: [42-VERIFICATION.md]
 started: 2026-12-09T22:32:23Z
-updated: 2026-12-10T12:40:00Z
+updated: 2026-12-10T12:50:00Z
 ---
 
 ## Current Test
 
-[awaiting human testing]
+[testing complete]
 
 ## Tests
 
@@ -19,14 +19,15 @@ evidence: 2026-12-10 on preview hudsonfam-piz80oaxz (60f4d61, better-auth 1.7.29
 
 ### 2. Milestone branch catch-up (D-06)
 expected: after the owner runs `git merge --no-edit origin/main && git push origin milestone/v7.0-hardening`, `git log origin/milestone/v7.0-hardening..origin/main` is empty.
-result: [pending]
+result: pass
+evidence: 2026-12-10 owner ran the merge and push (60f4d61..62bb769, merge 62bb769). After `git fetch`, `git log origin/milestone/v7.0-hardening..origin/main` printed nothing.
 
 ## Summary
 
 total: 2
-passed: 1
+passed: 2
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 
