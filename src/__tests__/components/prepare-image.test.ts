@@ -170,6 +170,7 @@ describe('prepareFile', () => {
   let closeSpy: ReturnType<typeof vi.fn>;
   let order: string[];
   let canvasInstances: { width: number; height: number }[];
+  let draws: { width: number; height: number; smoothing: boolean; quality: string }[];
 
   class FakeCanvas {
     width: number;
@@ -179,8 +180,24 @@ describe('prepareFile', () => {
       this.height = h;
       canvasInstances.push(this);
     }
+    // A fresh context per call models the state reset a canvas resize causes:
+    // smoothing starts off and "low" until the code sets it again.
     getContext() {
-      return { fillStyle: '', fillRect: vi.fn(), drawImage: vi.fn() };
+      const ctx = {
+        fillStyle: '',
+        imageSmoothingEnabled: false,
+        imageSmoothingQuality: 'low',
+        fillRect: vi.fn(),
+        drawImage: vi.fn((_src: unknown, _x: number, _y: number, width: number, height: number) => {
+          draws.push({
+            width,
+            height,
+            smoothing: ctx.imageSmoothingEnabled,
+            quality: ctx.imageSmoothingQuality,
+          });
+        }),
+      };
+      return ctx;
     }
     async convertToBlob({ quality }: { type: string; quality: number }) {
       qualities.push(quality);
@@ -199,6 +216,7 @@ describe('prepareFile', () => {
     qualities = [];
     order = [];
     canvasInstances = [];
+    draws = [];
     closeSpy = vi.fn();
     exifrParse.mockReset().mockImplementation(async () => {
       order.push('exifr');
@@ -249,6 +267,15 @@ describe('prepareFile', () => {
     expect(qualities).toEqual([0.9, 0.8, 0.7]);
     expect(out.blob.size).toBe(3 * MB);
     expect(out.blob.size).toBeLessThanOrEqual(TARGET_BYTES);
+  });
+
+  it('draws with high-quality smoothing on every resize pass (WR-02)', async () => {
+    sizes = [5 * MB, 5 * MB, 5 * MB, 1000];
+    await prepareFile(makeFile('a.jpg', 'image/jpeg'));
+    expect(draws).toEqual([
+      { width: 2400, height: 1800, smoothing: true, quality: 'high' },
+      { width: 2040, height: 1530, smoothing: true, quality: 'high' },
+    ]);
   });
 
   it('rejects too_large when it never fits above the minimum edge', async () => {

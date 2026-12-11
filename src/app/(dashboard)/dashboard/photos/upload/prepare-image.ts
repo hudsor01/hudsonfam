@@ -268,6 +268,11 @@ async function encodeUnderTarget(image: DecodedImage): Promise<Blob> {
       canvas.height = size.height;
       const ctx = canvas.getContext("2d") as AnyContext | null;
       if (!ctx) throw new PrepareError("unreadable");
+      // Resizing a canvas resets context state, so set smoothing on every pass.
+      // The default "low" quality aliases at 2-3x downscales, and under D-01
+      // this output is the stored original.
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       // JPEG has no alpha: flatten onto white.
       ctx.fillStyle = "white";
       ctx.fillRect(0, 0, size.width, size.height);
