@@ -3,6 +3,7 @@
 import { requireRole } from "@/lib/session";
 import prisma from "@/lib/prisma";
 import { deleteImageFiles } from "@/lib/images";
+import { errorSummary } from "@/lib/error-summary";
 import { revalidatePath } from "next/cache";
 import { actionOk, actionError } from "@/lib/action-result";
 import type { ActionResult, ActionErrorCode } from "@/lib/action-result";
@@ -106,7 +107,7 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
       console.error(
         "deletePhoto: R2 cleanup failed (orphans)",
         { id, originalPath: photo.originalPath },
-        err
+        errorSummary(err)
       );
     }
   }

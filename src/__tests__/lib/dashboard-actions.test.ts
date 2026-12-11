@@ -264,6 +264,9 @@ describe('dashboard-actions', () => {
 
       expect(errorSpy.mock.calls[0][0]).toContain('R2 cleanup failed');
       expect(errorSpy.mock.calls[0][1]).toMatchObject({ id: 'photo-1' });
+      // A summary, never the raw error object (IN-06).
+      expect(errorSpy.mock.calls[0][2]).not.toBeInstanceOf(Error);
+      expect(errorSpy.mock.calls[0][2]).toMatchObject({ name: 'Error', message: 'r2 down' });
       expect(mockRevalidatePath).toHaveBeenCalledTimes(2);
       errorSpy.mockRestore();
     });
