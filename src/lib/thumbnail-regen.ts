@@ -5,6 +5,7 @@
  */
 
 import { resolveImageKey } from "@/lib/images";
+import { errorCode } from "@/lib/error-summary";
 
 export type RegenPhoto = { id: string; originalPath: string };
 export type RegenStep = {
@@ -72,9 +73,11 @@ export async function runThumbnailRegen(
           `${opts.apply ? "wrote" : "would write"} ${step.id} ${built.width}x${built.height} ${built.data.length} bytes${step.legacySource ? " (from medium)" : ""}`
         );
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        summary.failed.push({ id: step.id, error: message });
-        io.log(`failed ${step.id}: ${message}`);
+        // Never log the raw message: SDK and network errors embed the R2 host,
+        // and this output is pasted into SUMMARY files.
+        const code = errorCode(err);
+        summary.failed.push({ id: step.id, error: code });
+        io.log(`failed ${step.id}: ${code}`);
       }
     }
     cursor = page[page.length - 1].id;

@@ -24,6 +24,7 @@ import type { Readable } from "stream";
 import prisma from "../src/lib/prisma";
 import { buildThumbnail, getS3Client } from "../src/lib/images";
 import { runThumbnailRegen, type RegenIO } from "../src/lib/thumbnail-regen";
+import { errorCode } from "../src/lib/error-summary";
 
 const USAGE = "Usage: bun run scripts/regen-thumbnails.ts [--apply]";
 
@@ -87,6 +88,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("regen-thumbnails failed:", err instanceof Error ? err.message : err);
+  // Code only: Prisma and SDK messages can embed the Neon or R2 host.
+  console.error(`regen-thumbnails failed: ${errorCode(err)}`);
   process.exit(1);
 });

@@ -94,7 +94,9 @@ describe("runThumbnailRegen", () => {
   it("records failures and continues", async () => {
     const { io } = makeIO(three, {
       getObject: vi.fn(async (key: string) => {
-        if (key.includes("/b.")) throw new Error("NoSuchKey");
+        if (key.includes("/b.")) {
+          throw Object.assign(new Error("The specified key does not exist."), { name: "NoSuchKey" });
+        }
         return Buffer.from("src");
       }),
     });
@@ -110,6 +112,39 @@ describe("runThumbnailRegen", () => {
     expect(logs.length).toBeGreaterThan(0);
     for (const line of logs) {
       expect(line).not.toMatch(/R2_|http|secret/i);
+    }
+  });
+
+  it("logs only the photo id and a sanitized code when the SDK error embeds the endpoint", async () => {
+    const hostError = Object.assign(
+      new Error("getaddrinfo ENOTFOUND b.acct.r2.cloudflarestorage.com"),
+      { code: "ENOTFOUND" }
+    );
+    const urlError = new Error(
+      "Signature mismatch for https://acct.r2.cloudflarestorage.com/bucket/x R2_SECRET_ACCESS_KEY"
+    );
+    const hostAsCode = Object.assign(new Error("boom"), {
+      Code: "b.acct.r2.cloudflarestorage.com",
+      name: "https://acct.r2.cloudflarestorage.com",
+    });
+    const { io, logs } = makeIO(three, {
+      getObject: vi.fn(async (key: string) => {
+        if (key.includes("/a.")) throw hostError;
+        if (key.includes("/b.")) throw urlError;
+        throw hostAsCode;
+      }),
+    });
+    const summary = await runThumbnailRegen(io, { apply: true });
+    expect(summary.failed).toEqual([
+      { id: "a", error: "ENOTFOUND" },
+      { id: "b", error: "Error" },
+      { id: "c", error: "Error" },
+    ]);
+    expect(logs).toEqual(["failed a: ENOTFOUND", "failed b: Error", "failed c: Error"]);
+    for (const line of logs) {
+      for (const banned of ["http", "r2", "cloudflarestorage", "R2_"]) {
+        expect(line).not.toContain(banned);
+      }
     }
   });
 });
