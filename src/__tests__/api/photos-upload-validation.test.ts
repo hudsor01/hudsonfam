@@ -23,6 +23,8 @@ import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';
 import { UPLOAD_COPY, MAX_FILE_SIZE } from '@/lib/upload-constants';
+import { PERMISSION_DENIED_MESSAGE } from '@/lib/action-result';
+import { FEATURED_SLUG, FEATURED_MAX, FEATURED_FULL_MESSAGE } from '@/lib/featured';
 
 const JPEG = [0xff, 0xd8, 0xff, 0xe0];
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -68,6 +70,7 @@ describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
       takenAt: new Date('1999-01-01T00:00:00Z'),
     });
     prismaMock.collection.findUnique.mockReset();
+    prismaMock.collectionPhoto.count.mockReset();
     prismaMock.photo.count.mockReset();
     prismaMock.photo.count.mockResolvedValue(0);
     prismaMock.photo.create.mockReset();
@@ -104,6 +107,76 @@ describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
     expect(res.status).toBe(413);
     expect(await res.json()).toEqual({ error: UPLOAD_COPY.tooLarge });
     expect(processImageMock).not.toHaveBeenCalled();
+  });
+
+  describe('413 file.size check runs after the collection checks (41 D-19)', () => {
+    function oversized(collectionId: string) {
+      const big = new Uint8Array(MAX_FILE_SIZE + 1);
+      big.set(JPEG);
+      return makeRequest({ bytes: big, collectionId }).req;
+    }
+
+    it('404 for an oversized file to a missing collection', async () => {
+      prismaMock.collection.findUnique.mockResolvedValue(null);
+      const res = await POST(oversized('nope'));
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: 'Collection not found' });
+    });
+
+    it('403 for an oversized file to a collection the member cannot change', async () => {
+      prismaMock.collection.findUnique.mockResolvedValue({
+        id: 'album-9',
+        kind: 'album',
+        slug: 'theirs',
+        createdById: 'someone-else',
+      });
+      const res = await POST(oversized('album-9'));
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: PERMISSION_DENIED_MESSAGE });
+    });
+
+    it('409 for an oversized file to a full Featured', async () => {
+      getSessionMock.mockResolvedValue({
+        user: { id: 'owner-1', role: 'owner', banned: false },
+        session: { id: 's' },
+      });
+      prismaMock.collection.findUnique.mockResolvedValue({
+        id: 'featured-1',
+        kind: 'surface',
+        slug: FEATURED_SLUG,
+        createdById: null,
+      });
+      prismaMock.collectionPhoto.count.mockResolvedValue(FEATURED_MAX);
+      const res = await POST(oversized('featured-1'));
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: FEATURED_FULL_MESSAGE });
+    });
+
+    it('413 for an oversized file to an allowed collection, before the limit check', async () => {
+      prismaMock.collection.findUnique.mockResolvedValue({
+        id: 'album-1',
+        kind: 'album',
+        slug: 'mine',
+        createdById: 'member-1',
+      });
+      prismaMock.collectionPhoto.count.mockResolvedValue(0);
+      const res = await POST(oversized('album-1'));
+      expect(res.status).toBe(413);
+      expect(await res.json()).toEqual({ error: UPLOAD_COPY.tooLarge });
+      expect(prismaMock.photo.count).not.toHaveBeenCalled();
+      expect(processImageMock).not.toHaveBeenCalled();
+    });
+
+    it('header-only Content-Length precheck still precedes the collection checks', async () => {
+      prismaMock.collection.findUnique.mockResolvedValue(null);
+      const { req } = makeRequest({
+        collectionId: 'nope',
+        headers: { 'content-length': '5000000' },
+      });
+      const res = await POST(req);
+      expect(res.status).toBe(413);
+      expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+    });
   });
 
   it('400 unreadable for HEIC bytes even with image/heic type', async () => {

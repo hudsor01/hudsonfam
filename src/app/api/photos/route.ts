@@ -88,7 +88,11 @@ export async function POST(request: NextRequest) {
   // Role defaults to member; owner/admin/member may all upload without a collection
   const actor = actorFromSession(session);
 
-  // Header-only Content-Length precheck: runs before formData() and deliberately ahead of the collection checks. It reads no body bytes, so it is not a body read and does not change the 401 -> 403 -> 404/403 -> 409 -> body-read order (41 D-19, D-10).
+  // Header-only Content-Length precheck: a cheap DoS guard that intentionally
+  // precedes the collection 404/403/409 checks, so an oversized body is refused
+  // before formData() buffers it. It is the only exception to the 41 D-19 order
+  // (401 -> 403 -> 404/403 -> 409 -> body validation); every check that reads
+  // the body, including the file.size check, runs after the collection checks.
   const contentLength = Number(request.headers?.get("content-length"));
   if (
     Number.isFinite(contentLength) &&
@@ -121,10 +125,6 @@ export async function POST(request: NextRequest) {
       { error: "No file provided" },
       { status: 400 }
     );
-  }
-
-  if (file.size > MAX_FILE_SIZE) {
-    return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
   }
 
   // Validate collectionId if provided. All checks run before the buffer read and
@@ -162,6 +162,11 @@ export async function POST(request: NextRequest) {
         );
       }
     }
+  }
+
+  // Body validation starts here, after the collection checks (41 D-19).
+  if (file.size > MAX_FILE_SIZE) {
+    return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
   }
 
   // D-10: limits count Photo rows (uploadedById, createdAt); checked after auth/banned/collection checks and before the body is processed. Owner exempt from the daily cap only (D-08); burst applies to everyone (D-09). Small overshoot under concurrency is accepted.
