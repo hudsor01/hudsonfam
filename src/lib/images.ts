@@ -81,9 +81,27 @@ export class ImageDecodeError extends Error {
   }
 }
 
+/**
+ * Upload decode budget (UPL-02, WR-04): the browser never sends more than
+ * originalMaxEdge on the long edge, so a 2400x2400 square is the largest input
+ * the upload form can produce. Anything larger did not come from the form, and
+ * this caps a direct POST at about 6 MP of decode work per request.
+ */
+export const MAX_UPLOAD_INPUT_PIXELS =
+  IMAGE_SIZES.originalMaxEdge * IMAGE_SIZES.originalMaxEdge;
+
 // sharp 0.35 dropped the old boolean fail option in favour of failOn.
-// 'error' rejects truncated/corrupt input; 40 MP bounds decompression bombs (UPL-02).
-const SHARP_INPUT_OPTIONS = { limitInputPixels: 40_000_000, failOn: "error" } as const;
+// 'error' rejects truncated/corrupt input; the pixel limit bounds decompression bombs (UPL-02).
+const SHARP_INPUT_OPTIONS = {
+  limitInputPixels: MAX_UPLOAD_INPUT_PIXELS,
+  failOn: "error",
+} as const;
+
+// Stored originals are trusted, already-written objects. The pre-phase-43
+// pipeline capped width only (resize(2400, null)), so a legacy portrait original
+// can be 2400x3200; the backfill keeps the 40 MP bomb guard instead of the
+// upload budget so it can still read them.
+const STORED_INPUT_OPTIONS = { limitInputPixels: 40_000_000, failOn: "error" } as const;
 
 /** Shared thumbnail encode: 800 wide WebP q80, never enlarged. */
 function encodeThumbnail(pipeline: Sharp): Promise<Buffer> {
@@ -99,7 +117,7 @@ function encodeThumbnail(pipeline: Sharp): Promise<Buffer> {
  * rotate() is a no-op kept for the orientation invariant.
  */
 export async function buildThumbnail(source: Buffer): Promise<Buffer> {
-  return encodeThumbnail(sharp(source, SHARP_INPUT_OPTIONS).rotate());
+  return encodeThumbnail(sharp(source, STORED_INPUT_OPTIONS).rotate());
 }
 
 /**

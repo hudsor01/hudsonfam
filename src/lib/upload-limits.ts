@@ -72,6 +72,11 @@ export type UploadLimitResult = {
   retryAfterSeconds: number;
 };
 
+/**
+ * Bounds stored uploads (Photo rows), not decode attempts: rejected requests
+ * never count. Per-account accounting of failed decodes is deferred to AUTHZ-08;
+ * until then the per-request decode cost is capped by MAX_UPLOAD_INPUT_PIXELS.
+ */
 export async function checkUploadLimits(
   db: UploadCountClient,
   actor: { id: string; role: string },

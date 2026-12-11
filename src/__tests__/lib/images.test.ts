@@ -45,6 +45,7 @@ import {
   processImage,
   buildThumbnail,
   ImageDecodeError,
+  MAX_UPLOAD_INPUT_PIXELS,
   resolveImageKey,
   deleteImageFiles,
   normalizeR2Endpoint,
@@ -64,18 +65,25 @@ async function makeJpeg(
   return img.toBuffer();
 }
 
-let jpeg4000x3000: Buffer;
-let jpeg3000x4000: Buffer;
+let jpeg3000x1500: Buffer;
+let jpeg1500x3000: Buffer;
 let jpegOrient6: Buffer;
+let jpeg2000x1500: Buffer;
+let jpeg2400x2400: Buffer;
+let jpeg2401x2400: Buffer;
 let jpegSmall: Buffer;
 let jpegExif: Buffer;
 let jpegHuge: Buffer;
 let pngAlpha: Buffer;
 
 beforeAll(async () => {
-  jpeg4000x3000 = await makeJpeg(4000, 3000);
-  jpeg3000x4000 = await makeJpeg(3000, 4000);
-  jpegOrient6 = await makeJpeg(4000, 3000, undefined, 6);
+  // Inputs stay within the 2400x2400 upload budget (WR-04) except the reject cases.
+  jpeg3000x1500 = await makeJpeg(3000, 1500);
+  jpeg1500x3000 = await makeJpeg(1500, 3000);
+  jpegOrient6 = await makeJpeg(3000, 1500, undefined, 6);
+  jpeg2000x1500 = await makeJpeg(2000, 1500);
+  jpeg2400x2400 = await makeJpeg(2400, 2400);
+  jpeg2401x2400 = await makeJpeg(2401, 2400);
   expect((await sharp(jpegOrient6).metadata()).orientation).toBe(6);
   jpegSmall = await makeJpeg(640, 480);
   jpegExif = await makeJpeg(800, 600, {
@@ -116,27 +124,44 @@ describe('image utilities (R2-backed)', () => {
     const M = 'derived/photo-123-medium.webp';
     const T = 'derived/photo-123-thumbnail.webp';
 
-    it('landscape 4000x3000 -> 2400x1800 / 1200x900 / 800x600', async () => {
-      const result = await processImage(jpeg4000x3000, 'photo-123', 'album-1', 'photo.jpg');
-      expect(await dims(O)).toMatchObject({ width: 2400, height: 1800 });
-      expect(await dims(M)).toMatchObject({ width: 1200, height: 900 });
-      expect(await dims(T)).toMatchObject({ width: 800, height: 600 });
+    it('landscape 3000x1500 -> 2400x1200 / 1200x600 / 800x400', async () => {
+      const result = await processImage(jpeg3000x1500, 'photo-123', 'album-1');
+      expect(await dims(O)).toMatchObject({ width: 2400, height: 1200 });
+      expect(await dims(M)).toMatchObject({ width: 1200, height: 600 });
+      expect(await dims(T)).toMatchObject({ width: 800, height: 400 });
       expect(result.width).toBe(2400);
-      expect(result.height).toBe(1800);
+      expect(result.height).toBe(1200);
     });
 
-    it('portrait 3000x4000 -> 1800x2400 / 1200x1600 / 800x1067', async () => {
-      const result = await processImage(jpeg3000x4000, 'photo-123', 'album-1');
-      expect(await dims(O)).toMatchObject({ width: 1800, height: 2400 });
-      expect(await dims(M)).toMatchObject({ width: 1200, height: 1600 });
-      expect(await dims(T)).toMatchObject({ width: 800, height: 1067 });
-      expect(result.width).toBe(1800);
+    it('portrait 1500x3000 -> 1200x2400 / 1200x2400 / 800x1600', async () => {
+      const result = await processImage(jpeg1500x3000, 'photo-123', 'album-1');
+      expect(await dims(O)).toMatchObject({ width: 1200, height: 2400 });
+      expect(await dims(M)).toMatchObject({ width: 1200, height: 2400 });
+      expect(await dims(T)).toMatchObject({ width: 800, height: 1600 });
+      expect(result.width).toBe(1200);
       expect(result.height).toBe(2400);
     });
 
-    it('bakes EXIF orientation 6 into pixels (4000x3000 -> 1800x2400)', async () => {
+    it('bakes EXIF orientation 6 into pixels (3000x1500 -> 1200x2400)', async () => {
       await processImage(jpegOrient6, 'photo-123', 'album-1');
-      expect(await dims(O)).toMatchObject({ width: 1800, height: 2400 });
+      expect(await dims(O)).toMatchObject({ width: 1200, height: 2400 });
+    });
+
+    it('caps decode at the 2400x2400 client maximum (WR-04)', () => {
+      expect(MAX_UPLOAD_INPUT_PIXELS).toBe(5_760_000);
+    });
+
+    it('accepts a 2400x2400 input (largest the upload form can send)', async () => {
+      const result = await processImage(jpeg2400x2400, 'photo-123', 'album-1');
+      expect(result).toMatchObject({ width: 2400, height: 2400 });
+      expect(putCalls()).toHaveLength(3);
+    });
+
+    it('rejects a 2401x2400 input with ImageDecodeError pixel_limit before any put', async () => {
+      const err = await processImage(jpeg2401x2400, 'photo-123', 'album-1').catch((e) => e);
+      expect(err).toBeInstanceOf(ImageDecodeError);
+      expect(err.reason).toBe('pixel_limit');
+      expect(mockSend).not.toHaveBeenCalled();
     });
 
     it('does not enlarge small images', async () => {
@@ -167,7 +192,7 @@ describe('image utilities (R2-backed)', () => {
     }, 30_000);
 
     it('rejects a truncated JPEG with ImageDecodeError decode before any put', async () => {
-      const truncated = jpeg4000x3000.subarray(0, Math.floor(jpeg4000x3000.length / 2));
+      const truncated = jpeg2000x1500.subarray(0, Math.floor(jpeg2000x1500.length / 2));
       const err = await processImage(truncated, 'photo-123', 'album-1').catch((e) => e);
       expect(err).toBeInstanceOf(ImageDecodeError);
       expect(err.reason).toBe('decode');
@@ -230,6 +255,12 @@ describe('image utilities (R2-backed)', () => {
 
     it('800x1067 for portrait 1800x2400', async () => {
       const src = await sharp({ create: { width: 1800, height: 2400, channels: 3, background: BG } }).webp().toBuffer();
+      const m = await sharp(await buildThumbnail(src)).metadata();
+      expect(m).toMatchObject({ width: 800, height: 1067 });
+    });
+
+    it('still reads a legacy width-capped 2400x3200 stored original (above the upload budget)', async () => {
+      const src = await sharp({ create: { width: 2400, height: 3200, channels: 3, background: BG } }).webp().toBuffer();
       const m = await sharp(await buildThumbnail(src)).metadata();
       expect(m).toMatchObject({ width: 800, height: 1067 });
     });
