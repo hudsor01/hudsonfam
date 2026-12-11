@@ -5,7 +5,11 @@ import {
   revokeBannedSessions,
 } from "@/lib/session";
 import prisma from "@/lib/prisma";
-import { processImage } from "@/lib/images";
+import {
+  processImage,
+  deleteImageFiles,
+  type ImageDecodeError,
+} from "@/lib/images";
 import { randomUUID } from "crypto";
 import { PERMISSION_DENIED_MESSAGE } from "@/lib/action-result";
 import { actorFromSession, canMutateCollection } from "@/lib/permissions";
@@ -194,45 +198,64 @@ export async function POST(request: NextRequest) {
       file.name
     );
   } catch (err) {
+    if (err instanceof Error && err.name === "ImageDecodeError") {
+      const reason = (err as ImageDecodeError).reason;
+      if (reason === "pixel_limit") {
+        return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
+      }
+      if (reason === "decode") {
+        return NextResponse.json({ error: UPLOAD_COPY.unreadable }, { status: 400 });
+      }
+    }
     console.error("Image processing failed:", err);
-    return NextResponse.json(
-      { error: "Failed to process image" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
 
   // Resolve published flag (VIS-01 / VIS-02 default-public behavior)
   const finalPublished = resolvePublished(publishedRaw, collectionId);
 
-  // Save metadata to database
-  const photo = await prisma.photo.create({
-    data: {
-      id: photoId,
-      title: title || null,
-      caption: caption || null,
-      published: finalPublished,
-      originalPath: imageMetadata.originalPath,
-      thumbnailPath: imageMetadata.thumbnailPath,
-      width: imageMetadata.width,
-      height: imageMetadata.height,
-      // D-06: camera wall-clock time stored as a UTC-labelled Date; display with timeZone 'UTC'. Read in the browser before re-encode (the re-encode strips EXIF); validated here.
-      takenAt: parseTakenAt(takenAtRaw, new Date()),
-      uploadedById: session.user.id,
-    },
-  });
+  const sortOrder = collectionId
+    ? await prisma.collectionPhoto.count({ where: { collectionId } })
+    : 0;
 
-  // If a collection was provided, link the photo to it
-  if (collectionId) {
-    const sortOrder = await prisma.collectionPhoto.count({
-      where: { collectionId },
-    });
-    await prisma.collectionPhoto.create({
+  // UPL-05: nested create = one transaction; R2 is not transactional, so a failed DB write triggers a compensating delete.
+  let photo;
+  try {
+    photo = await prisma.photo.create({
       data: {
-        collectionId,
-        photoId: photo.id,
-        sortOrder,
+        id: photoId,
+        title: title || null,
+        caption: caption || null,
+        published: finalPublished,
+        originalPath: imageMetadata.originalPath,
+        thumbnailPath: imageMetadata.thumbnailPath,
+        width: imageMetadata.width,
+        height: imageMetadata.height,
+        // D-06: camera wall-clock time stored as a UTC-labelled Date; display with timeZone 'UTC'. Read in the browser before re-encode (the re-encode strips EXIF); validated here.
+        takenAt: parseTakenAt(takenAtRaw, new Date()),
+        uploadedById: session.user.id,
+        ...(collectionId
+          ? { collections: { create: { collectionId, sortOrder } } }
+          : {}),
       },
     });
+  } catch (err) {
+    console.error("Photo save failed; removing R2 objects", { photoId }, err);
+    await deleteImageFiles(photoId, imageMetadata.originalPath).catch((e) =>
+      console.error(
+        "Compensating R2 delete failed (orphans)",
+        {
+          photoId,
+          keys: [
+            imageMetadata.originalPath,
+            imageMetadata.thumbnailPath,
+            imageMetadata.mediumPath,
+          ],
+        },
+        e
+      )
+    );
+    return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
 
   return NextResponse.json(

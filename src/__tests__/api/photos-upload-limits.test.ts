@@ -16,6 +16,7 @@ vi.mock('next/headers', () => ({
 
 vi.mock('@/lib/images', () => ({
   processImage: processImageMock,
+  deleteImageFiles: vi.fn().mockResolvedValue(undefined),
 }));
 
 import '../mocks/prisma';

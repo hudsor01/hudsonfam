@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
 
-const { getSessionMock, processImageMock } = vi.hoisted(() => ({
+const { getSessionMock, processImageMock, deleteImageFilesMock } = vi.hoisted(() => ({
   getSessionMock: vi.fn(),
   processImageMock: vi.fn(),
+  deleteImageFilesMock: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -16,6 +17,7 @@ vi.mock('next/headers', () => ({
 
 vi.mock('@/lib/images', () => ({
   processImage: processImageMock,
+  deleteImageFiles: deleteImageFilesMock,
 }));
 
 import '../mocks/prisma';
@@ -46,6 +48,8 @@ const MEMORIAL = { id: 'memorial-1', kind: 'surface', slug: 'memorial', createdB
 describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
   beforeEach(() => {
     getSessionMock.mockReset();
+    deleteImageFilesMock.mockReset();
+    deleteImageFilesMock.mockResolvedValue(undefined);
     processImageMock.mockReset();
     processImageMock.mockResolvedValue({
       originalPath: 'originals/unassigned/p.webp',
@@ -130,8 +134,8 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
     const res = await POST(request(FEATURED.id));
     expect(res.status).toBe(201);
     expect(processImageMock).toHaveBeenCalledTimes(1);
-    expect(prismaMock.collectionPhoto.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.collectionPhoto.create.mock.calls[0][0].data).toMatchObject({
+    expect(prismaMock.collectionPhoto.create).not.toHaveBeenCalled();
+    expect(prismaMock.photo.create.mock.calls[0][0].data.collections.create).toEqual({
       collectionId: FEATURED.id,
       sortOrder: 8,
     });
@@ -145,7 +149,10 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
     expect(res.status).toBe(201);
     expect(processImageMock).toHaveBeenCalledTimes(1);
     expect(prismaMock.photo.create.mock.calls[0][0].data.uploadedById).toBe('member-1');
-    expect(prismaMock.collectionPhoto.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.photo.create.mock.calls[0][0].data.collections.create).toEqual({
+      collectionId: 'album-1',
+      sortOrder: 0,
+    });
   });
 
   it("returns 403 when a member uploads into another member's album", async () => {
@@ -203,7 +210,7 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
       expect(res.status).toBe(201);
       expect(processImageMock).toHaveBeenCalledTimes(1);
       expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
-      expect(prismaMock.collectionPhoto.create).not.toHaveBeenCalled();
+      expect(prismaMock.photo.create.mock.calls[0][0].data.collections).toBeUndefined();
     }
   );
 });
