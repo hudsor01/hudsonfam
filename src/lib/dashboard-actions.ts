@@ -87,9 +87,17 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
 
   await prisma.photo.delete({ where: { id } });
 
-  // Delete R2 objects after the DB row is gone (best-effort; missing keys are silently ignored)
+  // UPL-05: the DB row is the commit point (CollectionPhoto rows cascade; Collection.coverPhotoId is nulled by the FK from migration 20261211120000 once applied). R2 objects are removed best-effort; orphans are logged, never a dangling row.
   if (photo.originalPath) {
-    await deleteImageFiles(id, photo.originalPath);
+    try {
+      await deleteImageFiles(id, photo.originalPath);
+    } catch (err) {
+      console.error(
+        "deletePhoto: R2 cleanup failed (orphans)",
+        { id, originalPath: photo.originalPath },
+        err
+      );
+    }
   }
 
   revalidatePath("/dashboard/photos");

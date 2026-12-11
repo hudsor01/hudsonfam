@@ -215,6 +215,10 @@ export async function createCollection(input: {
   return actionOk();
 }
 
+function isForeignKeyViolation(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2003";
+}
+
 export async function updateCollection(
   id: string,
   input: { title?: string; description?: string; coverPhotoId?: string | null }
@@ -237,16 +241,22 @@ export async function updateCollection(
     if (!membership) return actionError("COVER_NOT_IN_COLLECTION");
   }
 
-  await prisma.collection.update({
-    where: { id },
-    data: {
-      ...(title ? { title } : {}),
-      ...(input.description !== undefined
-        ? { description: input.description?.trim() || null }
-        : {}),
-      ...(input.coverPhotoId !== undefined ? { coverPhotoId: input.coverPhotoId } : {}),
-    },
-  });
+  try {
+    await prisma.collection.update({
+      where: { id },
+      data: {
+        ...(title ? { title } : {}),
+        ...(input.description !== undefined
+          ? { description: input.description?.trim() || null }
+          : {}),
+        ...(input.coverPhotoId !== undefined ? { coverPhotoId: input.coverPhotoId } : {}),
+      },
+    });
+  } catch (err) {
+    // After the Phase 43 FK, a cover photo deleted between the membership check and this write raises P2003.
+    if (isForeignKeyViolation(err)) return actionError("COVER_NOT_IN_COLLECTION");
+    throw err;
+  }
   await revalidateSurfaces();
   return actionOk();
 }

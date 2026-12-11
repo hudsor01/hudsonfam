@@ -12,6 +12,12 @@ vi.mock('next/navigation', () => ({
   redirect: (...args: unknown[]) => mockRedirect(...args),
 }));
 
+const mockDeleteImageFiles = vi.fn();
+
+vi.mock('@/lib/images', () => ({
+  deleteImageFiles: (...args: unknown[]) => mockDeleteImageFiles(...args),
+}));
+
 // Mock session/auth
 const mockRequireRole = vi.fn();
 
@@ -57,6 +63,7 @@ describe('dashboard-actions', () => {
       Array.isArray(arg) ? Promise.all(arg) : (arg as (tx: typeof prismaMock) => unknown)(prismaMock)
     );
     prismaMock.photo.delete.mockResolvedValue({ id: 'photo-1' });
+    mockDeleteImageFiles.mockResolvedValue(undefined);
     prismaMock.inviteToken.create.mockResolvedValue({ id: 'invite-1', token: 'abc-123' });
     prismaMock.inviteToken.delete.mockResolvedValue({ id: 'invite-1' });
   });
@@ -227,6 +234,49 @@ describe('dashboard-actions', () => {
 
       expect(mockRequireRole).toHaveBeenCalledWith(['owner', 'admin']);
       expect(prismaMock.photo.delete).toHaveBeenCalledWith({ where: { id: 'photo-1' } });
+    });
+
+    it('deletes the DB row before R2 objects and revalidates', async () => {
+      prismaMock.photo.findUnique.mockResolvedValue({
+        originalPath: 'originals/unassigned/photo-1.webp',
+        thumbnailPath: 'derived/photo-1-thumbnail.webp',
+      });
+
+      expect(await deletePhoto('photo-1')).toEqual({ ok: true });
+
+      expect(prismaMock.photo.delete.mock.invocationCallOrder[0]).toBeLessThan(
+        mockDeleteImageFiles.mock.invocationCallOrder[0]
+      );
+      expect(mockDeleteImageFiles).toHaveBeenCalledWith('photo-1', 'originals/unassigned/photo-1.webp');
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/photos');
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/photos');
+    });
+
+    it('still returns ok, logs and revalidates when R2 cleanup fails', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      prismaMock.photo.findUnique.mockResolvedValue({
+        originalPath: 'originals/unassigned/photo-1.webp',
+        thumbnailPath: null,
+      });
+      mockDeleteImageFiles.mockRejectedValue(new Error('r2 down'));
+
+      expect(await deletePhoto('photo-1')).toEqual({ ok: true });
+
+      expect(errorSpy.mock.calls[0][0]).toContain('R2 cleanup failed');
+      expect(errorSpy.mock.calls[0][1]).toMatchObject({ id: 'photo-1' });
+      expect(mockRevalidatePath).toHaveBeenCalledTimes(2);
+      errorSpy.mockRestore();
+    });
+
+    it('propagates a DB delete failure and never touches R2', async () => {
+      prismaMock.photo.findUnique.mockResolvedValue({
+        originalPath: 'originals/unassigned/photo-1.webp',
+        thumbnailPath: null,
+      });
+      prismaMock.photo.delete.mockRejectedValue(new Error('db down'));
+
+      await expect(deletePhoto('photo-1')).rejects.toThrow('db down');
+      expect(mockDeleteImageFiles).not.toHaveBeenCalled();
     });
 
     it('returns NOT_FOUND and deletes nothing when the photo is missing', async () => {
