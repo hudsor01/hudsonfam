@@ -1,27 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-
-// Mock sharp
-const mockMetadata = vi.fn();
-const mockRotate = vi.fn();
-const mockResize = vi.fn();
-const mockWebp = vi.fn();
-const mockToBuffer = vi.fn();
-const sharpInstance = {
-  metadata: mockMetadata,
-  rotate: mockRotate,
-  resize: mockResize,
-  webp: mockWebp,
-  toBuffer: mockToBuffer,
-};
-
-// Chain returns
-mockRotate.mockReturnValue(sharpInstance);
-mockResize.mockReturnValue(sharpInstance);
-mockWebp.mockReturnValue(sharpInstance);
-
-vi.mock('sharp', () => ({
-  default: vi.fn(() => sharpInstance),
-}));
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach, beforeAll, afterEach } from 'vitest';
+import sharp from 'sharp';
 
 // Mock @aws-sdk/client-s3
 // S3ClientMock captures constructor args so endpoint normalization tests can assert the endpoint
@@ -62,17 +41,70 @@ vi.mock('@aws-sdk/client-s3', () => {
   };
 });
 
-import { processImage, resolveImageKey, deleteImageFiles, normalizeR2Endpoint } from '@/lib/images';
+import {
+  processImage,
+  buildThumbnail,
+  ImageDecodeError,
+  resolveImageKey,
+  deleteImageFiles,
+  normalizeR2Endpoint,
+} from '@/lib/images';
+
+const BG = { r: 120, g: 80, b: 200 };
+
+async function makeJpeg(
+  width: number,
+  height: number,
+  exif?: Record<string, Record<string, string>>,
+  orientation?: number
+) {
+  let img = sharp({ create: { width, height, channels: 3, background: BG } }).jpeg();
+  if (orientation) img = img.withMetadata({ orientation });
+  if (exif) img = img.withExif(exif);
+  return img.toBuffer();
+}
+
+let jpeg4000x3000: Buffer;
+let jpeg3000x4000: Buffer;
+let jpegOrient6: Buffer;
+let jpegSmall: Buffer;
+let jpegExif: Buffer;
+let jpegHuge: Buffer;
+let pngAlpha: Buffer;
+
+beforeAll(async () => {
+  jpeg4000x3000 = await makeJpeg(4000, 3000);
+  jpeg3000x4000 = await makeJpeg(3000, 4000);
+  jpegOrient6 = await makeJpeg(4000, 3000, undefined, 6);
+  expect((await sharp(jpegOrient6).metadata()).orientation).toBe(6);
+  jpegSmall = await makeJpeg(640, 480);
+  jpegExif = await makeJpeg(800, 600, {
+    IFD0: { Orientation: '1', Copyright: 'secret' },
+    IFD3: { GPSLatitudeRef: 'N', GPSLongitudeRef: 'W' },
+  });
+  jpegHuge = await makeJpeg(7000, 6000);
+  pngAlpha = await sharp({
+    create: { width: 300, height: 200, channels: 4, background: { r: 10, g: 20, b: 30, alpha: 0.5 } },
+  })
+    .png()
+    .toBuffer();
+}, 60_000);
+
+function putCalls() {
+  return mockSend.mock.calls
+    .map((c) => c[0])
+    .filter((cmd) => cmd.Body !== undefined) as { Key: string; Body: Buffer; ContentType: string }[];
+}
+
+async function dims(key: string) {
+  const put = putCalls().find((c) => c.Key === key)!;
+  const m = await sharp(put.Body).metadata();
+  return { width: m.width, height: m.height, hasAlpha: m.hasAlpha, exif: m.exif };
+}
 
 describe('image utilities (R2-backed)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockToBuffer.mockResolvedValue(Buffer.from('webp-data'));
-    mockMetadata.mockResolvedValue({
-      width: 4000,
-      height: 3000,
-      exif: null,
-    });
     mockSend.mockResolvedValue({
       // PutObject returns empty; GetObject returns a Body stream
       Body: null,
@@ -80,97 +112,126 @@ describe('image utilities (R2-backed)', () => {
   });
 
   describe('processImage', () => {
-    it('PutObjects three keys to R2 with correct key paths', async () => {
-      const buffer = Buffer.from('fake-image-data');
-      mockToBuffer.mockResolvedValueOnce(Buffer.from('original-webp'))
-        .mockResolvedValueOnce(Buffer.from('thumbnail-webp'))
-        .mockResolvedValueOnce(Buffer.from('medium-webp'));
+    const O = 'originals/album-1/photo-123.webp';
+    const M = 'derived/photo-123-medium.webp';
+    const T = 'derived/photo-123-thumbnail.webp';
 
-      await processImage(buffer, 'photo-123', 'album-1', 'photo.jpg');
-
-      // Should send exactly 3 PutObject commands
-      expect(mockSend).toHaveBeenCalledTimes(3);
-
-      const keys = mockSend.mock.calls.map((call) => call[0].Key);
-      expect(keys).toContain('originals/album-1/photo-123.webp');
-      expect(keys).toContain('derived/photo-123-thumbnail.webp');
-      expect(keys).toContain('derived/photo-123-medium.webp');
-    });
-
-    it('returns R2 object keys (not filesystem paths) as originalPath and thumbnailPath', async () => {
-      const buffer = Buffer.from('fake-image-data');
-      mockToBuffer.mockResolvedValue(Buffer.from('webp'));
-
-      const result = await processImage(buffer, 'photo-123', 'album-1', 'photo.jpg');
-
-      expect(result.originalPath).toBe('originals/album-1/photo-123.webp');
-      expect(result.thumbnailPath).toBe('derived/photo-123-thumbnail.webp');
-      expect(result.mediumPath).toBe('derived/photo-123-medium.webp');
-
-      // Must NOT be filesystem paths
-      expect(result.originalPath).not.toContain('/data/');
-      expect(result.thumbnailPath).not.toContain('/data/');
-    });
-
-    it('resizes original at 2400px, thumbnail at 400px, medium at 1200px', async () => {
-      const buffer = Buffer.from('fake-image-data');
-      mockToBuffer.mockResolvedValue(Buffer.from('webp'));
-
-      await processImage(buffer, 'photo-123', 'album-1', 'photo.jpg');
-
-      expect(mockResize).toHaveBeenCalledWith(2400, null, { withoutEnlargement: true });
-      expect(mockResize).toHaveBeenCalledWith(400, null, { withoutEnlargement: true });
-      expect(mockResize).toHaveBeenCalledWith(1200, null, { withoutEnlargement: true });
-    });
-
-    it('auto-orients (.rotate()) once per derivative so EXIF orientation is baked in', async () => {
-      const buffer = Buffer.from('fake-image-data');
-      mockToBuffer.mockResolvedValue(Buffer.from('webp'));
-
-      await processImage(buffer, 'photo-123', 'album-1', 'photo.jpg');
-
-      // original + thumbnail + medium = 3 pipelines, each rotated before resize
-      expect(mockRotate).toHaveBeenCalledTimes(3);
-    });
-
-    it('returns dimensions from sharp metadata', async () => {
-      const buffer = Buffer.from('fake-image-data');
-      // Simulate sharp returning info with width/height via a second metadata call
-      // The implementation calls metadata() once at the start for EXIF, then uses
-      // metadata() again after resizing OR we get it from the buffer directly.
-      // We stub mockToBuffer to return a buffer; the width/height come from a post-resize metadata call.
-      mockToBuffer.mockResolvedValue(Buffer.from('webp'));
-      // processImage calls sharp(originalBuffer).metadata() for EXIF
-      // then later gets width/height from a resize result
-      // We mock it to return dimensions
-      mockMetadata
-        .mockResolvedValueOnce({ exif: null }) // EXIF call
-        .mockResolvedValueOnce({ width: 2400, height: 1800 }); // dimensions after resize
-
-      const result = await processImage(buffer, 'photo-123', 'album-1', 'photo.jpg');
-
+    it('landscape 4000x3000 -> 2400x1800 / 1200x900 / 800x600', async () => {
+      const result = await processImage(jpeg4000x3000, 'photo-123', 'album-1', 'photo.jpg');
+      expect(await dims(O)).toMatchObject({ width: 2400, height: 1800 });
+      expect(await dims(M)).toMatchObject({ width: 1200, height: 900 });
+      expect(await dims(T)).toMatchObject({ width: 800, height: 600 });
       expect(result.width).toBe(2400);
       expect(result.height).toBe(1800);
     });
 
-    it('returns null takenAt when no EXIF data', async () => {
-      const buffer = Buffer.from('fake-image-data');
-      mockToBuffer.mockResolvedValue(Buffer.from('webp'));
-
-      const result = await processImage(buffer, 'photo-123', 'album-1', 'photo.jpg');
-
-      expect(result.takenAt).toBeNull();
+    it('portrait 3000x4000 -> 1800x2400 / 1200x1600 / 800x1067', async () => {
+      const result = await processImage(jpeg3000x4000, 'photo-123', 'album-1');
+      expect(await dims(O)).toMatchObject({ width: 1800, height: 2400 });
+      expect(await dims(M)).toMatchObject({ width: 1200, height: 1600 });
+      expect(await dims(T)).toMatchObject({ width: 800, height: 1067 });
+      expect(result.width).toBe(1800);
+      expect(result.height).toBe(2400);
     });
 
-    it('PutObjects with ContentType image/webp', async () => {
-      const buffer = Buffer.from('fake-image-data');
-      mockToBuffer.mockResolvedValue(Buffer.from('webp'));
+    it('bakes EXIF orientation 6 into pixels (4000x3000 -> 1800x2400)', async () => {
+      await processImage(jpegOrient6, 'photo-123', 'album-1');
+      expect(await dims(O)).toMatchObject({ width: 1800, height: 2400 });
+    });
 
-      await processImage(buffer, 'photo-123', 'album-1', 'photo.jpg');
+    it('does not enlarge small images', async () => {
+      await processImage(jpegSmall, 'photo-123', 'album-1');
+      expect(await dims(O)).toMatchObject({ width: 640, height: 480 });
+      expect((await dims(M)).width).toBe(640);
+      expect((await dims(T)).width).toBe(640);
+    });
 
-      for (const call of mockSend.mock.calls) {
-        expect(call[0].ContentType).toBe('image/webp');
+    it('preserves PNG alpha in the original', async () => {
+      await processImage(pngAlpha, 'photo-123', 'album-1');
+      expect((await dims(O)).hasAlpha).toBe(true);
+    });
+
+    it('strips EXIF/GPS from every output', async () => {
+      expect((await sharp(jpegExif).metadata()).exif).toBeDefined();
+      await processImage(jpegExif, 'photo-123', 'album-1');
+      for (const k of [O, M, T]) {
+        expect((await dims(k)).exif).toBeUndefined();
       }
+    });
+
+    it('rejects a 42 MP image with ImageDecodeError pixel_limit before any put', async () => {
+      const err = await processImage(jpegHuge, 'photo-123', 'album-1').catch((e) => e);
+      expect(err).toBeInstanceOf(ImageDecodeError);
+      expect(err.reason).toBe('pixel_limit');
+      expect(mockSend).not.toHaveBeenCalled();
+    }, 30_000);
+
+    it('rejects a truncated JPEG with ImageDecodeError decode before any put', async () => {
+      const truncated = jpeg4000x3000.subarray(0, Math.floor(jpeg4000x3000.length / 2));
+      const err = await processImage(truncated, 'photo-123', 'album-1').catch((e) => e);
+      expect(err).toBeInstanceOf(ImageDecodeError);
+      expect(err.reason).toBe('decode');
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('rejects random bytes with ImageDecodeError decode before any put', async () => {
+      const err = await processImage(Buffer.from('not an image at all'), 'photo-123', 'album-1').catch((e) => e);
+      expect(err).toBeInstanceOf(ImageDecodeError);
+      expect(err.reason).toBe('decode');
+      expect(mockSend).not.toHaveBeenCalled();
+    });
+
+    it('PutObjects three R2 keys with image/webp and returns keys (not filesystem paths)', async () => {
+      const result = await processImage(jpegSmall, 'photo-123', 'album-1');
+      const puts = putCalls();
+      expect(puts).toHaveLength(3);
+      expect(puts.map((p) => p.Key).sort()).toEqual([O, M, T].sort());
+      for (const p of puts) expect(p.ContentType).toBe('image/webp');
+      expect(result.originalPath).toBe(O);
+      expect(result.thumbnailPath).toBe(T);
+      expect(result.mediumPath).toBe(M);
+      expect(result).not.toHaveProperty('takenAt');
+    });
+
+    it('cleans up written keys and rethrows when a later put fails', async () => {
+      const boom = new Error('R2 down');
+      mockSend
+        .mockResolvedValueOnce({})
+        .mockRejectedValueOnce(boom)
+        .mockResolvedValue({});
+      await expect(processImage(jpegSmall, 'photo-123', 'album-1')).rejects.toBe(boom);
+      const del = mockSend.mock.calls.map((c) => c[0]).find((c) => c.Delete);
+      expect(del).toBeDefined();
+      const keys = del.Delete.Objects.map((o: { Key: string }) => o.Key);
+      expect(keys).toEqual(expect.arrayContaining([O, M, T]));
+    });
+
+    it('throws the original error even when cleanup also fails', async () => {
+      const boom = new Error('R2 down');
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      mockSend
+        .mockResolvedValueOnce({})
+        .mockRejectedValueOnce(boom)
+        .mockRejectedValue(new Error('cleanup failed'));
+      await expect(processImage(jpegSmall, 'photo-123', 'album-1')).rejects.toBe(boom);
+      expect(errSpy).toHaveBeenCalled();
+      errSpy.mockRestore();
+    });
+  });
+
+  describe('buildThumbnail', () => {
+    it('800 wide for landscape 2400x1800', async () => {
+      const src = await sharp({ create: { width: 2400, height: 1800, channels: 3, background: BG } }).webp().toBuffer();
+      const out = await buildThumbnail(src);
+      const m = await sharp(out).metadata();
+      expect(m.format).toBe('webp');
+      expect(m).toMatchObject({ width: 800, height: 600 });
+    });
+
+    it('800x1067 for portrait 1800x2400', async () => {
+      const src = await sharp({ create: { width: 1800, height: 2400, channels: 3, background: BG } }).webp().toBuffer();
+      const m = await sharp(await buildThumbnail(src)).metadata();
+      expect(m).toMatchObject({ width: 800, height: 1067 });
     });
   });
 
@@ -317,8 +378,7 @@ describe('image utilities (R2-backed)', () => {
       process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
 
       // processImage triggers getR2Client (which constructs S3Client)
-      mockToBuffer.mockResolvedValue(Buffer.from('webp'));
-      await processImage(Buffer.from('fake'), 'photo-norm-1', 'album-1');
+      await processImage(jpegSmall, 'photo-norm-1', 'album-1');
 
       expect(lastS3ClientConfig.endpoint).toBe('https://acct.r2.cloudflarestorage.com');
     });
@@ -329,8 +389,7 @@ describe('image utilities (R2-backed)', () => {
       process.env.R2_ACCESS_KEY_ID = 'test-key';
       process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
 
-      mockToBuffer.mockResolvedValue(Buffer.from('webp'));
-      await processImage(Buffer.from('fake'), 'photo-norm-2', 'album-1');
+      await processImage(jpegSmall, 'photo-norm-2', 'album-1');
 
       expect(lastS3ClientConfig.endpoint).toBe('https://acct.r2.cloudflarestorage.com');
     });
@@ -342,8 +401,7 @@ describe('image utilities (R2-backed)', () => {
       process.env.R2_ACCESS_KEY_ID = 'test-key';
       process.env.R2_SECRET_ACCESS_KEY = 'test-secret';
 
-      mockToBuffer.mockResolvedValue(Buffer.from('webp'));
-      await processImage(Buffer.from('fake'), 'photo-norm-3', 'album-1');
+      await processImage(jpegSmall, 'photo-norm-3', 'album-1');
 
       expect(lastS3ClientConfig.endpoint).toBe('https://hudsonfam-photos.acct.r2.cloudflarestorage.com');
     });
