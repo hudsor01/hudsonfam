@@ -55,6 +55,13 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | future | FUTURE-04: Recipe full-text search (ingredients/steps) | post-v4.0 |
 | ops | Owner: clean up Vercel `R2_ENDPOINT` env var (drop `/hudsonfam-photos` suffix) | optional — code guard already active |
 | tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
+| security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
+| tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | drop in a later migration |
+| perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
+| ops | 43: old 400px thumbnails may stay in browser/Vercel CDN caches (1-year immutable) until expiry; optional Vercel cache purge | Phase 44 owns cache headers |
+| ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | optional orphan sweep later |
+| docs | CLAUDE.md "Photo Upload Pipeline" still says 400px thumbnails and `originals/{albumId}/…`; actual: 800px thumbnails, `originals/unassigned/…`, browser resize, single decode | owner edits CLAUDE.md (has uncommitted owner changes) |
+| ops | Push `milestone/v7.0-hardening` 38d3442 → c5625ed (fast-forward) | owner go pending |
 
 ## Key Decisions (v6.0)
 
