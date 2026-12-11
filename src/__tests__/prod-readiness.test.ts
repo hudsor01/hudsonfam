@@ -80,18 +80,24 @@ function createInviteRequest(params: Record<string, string> = {}): NextRequest {
 // ============================================================
 
 describe('Bug Fix Verification', () => {
-  // EXIF orientation: every sharp resize pipeline must auto-orient (.rotate())
-  // first, or phone photos (orientation in EXIF, not pixels) store sideways
-  // because WebP output drops the EXIF tag.
-  it('image processing auto-orients via .rotate() before every resize', async () => {
+  // EXIF orientation: every decode of user or stored image bytes must
+  // .rotate() first, or phone photos (orientation in EXIF, not pixels) store
+  // sideways because WebP output drops the EXIF tag. Derivatives come from the
+  // single raw decode of the upload (UPL-02), so there is exactly one
+  // sharp(buffer ...) call.
+  it('image processing decodes user input once and auto-orients it', async () => {
     const images = await fs.readFile(
       path.join(process.cwd(), 'src', 'lib', 'images.ts'),
       'utf-8'
     );
-    const resizeCount = (images.match(/\.resize\(/g) || []).length;
-    const rotateCount = (images.match(/\.rotate\(\)/g) || []).length;
-    expect(resizeCount).toBeGreaterThan(0);
-    expect(rotateCount).toBeGreaterThanOrEqual(resizeCount);
+    const bufferDecodes = images.match(/sharp\(buffer/g) || [];
+    expect(bufferDecodes).toHaveLength(1);
+    expect(images).toMatch(/sharp\(buffer[^)]*\)\s*\.rotate\(\)/);
+    const sourceDecodes = images.match(/sharp\(source[^)]*\)(\s*\.rotate\(\))?/g) || [];
+    expect(sourceDecodes.length).toBeGreaterThan(0);
+    for (const call of sourceDecodes) {
+      expect(call).toMatch(/\.rotate\(\)/);
+    }
   });
 
   // Bug 1: Photo URLs should be direct CDN URLs (not /api/images/ route)
