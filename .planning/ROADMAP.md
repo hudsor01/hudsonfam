@@ -362,7 +362,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 43-07-PLAN.md — Owner-gated heic-to + exifr (libheif-js fallback): scratch-dir install, index-only commit, owner package.json untouched
+- [x] 43-07-PLAN.md — Owner-gated heic-to + exifr (libheif-js fallback): scratch-dir install, index-only commit, owner package.json untouched
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
@@ -499,7 +499,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
-| 43. Upload Pipeline | 6/13 | In Progress|  |
+| 43. Upload Pipeline | 7/13 | In Progress|  |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
