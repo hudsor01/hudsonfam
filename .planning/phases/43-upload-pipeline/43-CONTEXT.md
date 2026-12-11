@@ -69,6 +69,7 @@ Not in scope:
   - Each failed file is listed with a plain reason: too large, unreadable or unsupported, daily limit reached, network error, or server error.
   - One **Retry failed** button re-sends only the failed files.
   - A non-JSON 413 from the platform shows a clear size message, never "Upload failed".
+  - **Amended 2026-12-10 (owner, during UI-SPEC review):** hitting the daily limit stops the batch, and the remaining files go into the Retry failed list. Hitting the per-minute limit pauses about 60s, then resumes automatically. Every 429 body carries a stable `code` (`daily_limit` or `burst_limit`).
 
 ### Photo date rule (closes WR-04)
 - **D-06: `takenAt` records the camera clock time (wall-clock), with no timezone conversion.**
