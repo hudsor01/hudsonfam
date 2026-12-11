@@ -374,7 +374,7 @@ Plans:
 
 **Wave 10** *(blocked on Wave 9 completion)*
 
-- [ ] 43-10-PLAN.md — Thumbnail regen core + script; production dry run
+- [x] 43-10-PLAN.md — Thumbnail regen core + script; production dry run
 
 **Wave 11** *(blocked on Wave 10 completion)*
 
@@ -499,7 +499,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
-| 43. Upload Pipeline | 9/13 | In Progress|  |
+| 43. Upload Pipeline | 10/13 | In Progress|  |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
