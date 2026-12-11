@@ -59,10 +59,7 @@ const nextConfig: NextConfig = {
     // Next 16.4+ adds an upgrade block in dev and runs an upgrade nudge during
     // next build, including on Vercel (D-12).
     agentUpgrade: false,
-    // Server Actions enabled by default in Next.js 16
-    serverActions: {
-      bodySizeLimit: "10mb", // Allow photo uploads
-    },
+    // Phase 43: no Server Action receives a file (uploads go to POST /api/photos), so the framework default Server Action body limit applies.
     // Persist Turbopack dev compiler artifacts to disk between restarts.
     turbopackFileSystemCacheForDev: true,
   },

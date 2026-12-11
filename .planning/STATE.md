@@ -2,16 +2,15 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: ready_to_plan
-last_updated: 2026-12-10T12:38:16.706Z
-last_activity: 2026-12-10 -- Phase 42 complete (verification passed, HUMAN-UAT 2/2)
+status: executing
+last_updated: "2026-12-11T18:45:25.959Z"
+last_activity: 2026-12-11
 progress:
   total_phases: 9
   completed_phases: 2
-  total_plans: 21
-  completed_plans: 21
+  total_plans: 34
+  completed_plans: 32
   percent: 22
-stopped_at: Phase 42 complete (12/12) — ready to discuss Phase 43
 ---
 
 # State
@@ -21,14 +20,14 @@ stopped_at: Phase 42 complete (12/12) — ready to discuss Phase 43
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 43 — upload pipeline
+**Current focus:** Phase 43 — upload-pipeline
 
 ## Current Position
 
-Phase: 43
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-10 -- Phase 42 complete
+Phase: 43 (upload-pipeline) — EXECUTING
+Plan: 12 of 13
+Status: Ready to execute
+Last activity: 2026-12-11
 
 ## What's Done
 
@@ -55,7 +54,6 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | future | FUTURE-03: Remaining recipe back-matter (Menu Making, Menus section ~100, Table Service) | post-v5.0 |
 | future | FUTURE-04: Recipe full-text search (ingredients/steps) | post-v4.0 |
 | ops | Owner: clean up Vercel `R2_ENDPOINT` env var (drop `/hudsonfam-photos` suffix) | optional — code guard already active |
-| tech-debt | WR-04: extractExifDate UTC-naive timezone issue | pre-existing, needs tz-semantics decision |
 | tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
 
 ## Key Decisions (v6.0)

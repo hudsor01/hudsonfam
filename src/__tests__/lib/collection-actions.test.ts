@@ -1092,6 +1092,27 @@ describe('updateCollection — surface, ownership, and cover rules', () => {
     expect(await updateCollection('theirs', { title: 'Fixed typo' })).toEqual({ ok: true });
   });
 
+  it('maps a P2003 foreign key error on the cover write to COVER_NOT_IN_COLLECTION', async () => {
+    mockRequireRole.mockResolvedValue(fakeSession);
+    prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+    prismaMock.collectionPhoto.findUnique.mockResolvedValue({ collectionId: 'col1', photoId: 'p1' });
+    prismaMock.collection.update.mockRejectedValue(Object.assign(new Error('fk'), { code: 'P2003' }));
+
+    expect(await updateCollection('col1', { coverPhotoId: 'p1' })).toEqual({
+      ok: false,
+      error: 'COVER_NOT_IN_COLLECTION',
+    });
+  });
+
+  it('rethrows non-FK errors from the collection update', async () => {
+    mockRequireRole.mockResolvedValue(fakeSession);
+    prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+    prismaMock.collectionPhoto.findUnique.mockResolvedValue({ collectionId: 'col1', photoId: 'p1' });
+    prismaMock.collection.update.mockRejectedValue(Object.assign(new Error('other'), { code: 'P2025' }));
+
+    await expect(updateCollection('col1', { coverPhotoId: 'p1' })).rejects.toThrow('other');
+  });
+
   it('coverPhotoId not in the collection returns COVER_NOT_IN_COLLECTION with no update', async () => {
     mockRequireRole.mockResolvedValue(fakeSession);
     prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);

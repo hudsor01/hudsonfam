@@ -3,6 +3,7 @@
 // AGENTS.md block during next dev; experimental.agentUpgrade adds an upgrade
 // block in dev and an upgrade nudge during next build (including on Vercel).
 // SEC-05 (42-06) adds its image-optimizer guard to this same file.
+// Phase 43: the 10mb Server Action body limit override is removed (uploads use POST /api/photos).
 import { describe, it, expect } from 'vitest';
 import nextConfig from '../../../next.config';
 
@@ -15,8 +16,8 @@ describe('next.config agent features (D-12)', () => {
     expect(nextConfig.experimental?.agentUpgrade).toBe(false);
   });
 
-  it('keeps the 10mb Server Action body limit for photo uploads', () => {
-    expect(nextConfig.experimental?.serverActions?.bodySizeLimit).toBe('10mb');
+  it('uses the default Server Action body limit (Phase 43)', () => {
+    expect(nextConfig.experimental?.serverActions?.bodySizeLimit).toBeUndefined();
   });
 });
 

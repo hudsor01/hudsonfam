@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useState, useRef } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, CircleAlert, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -12,88 +14,301 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { UPLOAD_BURST_WINDOW_MS, UPLOAD_COPY } from "@/lib/upload-constants";
+import {
+  PrepareError,
+  classifyResponse,
+  isHeicLike,
+  prepareFile,
+  reasonCopy,
+  type FailReason,
+  type UploadOutcome,
+  type UploadedPhoto,
+} from "./prepare-image";
 
 interface Collection {
   id: string;
   title: string;
 }
 
-interface UploadResult {
-  id: string;
-  thumbnailUrl: string;
-  error?: string;
+// url: the file's blob preview URL, or null when the browser likely cannot
+// render it (HEIC) or once it has been revoked after upload.
+type Picked = { id: string; file: File; url: string | null };
+
+type Status =
+  | "idle"
+  | "loading-converter"
+  | "converting"
+  | "preparing"
+  | "uploading"
+  | "done"
+  | "failed";
+
+type EntryState = {
+  status: Status;
+  reason?: FailReason;
+  photo?: UploadedPhoto;
+  moved?: boolean;
+};
+
+const IDLE: EntryState = { status: "idle" };
+const DEFAULT_PAUSE_MS = UPLOAD_BURST_WINDOW_MS;
+
+const CAPTIONS: Record<Status, string> = {
+  idle: "",
+  preparing: "Preparing",
+  converting: "Converting",
+  "loading-converter": "Loading converter...",
+  uploading: "Uploading",
+  done: "Uploaded",
+  failed: "Failed",
+};
+
+function plural(n: number): string {
+  return n === 1 ? "" : "s";
+}
+
+function baseName(name: string): string {
+  return name.replace(/\.[^/.]+$/, "");
 }
 
 export function UploadForm({ collections }: { collections: Collection[] }) {
   const [selectedCollection, setSelectedCollection] = useState("");
-  const [files, setFiles] = useState<File[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [results, setResults] = useState<UploadResult[]>([]);
-  const [, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Picked[]>([]);
+  const [states, setStates] = useState<Record<string, EntryState>>({});
+  const [busy, setBusy] = useState(false);
+  const [pausing, setPausing] = useState(false);
+  const [run, setRun] = useState({ total: 0, finished: 0 });
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Every blob URL this form has created and not yet revoked. Created only in
+  // the change handler (never in render or an effect); revoked on reselection,
+  // after upload, and on unmount (IN-01).
+  const liveUrlsRef = useRef<Set<string>>(new Set());
+  // Unmount cancels the batch: no further prepare/upload, no toasts (WR-01).
+  const cancelledRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const pauseRef = useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    resolve: () => void;
+  } | null>(null);
+
+  const revokeUrl = (url: string | null) => {
+    if (url && liveUrlsRef.current.delete(url)) URL.revokeObjectURL(url);
+  };
+
+  useEffect(() => {
+    // Reset on mount so the StrictMode simulated unmount does not leave it set.
+    cancelledRef.current = false;
+    // The Set is mutated, never reassigned, so the cleanup sees current URLs.
+    const liveUrls = liveUrlsRef.current;
+    return () => {
+      for (const url of liveUrls) URL.revokeObjectURL(url);
+      liveUrls.clear();
+      cancelledRef.current = true;
+      abortRef.current?.abort();
+      const pending = pauseRef.current;
+      if (pending) {
+        clearTimeout(pending.timer);
+        pauseRef.current = null;
+        pending.resolve(); // let the awaiting loop observe the cancel and exit
+      }
+    };
+  }, []);
+
+  // A file the browser cannot draw (damaged, or not really an image) falls back
+  // to the file-name tile instead of a broken-image icon; its URL is released.
+  const handlePreviewError = (id: string, url: string) => {
+    revokeUrl(url);
+    setPicked((prev) => prev.map((p) => (p.id === id ? { ...p, url: null } : p)));
+  };
+
+  const patch = useCallback((id: string, next: EntryState) => {
+    setStates((prev) => ({ ...prev, [id]: next }));
+  }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      setFiles(Array.from(e.target.files));
-      setResults([]);
-      setError(null);
-    }
+    const list = e.target.files ? Array.from(e.target.files) : [];
+    for (const url of liveUrlsRef.current) URL.revokeObjectURL(url);
+    liveUrlsRef.current.clear();
+    setPicked(
+      list.map((file) => {
+        const url = isHeicLike({ name: file.name, type: file.type })
+          ? null
+          : URL.createObjectURL(file);
+        if (url) liveUrlsRef.current.add(url);
+        return { id: crypto.randomUUID(), file, url };
+      }),
+    );
+    setStates({});
+    setRun({ total: 0, finished: 0 });
   };
 
-  const handleUpload = async () => {
-    if (files.length === 0) return;
-
-    setUploading(true);
-    setUploadProgress(0);
-    setError(null);
-    const uploadResults: UploadResult[] = [];
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      setUploadProgress(Math.round((i / files.length) * 100));
-      const formData = new FormData();
-      formData.append("file", file);
-      if (selectedCollection && selectedCollection !== "__none__") {
-        formData.append("collectionId", selectedCollection);
+  const pause = (ms: number) =>
+    new Promise<void>((resolve) => {
+      if (cancelledRef.current) {
+        resolve();
+        return;
       }
-      formData.append("published", "true");
-      formData.append("title", file.name.replace(/\.[^/.]+$/, ""));
+      const timer = setTimeout(() => {
+        pauseRef.current = null;
+        resolve();
+      }, ms);
+      pauseRef.current = { timer, resolve };
+    });
 
+  const send = async (body: FormData): Promise<UploadOutcome> => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      let res: Response;
       try {
-        const res = await fetch("/api/photos", {
+        res = await fetch("/api/photos", {
           method: "POST",
-          body: formData,
+          body,
+          signal: controller.signal,
         });
-
-        if (res.ok) {
-          const data = await res.json();
-          uploadResults.push({ id: data.id, thumbnailUrl: data.thumbnailUrl });
-        } else {
-          const errData = await res.json().catch(() => ({ error: "Upload failed" }));
-          uploadResults.push({ id: file.name, thumbnailUrl: "", error: errData.error });
-        }
       } catch {
-        uploadResults.push({ id: file.name, thumbnailUrl: "", error: "Network error" });
+        return { ok: false, reason: "network" };
       }
-    }
-
-    setUploadProgress(100);
-    setResults(uploadResults);
-    setUploading(false);
-    setFiles([]);
-
-    const uploaded = uploadResults.filter((r) => !r.error).length;
-    const failed = uploadResults.filter((r) => r.error).length;
-    if (uploaded > 0) toast.success(`${uploaded} photo${uploaded !== 1 ? "s" : ""} uploaded`);
-    if (failed > 0) toast.error(`${failed} upload${failed !== 1 ? "s" : ""} failed`);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+      return await classifyResponse(res);
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
     }
   };
 
-  const successCount = results.filter((r) => !r.error).length;
-  const errorCount = results.filter((r) => r.error).length;
+  const runBatch = async (targets: Picked[]) => {
+    if (targets.length === 0) return;
+    setBusy(true);
+    setRun({ total: targets.length, finished: 0 });
+    let uploadedCount = 0;
+    let failedCount = 0;
+    let finished = 0;
+    const doneIds: string[] = [];
+
+    const finish = (entry: Picked, next: EntryState) => {
+      patch(entry.id, next);
+      finished += 1;
+      setRun({ total: targets.length, finished });
+      if (next.status === "done") {
+        uploadedCount += 1;
+        doneIds.push(entry.id);
+      } else {
+        failedCount += 1;
+      }
+    };
+
+    for (let index = 0; index < targets.length; index++) {
+      const entry = targets[index];
+      const hasMore = index < targets.length - 1;
+      patch(entry.id, { status: "preparing" });
+
+      let body: FormData;
+      try {
+        const prepared = await prepareFile(entry.file, {
+          onConverterLoading: () => {
+            if (!cancelledRef.current) patch(entry.id, { status: "loading-converter" });
+          },
+          onConverting: () => {
+            if (!cancelledRef.current) patch(entry.id, { status: "converting" });
+          },
+        });
+        if (cancelledRef.current) return;
+        body = new FormData();
+        body.append(
+          "file",
+          new File([prepared.blob], prepared.fileName, { type: "image/jpeg" }),
+        );
+        if (selectedCollection && selectedCollection !== "__none__") {
+          body.append("collectionId", selectedCollection);
+        }
+        body.append("published", "true");
+        body.append("title", baseName(entry.file.name));
+        if (prepared.takenAt) body.append("takenAt", prepared.takenAt);
+      } catch (err) {
+        if (cancelledRef.current) return;
+        const reason: FailReason = err instanceof PrepareError ? err.reason : "unreadable";
+        finish(entry, { status: "failed", reason });
+        continue;
+      }
+
+      patch(entry.id, { status: "uploading" });
+      let outcome = await send(body);
+      if (cancelledRef.current) return;
+      let pauseMs = DEFAULT_PAUSE_MS;
+
+      if (!outcome.ok && outcome.reason === "burst_limit") {
+        pauseMs = outcome.retryAfterMs ?? DEFAULT_PAUSE_MS;
+        setPausing(true);
+        await pause(pauseMs);
+        if (cancelledRef.current) return;
+        setPausing(false);
+        outcome = await send(body);
+        if (cancelledRef.current) return;
+      }
+
+      if (outcome.ok) {
+        finish(entry, { status: "done", photo: outcome.photo });
+        continue;
+      }
+
+      if (outcome.reason === "daily_limit") {
+        for (const rest of targets.slice(index)) {
+          finish(rest, { status: "failed", reason: "daily_limit" });
+        }
+        break;
+      }
+
+      finish(entry, { status: "failed", reason: outcome.reason });
+      if (outcome.reason === "burst_limit" && hasMore) {
+        setPausing(true);
+        await pause(pauseMs);
+        if (cancelledRef.current) return;
+        setPausing(false);
+      }
+    }
+
+    // Uploaded files leave the preview grid: release their blob URLs now.
+    for (const entry of targets) {
+      if (doneIds.includes(entry.id)) revokeUrl(entry.url);
+    }
+    setPicked((prev) =>
+      prev.map((p) => (doneIds.includes(p.id) ? { ...p, url: null } : p)),
+    );
+    setStates((prev) => {
+      const next = { ...prev };
+      for (const id of doneIds) next[id] = { ...next[id], moved: true };
+      return next;
+    });
+    setBusy(false);
+
+    if (uploadedCount > 0) {
+      toast.success(`${uploadedCount} photo${plural(uploadedCount)} uploaded`);
+    }
+    if (failedCount > 0) {
+      toast.error(`${failedCount} upload${plural(failedCount)} failed`);
+    }
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const stateOf = (id: string): EntryState => states[id] ?? IDLE;
+
+  const pending = picked.filter((p) => stateOf(p.id).status === "idle");
+  const failed = picked.filter((p) => stateOf(p.id).status === "failed");
+  const doneEntries = picked.filter((p) => stateOf(p.id).status === "done");
+  const previewEntries = picked.filter((p) => !stateOf(p.id).moved);
+  const anyUploading = picked.some((p) => stateOf(p.id).status === "uploading");
+
+  const buttonLabel = busy
+    ? anyUploading
+      ? "Uploading..."
+      : "Preparing..."
+    : pending.length > 0
+      ? `Upload ${pending.length} Photo${plural(pending.length)}`
+      : "Upload Photos";
+
+  const dailyFailed = failed.filter((p) => stateOf(p.id).reason === "daily_limit");
+  const collapseDaily = dailyFailed.length > 1;
+  const showResults = !busy && (doneEntries.length > 0 || failed.length > 0);
 
   return (
     <div className="max-w-2xl space-y-5">
@@ -102,7 +317,11 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
         <label className="block text-sm font-medium text-muted-foreground">
           Collection (optional)
         </label>
-        <Select value={selectedCollection} onValueChange={setSelectedCollection}>
+        <Select
+          value={selectedCollection}
+          onValueChange={setSelectedCollection}
+          disabled={busy}
+        >
           <SelectTrigger>
             <SelectValue placeholder="— None —" />
           </SelectTrigger>
@@ -126,90 +345,170 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
           ref={fileInputRef}
           type="file"
           multiple
+          disabled={busy}
           accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
           onChange={handleFileChange}
           className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer"
         />
-        {files.length > 0 && (
+        {previewEntries.length > 0 ? (
           <p className="text-xs text-text-dim">
-            {files.length} file{files.length !== 1 ? "s" : ""} selected
+            {previewEntries.length} file{plural(previewEntries.length)} selected
+          </p>
+        ) : (
+          <p className="text-xs text-text-dim">
+            JPEG, PNG, WebP, GIF or iPhone HEIC. Large photos are resized automatically.
           </p>
         )}
       </div>
 
       {/* Preview */}
-      {files.length > 0 && (
+      {previewEntries.length > 0 && (
         <div className="grid grid-cols-4 gap-2">
-          {files.map((file, i) => (
-            <div
-              key={i}
-              className="aspect-square bg-card border border-border rounded-lg overflow-hidden"
-            >
-              <Image
-                src={URL.createObjectURL(file)}
-                alt={file.name}
-                width={400}
-                height={300}
-                className="w-full h-full object-cover"
-                unoptimized
-              />
-            </div>
-          ))}
+          {previewEntries.map((entry) => {
+            const state = stateOf(entry.id);
+            const active =
+              state.status === "preparing" ||
+              state.status === "converting" ||
+              state.status === "loading-converter" ||
+              state.status === "uploading";
+            const url = entry.url;
+            return (
+              <div
+                key={entry.id}
+                className={`aspect-square bg-card border border-border rounded-lg overflow-hidden relative${
+                  state.status === "failed" ? " ring-1 ring-destructive/50" : ""
+                }`}
+              >
+                {url ? (
+                  <Image
+                    src={url}
+                    alt={entry.file.name}
+                    width={400}
+                    height={300}
+                    className="w-full h-full object-cover"
+                    unoptimized
+                    onError={() => handlePreviewError(entry.id, url)}
+                  />
+                ) : (
+                  <div className="w-full h-full bg-muted flex items-center justify-center p-2">
+                    <span className="text-xs text-text-dim break-all">{entry.file.name}</span>
+                  </div>
+                )}
+                {active && (
+                  <div className="absolute inset-0 bg-background/70 flex flex-col items-center justify-center gap-1">
+                    <Loader2 className="size-4 animate-spin text-primary" aria-hidden="true" />
+                    <span className="text-xs text-muted-foreground">
+                      {CAPTIONS[state.status]}
+                    </span>
+                  </div>
+                )}
+                {state.status === "done" && (
+                  <>
+                    <span className="absolute top-1 right-1 size-6 rounded-full bg-success text-background p-1 flex items-center justify-center">
+                      <Check className="size-4" aria-hidden="true" />
+                    </span>
+                    <span className="sr-only">{CAPTIONS.done}</span>
+                  </>
+                )}
+                {state.status === "failed" && (
+                  <>
+                    <span className="absolute top-1 right-1 size-6 rounded-full bg-destructive text-background p-1 flex items-center justify-center">
+                      <CircleAlert className="size-4" aria-hidden="true" />
+                    </span>
+                    <span className="sr-only">{CAPTIONS.failed}</span>
+                  </>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
-      {/* Upload button */}
-      <Button
-        onClick={handleUpload}
-        disabled={files.length === 0 || uploading}
-      >
-        {uploading ? "Uploading..." : `Upload ${files.length || ""} Photo${files.length !== 1 ? "s" : ""}`}
-      </Button>
+      {/* Actions */}
+      <div className="flex items-center gap-2">
+        <Button
+          onClick={() => runBatch(pending)}
+          disabled={pending.length === 0 || busy}
+        >
+          {buttonLabel}
+        </Button>
+        {failed.length > 0 && (
+          <Button
+            variant="outline"
+            onClick={() => runBatch(failed)}
+            disabled={busy}
+          >
+            {failed.length > 1 ? `Retry failed (${failed.length})` : "Retry failed"}
+          </Button>
+        )}
+      </div>
 
-      {/* Upload progress */}
-      {uploading && (
+      {/* Progress */}
+      {busy && (
         <div className="space-y-1.5">
-          <Progress value={uploadProgress} />
-          <p className="text-xs text-muted-foreground">
-            Uploading... {uploadProgress}%
+          <Progress
+            value={run.total > 0 ? Math.round((run.finished / run.total) * 100) : 0}
+          />
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-xs text-muted-foreground"
+          >
+            {pausing
+              ? UPLOAD_COPY.burstPause
+              : `Uploading ${run.finished} of ${run.total}...`}
           </p>
         </div>
       )}
 
       {/* Results */}
-      {results.length > 0 && (
+      {showResults && (
         <div className="space-y-3">
-          {successCount > 0 && (
-            <div className="bg-success/10 border border-success/25 rounded-lg px-4 py-3 text-sm text-success">
-              {successCount} photo{successCount !== 1 ? "s" : ""} uploaded successfully.
+          {doneEntries.length > 0 && (
+            <div
+              role="status"
+              className="bg-success/10 border border-success/25 text-success rounded-lg px-4 py-4 text-sm"
+            >
+              {doneEntries.length} photo{plural(doneEntries.length)} uploaded successfully.
             </div>
           )}
-          {errorCount > 0 && (
-            <div className="bg-destructive/10 border border-destructive/25 rounded-lg px-4 py-3 text-sm text-destructive">
-              {errorCount} upload{errorCount !== 1 ? "s" : ""} failed.
-              <ul className="mt-1 list-disc pl-4">
-                {results
-                  .filter((r) => r.error)
-                  .map((r, i) => (
-                    <li key={i}>
-                      {r.id}: {r.error}
+          {failed.length > 0 && (
+            <div
+              role="alert"
+              className="bg-destructive/10 border border-destructive/25 text-destructive rounded-lg px-4 py-4 text-sm"
+            >
+              <p>
+                {failed.length} upload{plural(failed.length)} failed.
+              </p>
+              {collapseDaily && <p className="mt-2">{UPLOAD_COPY.dailyLimit}</p>}
+              <ul className="mt-2 list-disc pl-4 space-y-1">
+                {failed.map((entry) => {
+                  const reason = stateOf(entry.id).reason ?? "server";
+                  const hideReason = collapseDaily && reason === "daily_limit";
+                  return (
+                    <li key={entry.id} className="break-all">
+                      {hideReason
+                        ? entry.file.name
+                        : `${entry.file.name}: ${reasonCopy(reason)}`}
                     </li>
-                  ))}
+                  );
+                })}
               </ul>
             </div>
           )}
 
-          {successCount > 0 && (
+          {doneEntries.length > 0 && (
             <div className="grid grid-cols-4 gap-2">
-              {results
-                .filter((r) => !r.error)
-                .map((r) => (
+              {doneEntries.map((entry) => {
+                const photo = stateOf(entry.id).photo;
+                if (!photo) return null;
+                return (
                   <div
-                    key={r.id}
+                    key={entry.id}
                     className="aspect-square bg-card border border-border rounded-lg overflow-hidden"
                   >
                     <Image
-                      src={r.thumbnailUrl}
+                      src={photo.thumbnailUrl}
                       alt=""
                       width={400}
                       height={300}
@@ -217,16 +516,17 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
                       unoptimized
                     />
                   </div>
-                ))}
+                );
+              })}
             </div>
           )}
 
-          <a
+          <Link
             href="/dashboard/photos"
             className="inline-block text-sm text-primary hover:text-primary/80 transition-colors"
           >
             View all photos
-          </a>
+          </Link>
         </div>
       )}
     </div>

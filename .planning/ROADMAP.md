@@ -333,8 +333,62 @@ Plans:
   4. Uploaded photos record `takenAt` from EXIF under the documented timezone rule
   5. A failed upload or delete leaves no orphaned R2 objects or DB rows, deleting an album cover photo clears `coverPhotoId` via FK, and the preview creates and revokes one blob URL per file
 
-**Plans**: TBD
-**Owner decisions**: Upload architecture (client resize chosen; presigned deferred to UPL-F1); EXIF timezone semantics (closes WR-04); keep full-resolution originals in R2 (affects resize/derivative design).
+**Plans**: 13 plans
+
+Plans:
+**Wave 1**
+
+- [x] 43-01-PLAN.md — Phase branch + pure helpers: upload constants/copy, magic-byte sniff, takenAt rule, Chicago-day burst/daily limits
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 43-02-PLAN.md — Route: header-only Content-Length precheck + 4 MiB 413, magic-byte 400, burst/daily 429 with code, takenAt field
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 43-03-PLAN.md — Single-decode sharp (40 MP limit, failOn), 2400 fit-inside, 800px thumbs, partial-write cleanup; drop 10mb Server Action limit
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [x] 43-04-PLAN.md — Atomic upload (nested create + compensating R2 delete), DB-first delete, FK-safe cover update
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [x] 43-05-PLAN.md — coverPhotoId FK (SetNull) + count index migration (unapplied, statements pinned by static test); D-06 docs, WR-04 closed, ROADMAP D-01 wording
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [x] 43-06-PLAN.md — [BLOCKING] Owner applies migration; read-only pre-check and `_prisma_migrations`/pg_constraint verification
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [x] 43-07-PLAN.md — Owner-gated heic-to + exifr (libheif-js fallback): scratch-dir install, index-only commit, owner package.json untouched
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [x] 43-08-PLAN.md — Browser prepareFile: EXIF date, lazy HEIC conversion, oriented 2400 resize, JPEG size loop, response classification
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [x] 43-09-PLAN.md — Upload form rewrite per UI-SPEC: blob URL lifecycle, per-file states, failure reasons, Retry failed, daily stop, burst pause
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [x] 43-10-PLAN.md — Thumbnail regen core + script; production dry run
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [x] 43-11-PLAN.md — PR + preview HUMAN-UAT (desktop Chrome runs, owner iPhone, FK check, round-trip cleanup)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [ ] 43-12-PLAN.md — Owner go, merge, production deploy watch, phase-branch fast-forward + milestone ref move (no branch switch)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+
+- [ ] 43-13-PLAN.md — Owner-approved thumbnail backfill --apply on production R2 + spot checks
+
+**Owner decisions**: Upload architecture (client resize chosen; presigned deferred to UPL-F1); EXIF timezone semantics (closes WR-04); originals are the browser-shrunk 2400px upload re-encoded to WebP (D-01); keeping full-resolution camera files is deferred to UPL-F1 / DATA-06.
 **Notes**: FK for `coverPhotoId` is a deliberate, owner-confirmed migration.
 **UI hint**: yes
 
@@ -402,7 +456,7 @@ Plans:
   5. Metadata, sitemap, robots and canonical URLs use one canonical host; public photo data uses `'use cache'` with tags invalidated by every mutation; the pg pool uses `attachDatabasePool`; hard-coded prod-ID scripts are deleted or guarded
 
 **Plans**: TBD
-**Owner decisions**: Canonical host apex vs www; keep full-resolution originals in R2 (informs soft-delete/trash design).
+**Owner decisions**: Canonical host apex vs www; whether to keep full-resolution originals (UPL-F1, deferred from Phase 43 D-01) informs soft-delete/trash design.
 **Notes**: Contains migrations (FKs, enums, surface-collection seed, soft-delete). Each is an owner-confirmed step, never auto-applied.
 **UI hint**: yes
 
@@ -445,7 +499,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
-| 43. Upload Pipeline | 0/TBD | Not started | - |
+| 43. Upload Pipeline | 11/13 | In Progress|  |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |

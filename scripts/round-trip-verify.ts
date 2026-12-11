@@ -45,7 +45,7 @@ async function main() {
 
   // ── Step 1: processImage → PutObjects 3 keys to R2 ─────────────────────────
   const buffer = readFileSync(SAMPLE_IMAGE);
-  const meta = await processImage(buffer, TEST_PHOTO_ID, TEST_ALBUM_ID, "test.jpg");
+  const meta = await processImage(buffer, TEST_PHOTO_ID, TEST_ALBUM_ID);
   console.log(`processImage keys: thumbnail=${meta.thumbnailPath}  medium=${meta.mediumPath}`);
 
   // ── Step 2: Build normalized S3Client ────────────────────────────────────────

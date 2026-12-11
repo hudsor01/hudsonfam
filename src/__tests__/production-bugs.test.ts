@@ -73,6 +73,7 @@ import {
 
 import { GET as validateInviteGET } from '@/app/api/invite/validate/route';
 import { NextRequest } from 'next/server';
+import { sniffImageType } from '@/lib/image-sniff';
 
 // ============================================================
 // Helpers
@@ -293,48 +294,24 @@ describe('Photo upload validation', () => {
   // The POST handler resolves its session via @/lib/session helpers; we test
   // the validation constants and logic patterns.
 
-  it('ALLOWED_TYPES list covers common image formats', () => {
-    // From the route source code
-    const ALLOWED_TYPES = [
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-      'image/gif',
-      'image/heic',
-      'image/heif',
-    ];
-
-    // Verify nothing dangerous is included
-    expect(ALLOWED_TYPES).not.toContain('application/javascript');
-    expect(ALLOWED_TYPES).not.toContain('text/html');
-    expect(ALLOWED_TYPES).not.toContain('application/x-executable');
-    expect(ALLOWED_TYPES).not.toContain('application/octet-stream');
-    expect(ALLOWED_TYPES).not.toContain('text/plain');
-
-    // Verify image types are present
-    expect(ALLOWED_TYPES).toContain('image/jpeg');
-    expect(ALLOWED_TYPES).toContain('image/png');
-    expect(ALLOWED_TYPES).toContain('image/webp');
+  it('route validates bytes, not the declared MIME type or HEIC', async () => {
+    const raw = await fs.readFile(
+      path.join(process.cwd(), 'src/app/api/photos/route.ts'),
+      'utf-8'
+    );
+    // Code only: a comment that mentions file.type must not fail this check.
+    const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const banned of ['image/heic', 'image/heif', 'ALLOWED_TYPES', 'file.type']) {
+      expect(src).not.toContain(banned);
+    }
+    expect(src).toContain('sniffImageType(');
   });
 
-  it('MAX_FILE_SIZE is 20MB', () => {
-    const MAX_FILE_SIZE = 20 * 1024 * 1024;
-    expect(MAX_FILE_SIZE).toBe(20971520);
-  });
-
-  it('BUG: photo upload route does not validate SVG (potential XSS vector)', () => {
-    // SVGs can contain embedded JavaScript, making them an XSS vector
-    // The ALLOWED_TYPES list correctly excludes image/svg+xml
-    const ALLOWED_TYPES = [
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-      'image/gif',
-      'image/heic',
-      'image/heif',
-    ];
-
-    expect(ALLOWED_TYPES).not.toContain('image/svg+xml');
+  it('SVG, HEIC and script bytes are not accepted by the sniff', () => {
+    const enc = (s: string) => new TextEncoder().encode(s);
+    expect(sniffImageType(enc('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'))).toBeNull();
+    expect(sniffImageType(new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]))).toBeNull();
+    expect(sniffImageType(enc('<script>alert(1)</script>'))).toBeNull();
   });
 });
 

@@ -86,7 +86,6 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 - **FUTURE-04:** Recipe full-text search across ingredients/steps (search is name-only).
 
 **Tech debt / deferred (from v5.0 close):**
-- WR-04: `extractExifDate` parses EXIF datetime as server-local then stores UTC-naive — timestamps shift by server offset (needs a tz-semantics decision).
 - 6 pre-existing `tsc --noEmit` errors in `nav-footer.test.ts` (`next build` doesn't typecheck tests, so no gate catches them) — consider adding a `typecheck` gate.
 - Original NAS-era seed photo `d9c2e950…` was deleted (D-01); re-add via FUTURE-01 when the NAS data returns.
 
@@ -108,6 +107,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 - **(v5.0)** `R2_ENDPOINT` is the account host only; `getR2Client` strips a trailing `/<bucket>` at runtime as a defensive guard
 - useMemo for derived state, not useEffect prop-to-state sync
 - Explicit timezone (America/Chicago) on all date formatters to prevent hydration mismatch
+- Photo capture date (Phase 43, D-06/D-07): `takenAt` is the camera wall-clock time from EXIF DateTimeOriginal, read in the browser before re-encode, with no timezone conversion (OffsetTimeOriginal ignored). It is stored as a UTC-labelled value in the tz-less column, so any display must format with `timeZone: 'UTC'` (not America/Chicago). Photos without a camera date keep `takenAt` null; existing photos cannot be backfilled.
 - First registered user auto-promoted to owner via databaseHooks
 - **(v7.0)** Invite gate enforced server-side in Better Auth `databaseHooks.user.create.before` — never client-only
 - **(v7.0)** Unused deps are removed rather than upgraded (motion, date-fns, @tanstack/zod-form-adapter)

@@ -1,9 +1,10 @@
-import sharp from "sharp";
+import sharp, { type Sharp, type OutputInfo } from "sharp";
 import {
   S3Client,
   PutObjectCommand,
   DeleteObjectsCommand,
 } from "@aws-sdk/client-s3";
+import { errorSummary } from "@/lib/error-summary";
 
 // ---------------------------------------------------------------------------
 // R2 client — configured from env; region must be "auto" for Cloudflare R2
@@ -60,65 +61,109 @@ const R2_BUCKET = () => process.env.R2_BUCKET!;
 // Exports
 // ---------------------------------------------------------------------------
 
+/** Target sizes. Originals are capped on the long edge (D-02); thumbnails are 800 wide (D-03). */
+export const IMAGE_SIZES = { originalMaxEdge: 2400, medium: 1200, thumbnail: 800 } as const;
+
 export interface ImageMetadata {
   originalPath: string;
   thumbnailPath: string;
   mediumPath: string;
   width: number;
   height: number;
-  takenAt: Date | null;
 }
 
-/**
- * Extract EXIF date from image buffer.
- * Returns null if no EXIF date is found.
- */
-async function extractExifDate(buffer: Buffer): Promise<Date | null> {
-  try {
-    const metadata = await sharp(buffer).metadata();
-    if (metadata.exif) {
-      // sharp exposes EXIF via metadata — parse DateTimeOriginal
-      const exifStr = metadata.exif.toString("binary");
-      // KNOWN LIMITATION: this regex scans the raw binary EXIF blob and can
-      // miss/misparse some encodings. A robust fix needs a dedicated EXIF
-      // parser (e.g. exifr); not adding that dependency now (out of scope).
-      // EXIF DateTimeOriginal format: "YYYY:MM:DD HH:MM:SS"
-      const dateMatch = exifStr.match(
-        /DateTimeOriginal\x00.{8}(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/
-      );
-      if (dateMatch) {
-        const [, year, month, day, hour, minute, second] = dateMatch;
-        return new Date(
-          `${year}-${month}-${day}T${hour}:${minute}:${second}`
-        );
-      }
-    }
-    return null;
-  } catch {
-    return null;
+/** Thrown when uploaded bytes cannot be decoded safely (UPL-02). */
+export class ImageDecodeError extends Error {
+  readonly name = "ImageDecodeError";
+  readonly reason: "pixel_limit" | "decode";
+  constructor(reason: "pixel_limit" | "decode", options?: { cause?: unknown }) {
+    super(`Image rejected: ${reason}`, options);
+    this.reason = reason;
   }
 }
 
 /**
+ * Upload decode budget (UPL-02, WR-04): the browser never sends more than
+ * originalMaxEdge on the long edge, so a 2400x2400 square is the largest input
+ * the upload form can produce. Anything larger did not come from the form, and
+ * this caps a direct POST at about 6 MP of decode work per request.
+ */
+export const MAX_UPLOAD_INPUT_PIXELS =
+  IMAGE_SIZES.originalMaxEdge * IMAGE_SIZES.originalMaxEdge;
+
+// sharp 0.35 dropped the old boolean fail option in favour of failOn.
+// 'error' rejects truncated/corrupt input; the pixel limit bounds decompression bombs (UPL-02).
+const SHARP_INPUT_OPTIONS = {
+  limitInputPixels: MAX_UPLOAD_INPUT_PIXELS,
+  failOn: "error",
+} as const;
+
+// Stored originals are trusted, already-written objects. The pre-phase-43
+// pipeline capped width only (resize(2400, null)), so a legacy portrait original
+// can be 2400x3200; the backfill keeps the 40 MP bomb guard instead of the
+// upload budget so it can still read them.
+const STORED_INPUT_OPTIONS = { limitInputPixels: 40_000_000, failOn: "error" } as const;
+
+/** Shared thumbnail encode: 800 wide WebP q80, never enlarged. */
+function encodeThumbnail(pipeline: Sharp): Promise<Buffer> {
+  return pipeline
+    .resize({ width: IMAGE_SIZES.thumbnail, withoutEnlargement: true })
+    .webp({ quality: 80 })
+    .toBuffer();
+}
+
+/**
+ * Build an 800px WebP thumbnail from a stored image. Used by
+ * scripts/regen-thumbnails.ts (D-03); stored originals carry no EXIF so
+ * rotate() is a no-op kept for the orientation invariant.
+ */
+export async function buildThumbnail(source: Buffer): Promise<Buffer> {
+  return encodeThumbnail(sharp(source, STORED_INPUT_OPTIONS).rotate());
+}
+
+/**
  * Process an uploaded image and write original + derivatives to Cloudflare R2.
+ * The input is decoded once at full resolution; all three outputs are encoded
+ * from that raw buffer (UPL-02).
  *
  * R2 key layout:
- *   originals/{albumId}/{photoId}.webp  — capped at 2400px, WebP q85
- *   derived/{photoId}-thumbnail.webp    — 400px, WebP q80
- *   derived/{photoId}-medium.webp       — 1200px, WebP q85
+ *   originals/{albumId}/{photoId}.webp  — 2400px long edge max, WebP q85
+ *   derived/{photoId}-thumbnail.webp    — 800px wide, WebP q80
+ *   derived/{photoId}-medium.webp       — 1200px wide, WebP q85
  *
  * Returns ImageMetadata whose originalPath/thumbnailPath/mediumPath are R2 object
  * keys (NOT URLs or filesystem paths). The /api/images/[...path] route uses these
- * keys to fetch from R2 via GetObjectCommand.
+ * keys to fetch from R2 via GetObjectCommand. If any write fails, objects already
+ * written are removed (best effort) and the original error is rethrown (UPL-05).
  */
 export async function processImage(
   buffer: Buffer,
   photoId: string,
-  albumId: string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _originalFilename?: string
+  albumId: string
 ): Promise<ImageMetadata> {
-  const takenAt = await extractExifDate(buffer);
+  // .rotate() (no args) bakes in EXIF orientation before resize — WebP output
+  // drops the EXIF tag, so without this, phone photos land sideways.
+  let data: Buffer;
+  let info: OutputInfo;
+  try {
+    ({ data, info } = await sharp(buffer, SHARP_INPUT_OPTIONS)
+      .rotate()
+      .resize({
+        width: IMAGE_SIZES.originalMaxEdge,
+        height: IMAGE_SIZES.originalMaxEdge,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .raw()
+      .toBuffer({ resolveWithObject: true }));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new ImageDecodeError(/pixel limit/i.test(msg) ? "pixel_limit" : "decode", {
+      cause: err,
+    });
+  }
+
+  const raw = { raw: { width: info.width, height: info.height, channels: info.channels } };
 
   const s3 = getR2Client();
   const bucket = R2_BUCKET();
@@ -128,68 +173,37 @@ export async function processImage(
   const thumbnailKey = `derived/${photoId}-thumbnail.webp`;
   const mediumKey = `derived/${photoId}-medium.webp`;
 
-  // 1. Original: capped at 2400px, WebP q85
-  // .rotate() (no args) bakes in EXIF orientation before resize — WebP output
-  // drops the EXIF tag, so without this, phone photos land sideways.
-  const originalBuffer = await sharp(buffer)
-    .rotate()
-    .resize(2400, null, { withoutEnlargement: true })
-    .webp({ quality: 85 })
-    .toBuffer();
+  const put = (Key: string, Body: Buffer) =>
+    s3.send(new PutObjectCommand({ Bucket: bucket, Key, Body, ContentType: "image/webp" }));
 
-  // Get dimensions from the resized original
-  const originalMeta = await sharp(originalBuffer).metadata();
-  const width = originalMeta.width ?? 0;
-  const height = originalMeta.height ?? 0;
+  try {
+    const originalBuffer = await sharp(data, raw).webp({ quality: 85 }).toBuffer();
+    await put(originalKey, originalBuffer);
 
-  await s3.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: originalKey,
-      Body: originalBuffer,
-      ContentType: "image/webp",
-    })
-  );
+    const thumbnailBuffer = await encodeThumbnail(sharp(data, raw));
+    await put(thumbnailKey, thumbnailBuffer);
 
-  // 2. Thumbnail: 400px, WebP q80
-  const thumbnailBuffer = await sharp(buffer)
-    .rotate()
-    .resize(400, null, { withoutEnlargement: true })
-    .webp({ quality: 80 })
-    .toBuffer();
-
-  await s3.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: thumbnailKey,
-      Body: thumbnailBuffer,
-      ContentType: "image/webp",
-    })
-  );
-
-  // 3. Medium: 1200px, WebP q85
-  const mediumBuffer = await sharp(buffer)
-    .rotate()
-    .resize(1200, null, { withoutEnlargement: true })
-    .webp({ quality: 85 })
-    .toBuffer();
-
-  await s3.send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: mediumKey,
-      Body: mediumBuffer,
-      ContentType: "image/webp",
-    })
-  );
+    const mediumBuffer = await sharp(data, raw)
+      .resize({ width: IMAGE_SIZES.medium, withoutEnlargement: true })
+      .webp({ quality: 85 })
+      .toBuffer();
+    await put(mediumKey, mediumBuffer);
+  } catch (err) {
+    await deleteImageFiles(photoId, originalKey).catch((e) =>
+      console.error("processImage: cleanup after failed write failed", {
+        photoId,
+        error: errorSummary(e),
+      })
+    );
+    throw err;
+  }
 
   return {
     originalPath: originalKey,
     thumbnailPath: thumbnailKey,
     mediumPath: mediumKey,
-    width,
-    height,
-    takenAt,
+    width: info.width,
+    height: info.height,
   };
 }
 

@@ -5,7 +5,11 @@ import {
   revokeBannedSessions,
 } from "@/lib/session";
 import prisma from "@/lib/prisma";
-import { processImage } from "@/lib/images";
+import {
+  processImage,
+  deleteImageFiles,
+  type ImageDecodeError,
+} from "@/lib/images";
 import { randomUUID } from "crypto";
 import { PERMISSION_DENIED_MESSAGE } from "@/lib/action-result";
 import { actorFromSession, canMutateCollection } from "@/lib/permissions";
@@ -14,19 +18,15 @@ import {
   FEATURED_MAX,
   FEATURED_FULL_MESSAGE,
 } from "@/lib/featured";
-
-// Max file size: 20MB
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
-
-// Allowed MIME types
-const ALLOWED_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/heic",
-  "image/heif",
-];
+import {
+  MAX_FILE_SIZE,
+  MAX_REQUEST_OVERHEAD,
+  UPLOAD_COPY,
+} from "@/lib/upload-constants";
+import { sniffImageType } from "@/lib/image-sniff";
+import { parseTakenAt } from "@/lib/taken-at";
+import { checkUploadLimits } from "@/lib/upload-limits";
+import { errorSummary } from "@/lib/error-summary";
 
 /**
  * resolvePublished — v6.0 default-public behavior (VIS-01 / VIS-02)
@@ -63,6 +63,9 @@ export function resolvePublished(
  *   - published: "true"/"false" or checkbox "on" (optional, defaults to true)
  *   - title: photo title (optional)
  *   - caption: photo caption (optional)
+ *   - takenAt: camera wall-clock time "YYYY-MM-DDTHH:mm:ss" (optional)
+ *
+ * Limits: 4 MiB per file; the bytes must sniff as JPEG/PNG/WebP/GIF.
  *
  * Returns: photo metadata JSON
  */
@@ -86,6 +89,19 @@ export async function POST(request: NextRequest) {
   // Role defaults to member; owner/admin/member may all upload without a collection
   const actor = actorFromSession(session);
 
+  // Header-only Content-Length precheck: a cheap DoS guard that intentionally
+  // precedes the collection 404/403/409 checks, so an oversized body is refused
+  // before formData() buffers it. It is the only exception to the 41 D-19 order
+  // (401 -> 403 -> 404/403 -> 409 -> body validation); every check that reads
+  // the body, including the file.size check, runs after the collection checks.
+  const contentLength = Number(request.headers.get("content-length"));
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_FILE_SIZE + MAX_REQUEST_OVERHEAD
+  ) {
+    return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
+  }
+
   // Parse multipart form data
   let formData: FormData;
   try {
@@ -102,27 +118,12 @@ export async function POST(request: NextRequest) {
   const publishedRaw = formData.get("published") as string | null;
   const title = formData.get("title") as string | null;
   const caption = formData.get("caption") as string | null;
+  const takenAtRaw = formData.get("takenAt") as string | null;
 
   // Validate file
   if (!file || !(file instanceof File)) {
     return NextResponse.json(
       { error: "No file provided" },
-      { status: 400 }
-    );
-  }
-
-  if (!ALLOWED_TYPES.includes(file.type)) {
-    return NextResponse.json(
-      {
-        error: `Invalid file type: ${file.type}. Allowed: ${ALLOWED_TYPES.join(", ")}`,
-      },
-      { status: 400 }
-    );
-  }
-
-  if (file.size > MAX_FILE_SIZE) {
-    return NextResponse.json(
-      { error: `File too large. Maximum size: ${MAX_FILE_SIZE / 1024 / 1024}MB` },
       { status: 400 }
     );
   }
@@ -164,61 +165,114 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Body validation starts here, after the collection checks (41 D-19).
+  if (file.size > MAX_FILE_SIZE) {
+    return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
+  }
+
+  // D-10: limits count Photo rows (uploadedById, createdAt); checked after auth/banned/collection checks and before the body is processed. Owner exempt from the daily cap only (D-08); burst applies to everyone (D-09). Small overshoot under concurrency is accepted.
+  const limit = await checkUploadLimits(prisma, actor);
+  if (limit) {
+    return NextResponse.json(
+      { error: limit.error, code: limit.code },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
+  }
+
+  // UPL-05: every DB read the create depends on runs before processImage, so a
+  // DB failure here leaves nothing in R2 to clean up.
+  let sortOrder: number;
+  try {
+    sortOrder = collectionId
+      ? await prisma.collectionPhoto.count({ where: { collectionId } })
+      : 0;
+  } catch (err) {
+    console.error("Upload sortOrder lookup failed", errorSummary(err));
+    return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
+  }
+
+  // Resolve published flag (VIS-01 / VIS-02 default-public behavior)
+  const finalPublished = resolvePublished(publishedRaw, collectionId);
+
   // Generate photo ID
   const photoId = randomUUID();
 
   // Read file buffer
   const buffer = Buffer.from(await file.arrayBuffer());
 
+  // UPL-02: the bytes decide, never the declared MIME type (rejects HEIC, SVG, renamed files)
+  if (sniffImageType(new Uint8Array(buffer)) === null) {
+    return NextResponse.json({ error: UPLOAD_COPY.unreadable }, { status: 400 });
+  }
+
   // Process image (generates thumbnail + medium, saves original to Cloudflare R2)
   // Use "unassigned" as the album path segment so R2 key is originals/unassigned/<id>.webp
   let imageMetadata;
   try {
-    imageMetadata = await processImage(
-      buffer,
-      photoId,
-      "unassigned",
-      file.name
-    );
+    imageMetadata = await processImage(buffer, photoId, "unassigned");
   } catch (err) {
-    console.error("Image processing failed:", err);
-    return NextResponse.json(
-      { error: "Failed to process image" },
-      { status: 500 }
-    );
+    if (err instanceof Error && err.name === "ImageDecodeError") {
+      const reason = (err as ImageDecodeError).reason;
+      if (reason === "pixel_limit") {
+        return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
+      }
+      if (reason === "decode") {
+        return NextResponse.json({ error: UPLOAD_COPY.unreadable }, { status: 400 });
+      }
+    }
+    console.error("Image processing failed", {
+      photoId,
+      error: errorSummary(err),
+    });
+    return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
 
-  // Resolve published flag (VIS-01 / VIS-02 default-public behavior)
-  const finalPublished = resolvePublished(publishedRaw, collectionId);
-
-  // Save metadata to database
-  const photo = await prisma.photo.create({
-    data: {
-      id: photoId,
-      title: title || null,
-      caption: caption || null,
-      published: finalPublished,
-      originalPath: imageMetadata.originalPath,
-      thumbnailPath: imageMetadata.thumbnailPath,
-      width: imageMetadata.width,
-      height: imageMetadata.height,
-      takenAt: imageMetadata.takenAt,
-      uploadedById: session.user.id,
-    },
-  });
-
-  // If a collection was provided, link the photo to it
-  if (collectionId) {
-    const sortOrder = await prisma.collectionPhoto.count({
-      where: { collectionId },
-    });
-    await prisma.collectionPhoto.create({
+  // UPL-05: nothing async runs between processImage and this try. Nested create
+  // = one transaction; R2 is not transactional, so any failure from here on
+  // triggers a compensating delete.
+  let photo;
+  try {
+    photo = await prisma.photo.create({
       data: {
-        collectionId,
-        photoId: photo.id,
-        sortOrder,
+        id: photoId,
+        title: title || null,
+        caption: caption || null,
+        published: finalPublished,
+        originalPath: imageMetadata.originalPath,
+        thumbnailPath: imageMetadata.thumbnailPath,
+        width: imageMetadata.width,
+        height: imageMetadata.height,
+        // D-06: camera wall-clock time stored as a UTC-labelled Date; display with timeZone 'UTC'. Read in the browser before re-encode (the re-encode strips EXIF); validated here.
+        takenAt: parseTakenAt(takenAtRaw, new Date()),
+        uploadedById: session.user.id,
+        ...(collectionId
+          ? { collections: { create: { collectionId, sortOrder } } }
+          : {}),
       },
     });
+  } catch (err) {
+    console.error("Photo save failed; removing R2 objects", {
+      photoId,
+      error: errorSummary(err),
+    });
+    await deleteImageFiles(photoId, imageMetadata.originalPath).catch((e) =>
+      console.error(
+        "Compensating R2 delete failed (orphans)",
+        {
+          photoId,
+          keys: [
+            imageMetadata.originalPath,
+            imageMetadata.thumbnailPath,
+            imageMetadata.mediumPath,
+          ],
+          error: errorSummary(e),
+        }
+      )
+    );
+    return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
 
   return NextResponse.json(
