@@ -31,7 +31,9 @@ interface Collection {
   title: string;
 }
 
-type Picked = { id: string; file: File; heic: boolean };
+// url: the file's blob preview URL, or null when the browser likely cannot
+// render it (HEIC) or once it has been revoked after upload.
+type Picked = { id: string; file: File; url: string | null };
 
 type Status =
   | "idle"
@@ -74,12 +76,14 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
   const [selectedCollection, setSelectedCollection] = useState("");
   const [picked, setPicked] = useState<Picked[]>([]);
   const [states, setStates] = useState<Record<string, EntryState>>({});
-  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [pausing, setPausing] = useState(false);
   const [run, setRun] = useState({ total: 0, finished: 0 });
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const urlsRef = useRef<Map<string, string>>(new Map());
+  // Every blob URL this form has created and not yet revoked. Created only in
+  // the change handler (never in render or an effect); revoked on reselection,
+  // after upload, and on unmount (IN-01).
+  const liveUrlsRef = useRef<Set<string>>(new Set());
   // Unmount cancels the batch: no further prepare/upload, no toasts (WR-01).
   const cancelledRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -88,26 +92,18 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
     resolve: () => void;
   } | null>(null);
 
-  // One blob URL per picked file, created when the selection changes (never in
-  // render) and revoked on the next selection change or unmount.
-  useEffect(() => {
-    const map = new Map<string, string>();
-    for (const entry of picked) {
-      if (!entry.heic) map.set(entry.id, URL.createObjectURL(entry.file));
-    }
-    urlsRef.current = map;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- mirrors the URLs created above for rendering
-    setPreviewUrls(Object.fromEntries(map));
-    return () => {
-      for (const url of urlsRef.current.values()) URL.revokeObjectURL(url);
-      urlsRef.current = new Map();
-    };
-  }, [picked]);
+  const revokeUrl = (url: string | null) => {
+    if (url && liveUrlsRef.current.delete(url)) URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     // Reset on mount so the StrictMode simulated unmount does not leave it set.
     cancelledRef.current = false;
+    // The Set is mutated, never reassigned, so the cleanup sees current URLs.
+    const liveUrls = liveUrlsRef.current;
     return () => {
+      for (const url of liveUrls) URL.revokeObjectURL(url);
+      liveUrls.clear();
       cancelledRef.current = true;
       abortRef.current?.abort();
       const pending = pauseRef.current;
@@ -125,12 +121,16 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const list = e.target.files ? Array.from(e.target.files) : [];
+    for (const url of liveUrlsRef.current) URL.revokeObjectURL(url);
+    liveUrlsRef.current.clear();
     setPicked(
-      list.map((file) => ({
-        id: crypto.randomUUID(),
-        file,
-        heic: isHeicLike({ name: file.name, type: file.type }),
-      })),
+      list.map((file) => {
+        const url = isHeicLike({ name: file.name, type: file.type })
+          ? null
+          : URL.createObjectURL(file);
+        if (url) liveUrlsRef.current.add(url);
+        return { id: crypto.randomUUID(), file, url };
+      }),
     );
     setStates({});
     setRun({ total: 0, finished: 0 });
@@ -260,18 +260,13 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
       }
     }
 
-    for (const id of doneIds) {
-      const url = urlsRef.current.get(id);
-      if (url) {
-        URL.revokeObjectURL(url);
-        urlsRef.current.delete(id);
-      }
+    // Uploaded files leave the preview grid: release their blob URLs now.
+    for (const entry of targets) {
+      if (doneIds.includes(entry.id)) revokeUrl(entry.url);
     }
-    setPreviewUrls((prev) => {
-      const next = { ...prev };
-      for (const id of doneIds) delete next[id];
-      return next;
-    });
+    setPicked((prev) =>
+      prev.map((p) => (doneIds.includes(p.id) ? { ...p, url: null } : p)),
+    );
     setStates((prev) => {
       const next = { ...prev };
       for (const id of doneIds) next[id] = { ...next[id], moved: true };
@@ -369,7 +364,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
               state.status === "converting" ||
               state.status === "loading-converter" ||
               state.status === "uploading";
-            const url = previewUrls[entry.id];
+            const url = entry.url;
             return (
               <div
                 key={entry.id}

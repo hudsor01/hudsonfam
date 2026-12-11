@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { StrictMode } from 'react';
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
 
 // ---- mocks (hoisted) --------------------------------------------------------
@@ -133,6 +134,82 @@ describe('UploadForm blob URL lifecycle (UPL-06)', () => {
     pick([new File(['x'], 'IMG_0001.HEIC', { type: '' })]);
     expect(createObjectURL).not.toHaveBeenCalled();
     expect(screen.getByText('IMG_0001.HEIC')).toBeTruthy();
+  });
+
+  function liveUrls() {
+    const created = createObjectURL.mock.results.map((r) => r.value as string);
+    const revoked = new Set(revokeObjectURL.mock.calls.map((c) => c[0] as string));
+    return created.filter((u) => !revoked.has(u));
+  }
+
+  it('under StrictMode keeps exactly one live URL per previewable file (IN-01)', () => {
+    const { unmount, container } = render(
+      <StrictMode>
+        <UploadForm collections={[]} />
+      </StrictMode>,
+    );
+    pick([jpeg('a.jpg'), new File(['x'], 'IMG_1.HEIC', { type: 'image/heic' }), jpeg('b.jpg')]);
+    expect(createObjectURL).toHaveBeenCalledTimes(2);
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    expect(liveUrls()).toHaveLength(2);
+    const srcs = Array.from(container.querySelectorAll('img')).map((i) => i.getAttribute('src'));
+    expect(srcs.sort()).toEqual(liveUrls().sort());
+
+    unmount();
+    expect(liveUrls()).toHaveLength(0);
+    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it('revokes only uploaded files at batch end; failed previews stay live until reselection', async () => {
+    fetchMock
+      .mockImplementationOnce(async () => created('p1'))
+      .mockImplementationOnce(async () => new Response('x', { status: 500 }));
+    renderForm();
+    pick([jpeg('a.jpg'), jpeg('b.jpg')]);
+    clickUpload();
+    await screen.findByRole('alert');
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock/1');
+    expect(liveUrls()).toEqual(['blob:mock/2']);
+
+    pick([jpeg('c.jpg')]);
+    expect(revokeObjectURL).toHaveBeenLastCalledWith('blob:mock/2');
+    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+    expect(liveUrls()).toEqual(['blob:mock/3']);
+  });
+
+  it('never revokes a URL twice across upload, retry and unmount', async () => {
+    fetchMock
+      .mockImplementationOnce(async () => new Response('x', { status: 500 }))
+      .mockImplementationOnce(async () => created('p1'));
+    const { unmount } = renderForm();
+    pick([jpeg('a.jpg')]);
+    clickUpload();
+    await screen.findByRole('alert');
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry failed' }));
+    await waitFor(() => expect(screen.getByText('1 photo uploaded successfully.')).toBeTruthy());
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+
+    unmount();
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  it('revokes live URLs when unmounted mid-batch', async () => {
+    let resolvePrep: (v: unknown) => void = () => {};
+    prepare.prepareFile.mockImplementationOnce(() => new Promise((r) => (resolvePrep = r)));
+    const { unmount } = renderForm();
+    pick([jpeg('a.jpg'), jpeg('b.jpg')]);
+    clickUpload();
+    await waitFor(() => expect(prepare.prepareFile).toHaveBeenCalledTimes(1));
+    unmount();
+    expect(liveUrls()).toHaveLength(0);
+    await act(async () => {
+      resolvePrep({ blob: new Blob(['x']), takenAt: null, fileName: 'a.jpg' });
+    });
+    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
   });
 });
 
