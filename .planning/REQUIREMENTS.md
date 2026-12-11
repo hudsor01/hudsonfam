@@ -54,10 +54,10 @@
 
 ### Upload Pipeline — UPL
 
-- [ ] **UPL-01**: A family member can upload a 12 MB phone JPEG and a photo taken on an iPhone (HEIC source) from the dashboard, and both succeed. The browser resizes and re-encodes to about 2400px before upload, the server no longer accepts HEIC/HEIF, and an oversized request shows a clear message instead of "Upload failed". _(audit UPL-01)_
-- [ ] **UPL-02**: The upload route rejects files whose magic bytes aren't JPEG, PNG, WebP or GIF, whatever type the client declares. sharp runs with an input-pixel limit, and each upload decodes the full-resolution input once. _(audit UPL-02)_
-- [ ] **UPL-03**: Uploads are rate-limited per user and capped per user per day, and going over returns a clear error. _(audit UPL-02)_
-- [ ] **UPL-04**: Uploaded photos record their EXIF capture date (`takenAt`) using a defined timezone rule, which closes the old WR-04 timezone issue. _(audit UPL-03)_
+- [x] **UPL-01**: A family member can upload a 12 MB phone JPEG and a photo taken on an iPhone (HEIC source) from the dashboard, and both succeed. The browser resizes and re-encodes to about 2400px before upload, the server no longer accepts HEIC/HEIF, and an oversized request shows a clear message instead of "Upload failed". _(audit UPL-01)_
+- [x] **UPL-02**: The upload route rejects files whose magic bytes aren't JPEG, PNG, WebP or GIF, whatever type the client declares. sharp runs with an input-pixel limit, and each upload decodes the full-resolution input once. _(audit UPL-02)_
+- [x] **UPL-03**: Uploads are rate-limited per user and capped per user per day, and going over returns a clear error. _(audit UPL-02)_
+- [x] **UPL-04**: Uploaded photos record their EXIF capture date (`takenAt`) using a defined timezone rule, which closes the old WR-04 timezone issue. _(audit UPL-03)_
 - [ ] **UPL-05**: Upload and delete are atomic. A failure leaves no orphaned R2 objects or DB rows, and deleting a photo used as an album cover clears `coverPhotoId` through a foreign key. _(audit UPL-04)_
 - [ ] **UPL-06**: The upload preview creates one blob URL per file and revokes it on cleanup. _(audit UPL-05)_
 
@@ -128,10 +128,10 @@ Deferred — tracked, not in this milestone.
 | DEPS-04 | Phase 42 | Complete |
 | DEPS-05 | Phase 42 | Complete |
 | SEC-05 | Phase 42 | Complete |
-| UPL-01 | Phase 43 | Pending |
-| UPL-02 | Phase 43 | Pending |
-| UPL-03 | Phase 43 | Pending |
-| UPL-04 | Phase 43 | Pending |
+| UPL-01 | Phase 43 | Complete |
+| UPL-02 | Phase 43 | Complete |
+| UPL-03 | Phase 43 | Complete |
+| UPL-04 | Phase 43 | Complete |
 | UPL-05 | Phase 43 | Pending |
 | UPL-06 | Phase 43 | Pending |
 | SEC-02 | Phase 44 | Pending |
