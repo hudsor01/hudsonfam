@@ -1,0 +1,84 @@
+/**
+ * Phase 43 (D-03): rebuild existing thumbnails at 800px from stored originals.
+ * Dry-run by default. Never deletes. Sequential to keep memory flat.
+ * Re-running is safe (same key, same output).
+ */
+
+import { resolveImageKey } from "@/lib/images";
+
+export type RegenPhoto = { id: string; originalPath: string };
+export type RegenStep = {
+  id: string;
+  sourceKey: string;
+  targetKey: string;
+  legacySource: boolean;
+};
+export type RegenIO = {
+  listPhotos(cursor: string | null, take: number): Promise<RegenPhoto[]>;
+  getObject(key: string): Promise<Buffer>;
+  putObject(key: string, body: Buffer): Promise<void>;
+  build(source: Buffer): Promise<{ data: Buffer; width: number; height: number }>;
+  log(line: string): void;
+};
+export type RegenSummary = {
+  total: number;
+  written: number;
+  wouldWrite: number;
+  legacySource: number;
+  failed: { id: string; error: string }[];
+};
+
+export function planThumbnailRegen(photo: RegenPhoto): RegenStep {
+  return {
+    id: photo.id,
+    sourceKey: resolveImageKey(photo.id, "original", photo.originalPath),
+    targetKey: resolveImageKey(photo.id, "thumbnail"),
+    legacySource: photo.originalPath.startsWith("/data/"),
+  };
+}
+
+export async function runThumbnailRegen(
+  io: RegenIO,
+  opts: { apply: boolean; pageSize?: number }
+): Promise<RegenSummary> {
+  const pageSize = opts.pageSize ?? 50;
+  const summary: RegenSummary = {
+    total: 0,
+    written: 0,
+    wouldWrite: 0,
+    legacySource: 0,
+    failed: [],
+  };
+  let cursor: string | null = null;
+
+  for (;;) {
+    const page = await io.listPhotos(cursor, pageSize);
+    if (page.length === 0) break;
+
+    for (const photo of page) {
+      summary.total++;
+      const step = planThumbnailRegen(photo);
+      if (step.legacySource) summary.legacySource++;
+      try {
+        const source = await io.getObject(step.sourceKey);
+        const built = await io.build(source);
+        if (opts.apply) {
+          await io.putObject(step.targetKey, built.data);
+          summary.written++;
+        } else {
+          summary.wouldWrite++;
+        }
+        io.log(
+          `${opts.apply ? "wrote" : "would write"} ${step.id} ${built.width}x${built.height} ${built.data.length} bytes${step.legacySource ? " (from medium)" : ""}`
+        );
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        summary.failed.push({ id: step.id, error: message });
+        io.log(`failed ${step.id}: ${message}`);
+      }
+    }
+    cursor = page[page.length - 1].id;
+  }
+
+  return summary;
+}
