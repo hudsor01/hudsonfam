@@ -26,6 +26,7 @@ import {
 import { sniffImageType } from "@/lib/image-sniff";
 import { parseTakenAt } from "@/lib/taken-at";
 import { checkUploadLimits } from "@/lib/upload-limits";
+import { errorSummary } from "@/lib/error-summary";
 
 /**
  * resolvePublished — v6.0 default-public behavior (VIS-01 / VIS-02)
@@ -189,7 +190,7 @@ export async function POST(request: NextRequest) {
       ? await prisma.collectionPhoto.count({ where: { collectionId } })
       : 0;
   } catch (err) {
-    console.error("Upload sortOrder lookup failed", err);
+    console.error("Upload sortOrder lookup failed", errorSummary(err));
     return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
 
@@ -222,7 +223,10 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: UPLOAD_COPY.unreadable }, { status: 400 });
       }
     }
-    console.error("Image processing failed:", err);
+    console.error("Image processing failed", {
+      photoId,
+      error: errorSummary(err),
+    });
     return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
 
@@ -250,7 +254,10 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (err) {
-    console.error("Photo save failed; removing R2 objects", { photoId }, err);
+    console.error("Photo save failed; removing R2 objects", {
+      photoId,
+      error: errorSummary(err),
+    });
     await deleteImageFiles(photoId, imageMetadata.originalPath).catch((e) =>
       console.error(
         "Compensating R2 delete failed (orphans)",
@@ -261,8 +268,8 @@ export async function POST(request: NextRequest) {
             imageMetadata.thumbnailPath,
             imageMetadata.mediumPath,
           ],
-        },
-        e
+          error: errorSummary(e),
+        }
       )
     );
     return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });

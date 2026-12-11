@@ -147,6 +147,30 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
     });
   });
 
+  it('logs error name/message summaries, never raw error objects (IN-06)', async () => {
+    const prismaErr = Object.assign(new Error('x'.repeat(500)), {
+      name: 'PrismaClientKnownRequestError',
+      code: 'P2002',
+      meta: { title: 'private title' },
+    });
+    prismaMock.photo.create.mockRejectedValue(prismaErr);
+    deleteImageFilesMock.mockRejectedValue(new Error('r2 down'));
+    await POST(request());
+    expect(errorSpy).toHaveBeenCalled();
+    for (const call of errorSpy.mock.calls as unknown[][]) {
+      for (const arg of call) {
+        expect(arg).not.toBeInstanceOf(Error);
+        expect(JSON.stringify(arg)).not.toContain('private title');
+      }
+    }
+    const saveLog = (errorSpy.mock.calls as unknown[][]).find(
+      (c) => typeof c[0] === 'string' && c[0].startsWith('Photo save failed')
+    );
+    const summary = (saveLog?.[1] as { error: { name: string; code: string; message: string } }).error;
+    expect(summary).toMatchObject({ name: 'PrismaClientKnownRequestError', code: 'P2002' });
+    expect(summary.message.length).toBeLessThanOrEqual(203);
+  });
+
   it('maps a decode failure to 400 unreadable', async () => {
     processImageMock.mockRejectedValue(decodeError('decode'));
     const res = await POST(request());

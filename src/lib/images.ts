@@ -4,6 +4,7 @@ import {
   PutObjectCommand,
   DeleteObjectsCommand,
 } from "@aws-sdk/client-s3";
+import { errorSummary } from "@/lib/error-summary";
 
 // ---------------------------------------------------------------------------
 // R2 client — configured from env; region must be "auto" for Cloudflare R2
@@ -189,7 +190,10 @@ export async function processImage(
     await put(mediumKey, mediumBuffer);
   } catch (err) {
     await deleteImageFiles(photoId, originalKey).catch((e) =>
-      console.error("processImage: cleanup after failed write failed", { photoId }, e)
+      console.error("processImage: cleanup after failed write failed", {
+        photoId,
+        error: errorSummary(e),
+      })
     );
     throw err;
   }

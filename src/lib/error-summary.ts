@@ -18,3 +18,22 @@ export function errorCode(err: unknown): string {
   }
   return "Error";
 }
+
+const MAX_MESSAGE = 200;
+
+export type ErrorSummary = { name: string; code?: string; message: string };
+
+/**
+ * Name, sanitized code and a length-capped message, for server logs. Never the
+ * error object itself: Prisma errors embed invocation arguments and SDK errors
+ * carry request metadata.
+ */
+export function errorSummary(err: unknown): ErrorSummary {
+  const name =
+    err instanceof Error && SAFE_CODE.test(err.name) ? err.name : "Error";
+  const code = errorCode(err);
+  const raw = err instanceof Error ? err.message : String(err);
+  const message =
+    raw.length > MAX_MESSAGE ? `${raw.slice(0, MAX_MESSAGE)}...` : raw;
+  return code !== name ? { name, code, message } : { name, message };
+}
