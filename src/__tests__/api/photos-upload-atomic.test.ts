@@ -107,6 +107,31 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
     expect(deleteImageFilesMock).toHaveBeenCalledWith(photoId, `originals/unassigned/p.webp`);
   });
 
+  it('returns JSON 500 without touching R2 when the sortOrder count rejects', async () => {
+    prismaMock.collectionPhoto.count.mockRejectedValue(new Error('pool timeout'));
+    const res = await POST(request('album-1'));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: UPLOAD_COPY.server });
+    expect(processImageMock).not.toHaveBeenCalled();
+    expect(deleteImageFilesMock).not.toHaveBeenCalled();
+    expect(prismaMock.photo.create).not.toHaveBeenCalled();
+  });
+
+  it('computes sortOrder before any R2 write', async () => {
+    const order: string[] = [];
+    prismaMock.collectionPhoto.count.mockImplementation(async () => {
+      order.push('count');
+      return 4;
+    });
+    processImageMock.mockImplementation(async () => {
+      order.push('processImage');
+      return META;
+    });
+    const res = await POST(request('album-1'));
+    expect(res.status).toBe(201);
+    expect(order).toEqual(['count', 'processImage']);
+  });
+
   it('still returns 500 and logs orphan keys when the compensating delete fails', async () => {
     prismaMock.photo.create.mockRejectedValue(new Error('db down'));
     deleteImageFilesMock.mockRejectedValue(new Error('r2 down'));

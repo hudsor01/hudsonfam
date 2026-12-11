@@ -176,6 +176,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // UPL-05: every DB read the create depends on runs before processImage, so a
+  // DB failure here leaves nothing in R2 to clean up.
+  let sortOrder: number;
+  try {
+    sortOrder = collectionId
+      ? await prisma.collectionPhoto.count({ where: { collectionId } })
+      : 0;
+  } catch (err) {
+    console.error("Upload sortOrder lookup failed", err);
+    return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
+  }
+
+  // Resolve published flag (VIS-01 / VIS-02 default-public behavior)
+  const finalPublished = resolvePublished(publishedRaw, collectionId);
+
   // Generate photo ID
   const photoId = randomUUID();
 
@@ -211,14 +226,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
 
-  // Resolve published flag (VIS-01 / VIS-02 default-public behavior)
-  const finalPublished = resolvePublished(publishedRaw, collectionId);
-
-  const sortOrder = collectionId
-    ? await prisma.collectionPhoto.count({ where: { collectionId } })
-    : 0;
-
-  // UPL-05: nested create = one transaction; R2 is not transactional, so a failed DB write triggers a compensating delete.
+  // UPL-05: nothing async runs between processImage and this try. Nested create
+  // = one transaction; R2 is not transactional, so any failure from here on
+  // triggers a compensating delete.
   let photo;
   try {
     photo = await prisma.photo.create({
