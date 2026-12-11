@@ -29,6 +29,20 @@ export type RegenSummary = {
   failed: { id: string; error: string }[];
 };
 
+/** Env the backfill script needs; checked up front so a missing var is one clear error. */
+export const REGEN_REQUIRED_ENV = [
+  "DATABASE_URL",
+  "R2_BUCKET",
+  "R2_ENDPOINT",
+  "R2_ACCESS_KEY_ID",
+  "R2_SECRET_ACCESS_KEY",
+] as const;
+
+/** Names (never values) of required vars that are unset or blank. */
+export function missingRegenEnv(env: Record<string, string | undefined>): string[] {
+  return REGEN_REQUIRED_ENV.filter((name) => !env[name]?.trim());
+}
+
 export function planThumbnailRegen(photo: RegenPhoto): RegenStep {
   return {
     id: photo.id,

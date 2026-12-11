@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from "vitest";
 import {
+  missingRegenEnv,
   planThumbnailRegen,
   runThumbnailRegen,
   type RegenIO,
@@ -57,6 +58,26 @@ describe("planThumbnailRegen", () => {
     expect(step.sourceKey).toBe("derived/p2-medium.webp");
     expect(step.targetKey).toBe("derived/p2-thumbnail.webp");
     expect(step.legacySource).toBe(true);
+  });
+});
+
+describe("missingRegenEnv", () => {
+  const full = {
+    DATABASE_URL: "postgres://u:p@host/db",
+    R2_BUCKET: "bucket",
+    R2_ENDPOINT: "https://acct.example",
+    R2_ACCESS_KEY_ID: "id",
+    R2_SECRET_ACCESS_KEY: "secret",
+  };
+
+  it("returns nothing when every var is set", () => {
+    expect(missingRegenEnv(full)).toEqual([]);
+  });
+
+  it("returns only the names of unset or blank vars, never values", () => {
+    const missing = missingRegenEnv({ ...full, R2_ENDPOINT: undefined, R2_BUCKET: "  " });
+    expect(missing).toEqual(["R2_BUCKET", "R2_ENDPOINT"]);
+    expect(missing.join(" ")).not.toMatch(/postgres|secret|https/);
   });
 });
 

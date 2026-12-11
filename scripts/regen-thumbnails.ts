@@ -23,7 +23,11 @@ import sharp from "sharp";
 import type { Readable } from "stream";
 import prisma from "../src/lib/prisma";
 import { buildThumbnail, getS3Client } from "../src/lib/images";
-import { runThumbnailRegen, type RegenIO } from "../src/lib/thumbnail-regen";
+import {
+  missingRegenEnv,
+  runThumbnailRegen,
+  type RegenIO,
+} from "../src/lib/thumbnail-regen";
 import { errorCode } from "../src/lib/error-summary";
 
 const USAGE = "Usage: bun run scripts/regen-thumbnails.ts [--apply]";
@@ -33,6 +37,14 @@ async function main() {
   const unknown = args.filter((a) => a !== "--apply");
   if (unknown.length > 0) {
     console.error(USAGE);
+    process.exit(1);
+  }
+  const missing = missingRegenEnv(process.env);
+  if (missing.length > 0) {
+    // Names only, never values.
+    console.error(
+      `Missing required env: ${missing.join(", ")}. Run from the main working tree with .env.local present.`
+    );
     process.exit(1);
   }
   const apply = process.argv.includes("--apply");
