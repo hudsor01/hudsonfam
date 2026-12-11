@@ -190,16 +190,25 @@ type DecodedImage = {
   close: () => void;
 };
 
-// Camera wall-clock date from the ORIGINAL file, before any conversion strips
-// EXIF. reviveValues:false keeps the raw camera string; the default would apply
-// the browser timezone and break D-06.
+// Only the Exif IFD's DateTimeOriginal is read. The pick sits on the `exif`
+// block because exifr's lite build throws on the top-level `pick` option.
+// reviveValues:false keeps the raw camera string; the default would apply the
+// browser timezone and break D-06.
+export function exifDateOptions() {
+  return {
+    exif: { pick: ["DateTimeOriginal"] },
+    gps: false,
+    interop: false,
+    ifd1: false,
+    reviveValues: false,
+  };
+}
+
+// Camera wall-clock date from the ORIGINAL file, before any conversion strips EXIF.
 async function readTakenAt(file: File): Promise<string | null> {
   try {
     const exifr = (await import("exifr/dist/lite.esm.mjs")).default;
-    const result = await exifr.parse(file, {
-      pick: ["DateTimeOriginal"],
-      reviveValues: false,
-    });
+    const result = await exifr.parse(file, exifDateOptions());
     return exifDateToTakenAt(result?.DateTimeOriginal);
   } catch {
     return null;

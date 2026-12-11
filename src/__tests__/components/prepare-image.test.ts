@@ -276,7 +276,13 @@ describe('prepareFile', () => {
     const file = makeFile('IMG_0001.JPG', 'image/jpeg');
     const out = await prepareFile(file);
     expect(out.takenAt).toBe('2024-07-04T09:15:30');
-    expect(exifrParse).toHaveBeenCalledWith(file, { pick: ['DateTimeOriginal'], reviveValues: false });
+    expect(exifrParse).toHaveBeenCalledWith(file, {
+      exif: { pick: ['DateTimeOriginal'] },
+      gps: false,
+      interop: false,
+      ifd1: false,
+      reviveValues: false,
+    });
     expect(order).toEqual(['exifr', 'decode']);
   });
 
