@@ -21,8 +21,10 @@ model Photo {
   createdAt     DateTime  @default(now())
   published     Boolean           @default(false)
   collections   CollectionPhoto[]
+  coverOf       Collection[]      @relation("CollectionCover")
 
   @@index([uploadedById])
+  @@index([uploadedById, createdAt])
   @@index([published])
 }
 
@@ -37,8 +39,10 @@ model Collection {
   createdById  String?  // user id of the album creator; null = owner-created (surfaces, pre-migration rows)
   createdAt    DateTime @default(now())
   photos       CollectionPhoto[]
+  coverPhoto   Photo?   @relation("CollectionCover", fields: [coverPhotoId], references: [id], onDelete: SetNull)
 
   @@index([createdById])
+  @@index([coverPhotoId])
 }
 
 model CollectionPhoto {
