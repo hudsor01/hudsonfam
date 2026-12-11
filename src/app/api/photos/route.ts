@@ -211,12 +211,7 @@ export async function POST(request: NextRequest) {
   // Use "unassigned" as the album path segment so R2 key is originals/unassigned/<id>.webp
   let imageMetadata;
   try {
-    imageMetadata = await processImage(
-      buffer,
-      photoId,
-      "unassigned",
-      file.name
-    );
+    imageMetadata = await processImage(buffer, photoId, "unassigned");
   } catch (err) {
     if (err instanceof Error && err.name === "ImageDecodeError") {
       const reason = (err as ImageDecodeError).reason;

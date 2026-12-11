@@ -138,9 +138,7 @@ export async function buildThumbnail(source: Buffer): Promise<Buffer> {
 export async function processImage(
   buffer: Buffer,
   photoId: string,
-  albumId: string,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _originalFilename?: string
+  albumId: string
 ): Promise<ImageMetadata> {
   // .rotate() (no args) bakes in EXIF orientation before resize — WebP output
   // drops the EXIF tag, so without this, phone photos land sideways.
