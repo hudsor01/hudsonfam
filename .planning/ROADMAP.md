@@ -346,7 +346,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 43-03-PLAN.md — Single-decode sharp (40 MP limit, failOn), 2400 fit-inside, 800px thumbs, partial-write cleanup; drop 10mb Server Action limit
+- [x] 43-03-PLAN.md — Single-decode sharp (40 MP limit, failOn), 2400 fit-inside, 800px thumbs, partial-write cleanup; drop 10mb Server Action limit
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -499,7 +499,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
-| 43. Upload Pipeline | 2/13 | In Progress|  |
+| 43. Upload Pipeline | 3/13 | In Progress|  |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
