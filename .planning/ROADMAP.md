@@ -405,7 +405,73 @@ Plans:
   4. Photo page indexing follows the owner's decision, auth/utility pages are `noindex`, and titles do not repeat the site name
   5. Every owner-only dashboard page and query runs its own role check; server actions and the upload route validate with zod and return readable errors; `server-only` guards, boot-time env validation, DB-backed rate limiting and removal of stored OAuth tokens are in place
 
-**Plans**: TBD
+**Plans**: 16 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 44-01-PLAN.md — Phase branch; Wave 0 server-only plumbing (Vitest alias, Bun preload stub); server-only guards on prisma/images/auth/session/auth-hooks
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 44-02-PLAN.md — Better Auth rateLimit Prisma model + hand-authored unapplied migration + parity test
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 44-03-PLAN.md — [BLOCKING] Owner applies the rateLimit migration; read-only verification (before any rate-limit code or push)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 44-04-PLAN.md — Owner adds /recipes-inbox/ to .gitignore; raw inbox photos moved out of public/; README + round-trip script; public/ EXIF guard
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 44-05-PLAN.md — Better Auth: strip Google tokens via account hooks (D-14), database rate limiting, 429 alert on login/signup/forgot
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 44-06-PLAN.md — Boot-time zod env validation (instrumentation register, names only); local next build
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 44-07-PLAN.md — Security headers + Report-Only CSP in next.config, delete src/proxy.ts; bounded public photo cache, private no-store auth branch, placeholder headers
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 44-08-PLAN.md — Published-only public photo queries; public components receive { id } only; D-15 album listing
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 44-09-PLAN.md — robots/sitemap per D-01..D-04, noindex on auth/dashboard/my-menu, single title suffix
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [ ] 44-10-PLAN.md — Per-page dashboard role checks; shared zod primitives and typed-error copy
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [ ] 44-11-PLAN.md — Zod-validated collection and dashboard actions with typed Prisma errors; UI-SPEC toast fallback
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [ ] 44-12-PLAN.md — Upload route field validation (invalid_fields 400 + form copy); my-menu, signup and invite-validate input validation
+
+**Wave 13** *(blocked on Wave 12 completion)*
+
+- [ ] 44-13-PLAN.md — Phase gate; owner confirms Vercel env scopes and approves push; PR + CI + preview
+
+**Wave 14** *(blocked on Wave 13 completion)*
+
+- [ ] 44-14-PLAN.md — Preview HUMAN-UAT in the owner's Chrome (CSP console, headers, OAuth token stripping, rate limit, cleanup)
+
+**Wave 15** *(blocked on Wave 14 completion)*
+
+- [ ] 44-15-PLAN.md — Owner go; merge --match-head-commit; production deploy watch and read-only probes
+
+**Wave 16** *(blocked on Wave 15 completion)*
+
+- [ ] 44-16-PLAN.md — Post-merge: owner token-clear UPDATE, Vercel CDN purge + 800px thumbnail verification, owner CLAUDE.md to-do
+
 **Owner decisions**: Search indexing of family photos; raw `_inbox` photos (move only vs purge from git history).
 **Notes**: Dropping stored OAuth token columns/data is an owner-confirmed migration step.
 
