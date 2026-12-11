@@ -53,6 +53,7 @@ Not in scope:
   - Responses that require auth (unpublished photos) carry `X-Robots-Tag: noindex` and are never cacheable.
   - The placeholder route is also excluded from indexing.
 - **D-05:** Auth and utility pages are `noindex`: login, signup, forgot, reset, verify, `/my-menu` and the dashboard.
+- **D-15 (added at planning, owner-confirmed 2026-12-11):** `/photos` keeps listing every album, including albums with no published photos. Only the sitemap applies the "at least one published photo" rule (D-02). Inside an album, only published photos are shown, per SEC-03.
 - **D-06:** Titles use a single suffix, `"<Page> | The Hudson Family"`, from the root layout template. Pages drop their own section suffixes, such as `| Grandma Hudson's Recipes` and `| Photos`, so no title repeats the site name or adds a second suffix.
 
 ### Recipe inbox photos (SEC-06)
