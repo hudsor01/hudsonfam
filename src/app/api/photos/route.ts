@@ -21,6 +21,7 @@ import {
 } from "@/lib/upload-constants";
 import { sniffImageType } from "@/lib/image-sniff";
 import { parseTakenAt } from "@/lib/taken-at";
+import { checkUploadLimits } from "@/lib/upload-limits";
 
 /**
  * resolvePublished — v6.0 default-public behavior (VIS-01 / VIS-02)
@@ -157,6 +158,18 @@ export async function POST(request: NextRequest) {
         );
       }
     }
+  }
+
+  // D-10: limits count Photo rows (uploadedById, createdAt); checked after auth/banned/collection checks and before the body is processed. Owner exempt from the daily cap only (D-08); burst applies to everyone (D-09). Small overshoot under concurrency is accepted.
+  const limit = await checkUploadLimits(prisma, actor);
+  if (limit) {
+    return NextResponse.json(
+      { error: limit.error, code: limit.code },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
   }
 
   // Generate photo ID
