@@ -522,3 +522,86 @@ describe('UploadForm burst limit', () => {
     expect(screen.getByText('1 photo uploaded successfully.')).toBeTruthy();
   });
 });
+
+describe('UploadForm unmount mid-batch (WR-01)', () => {
+  it('stops during a burst pause: no further fetch and no toast', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fetchMock
+      .mockImplementationOnce(async () =>
+        json(429, { code: 'burst_limit', error: 'slow down' }, { 'retry-after': '5' }),
+      )
+      .mockImplementation(async () => created('p'));
+    const { unmount } = renderForm();
+    pick([jpeg('a.jpg'), jpeg('b.jpg')]);
+    clickUpload();
+    await waitFor(() => expect(screen.getByText(UPLOAD_COPY.burstPause)).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(prepare.prepareFile).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('aborts an in-flight upload and uploads nothing more', async () => {
+    let signal: AbortSignal | undefined;
+    fetchMock.mockImplementationOnce(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          signal = init.signal ?? undefined;
+          signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    fetchMock.mockImplementation(async () => created('p'));
+    const { unmount } = renderForm();
+    pick([jpeg('a.jpg'), jpeg('b.jpg'), jpeg('c.jpg')]);
+    clickUpload();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(signal?.aborted).toBe(false);
+
+    unmount();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(prepare.prepareFile).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('does not upload a file whose preparation finishes after unmount', async () => {
+    let resolvePrep: (v: unknown) => void = () => {};
+    prepare.prepareFile.mockImplementationOnce(() => new Promise((r) => (resolvePrep = r)));
+    const { unmount } = renderForm();
+    pick([jpeg('a.jpg'), jpeg('b.jpg')]);
+    clickUpload();
+    await waitFor(() => expect(prepare.prepareFile).toHaveBeenCalledTimes(1));
+
+    unmount();
+    await act(async () => {
+      resolvePrep({ blob: new Blob(['x']), takenAt: null, fileName: 'a.jpg' });
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(prepare.prepareFile).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('passes an AbortSignal to every upload request', async () => {
+    fetchMock.mockImplementation(async () => created('p'));
+    renderForm();
+    pick([jpeg('a.jpg')]);
+    clickUpload();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+  });
+});

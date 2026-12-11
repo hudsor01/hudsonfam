@@ -80,7 +80,13 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
   const [run, setRun] = useState({ total: 0, finished: 0 });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const urlsRef = useRef<Map<string, string>>(new Map());
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Unmount cancels the batch: no further prepare/upload, no toasts (WR-01).
+  const cancelledRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const pauseRef = useRef<{
+    timer: ReturnType<typeof setTimeout>;
+    resolve: () => void;
+  } | null>(null);
 
   // One blob URL per picked file, created when the selection changes (never in
   // render) and revoked on the next selection change or unmount.
@@ -99,8 +105,17 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
   }, [picked]);
 
   useEffect(() => {
+    // Reset on mount so the StrictMode simulated unmount does not leave it set.
+    cancelledRef.current = false;
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      cancelledRef.current = true;
+      abortRef.current?.abort();
+      const pending = pauseRef.current;
+      if (pending) {
+        clearTimeout(pending.timer);
+        pauseRef.current = null;
+        pending.resolve(); // let the awaiting loop observe the cancel and exit
+      }
     };
   }, []);
 
@@ -123,20 +138,35 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
 
   const pause = (ms: number) =>
     new Promise<void>((resolve) => {
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
+      if (cancelledRef.current) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(() => {
+        pauseRef.current = null;
         resolve();
       }, ms);
+      pauseRef.current = { timer, resolve };
     });
 
   const send = async (body: FormData): Promise<UploadOutcome> => {
-    let res: Response;
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
-      res = await fetch("/api/photos", { method: "POST", body });
-    } catch {
-      return { ok: false, reason: "network" };
+      let res: Response;
+      try {
+        res = await fetch("/api/photos", {
+          method: "POST",
+          body,
+          signal: controller.signal,
+        });
+      } catch {
+        return { ok: false, reason: "network" };
+      }
+      return await classifyResponse(res);
+    } finally {
+      if (abortRef.current === controller) abortRef.current = null;
     }
-    return classifyResponse(res);
   };
 
   const runBatch = async (targets: Picked[]) => {
@@ -168,9 +198,14 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
       let body: FormData;
       try {
         const prepared = await prepareFile(entry.file, {
-          onConverterLoading: () => patch(entry.id, { status: "loading-converter" }),
-          onConverting: () => patch(entry.id, { status: "converting" }),
+          onConverterLoading: () => {
+            if (!cancelledRef.current) patch(entry.id, { status: "loading-converter" });
+          },
+          onConverting: () => {
+            if (!cancelledRef.current) patch(entry.id, { status: "converting" });
+          },
         });
+        if (cancelledRef.current) return;
         body = new FormData();
         body.append(
           "file",
@@ -183,6 +218,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
         body.append("title", baseName(entry.file.name));
         if (prepared.takenAt) body.append("takenAt", prepared.takenAt);
       } catch (err) {
+        if (cancelledRef.current) return;
         const reason: FailReason = err instanceof PrepareError ? err.reason : "unreadable";
         finish(entry, { status: "failed", reason });
         continue;
@@ -190,14 +226,17 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
 
       patch(entry.id, { status: "uploading" });
       let outcome = await send(body);
+      if (cancelledRef.current) return;
       let pauseMs = DEFAULT_PAUSE_MS;
 
       if (!outcome.ok && outcome.reason === "burst_limit") {
         pauseMs = outcome.retryAfterMs ?? DEFAULT_PAUSE_MS;
         setPausing(true);
         await pause(pauseMs);
+        if (cancelledRef.current) return;
         setPausing(false);
         outcome = await send(body);
+        if (cancelledRef.current) return;
       }
 
       if (outcome.ok) {
@@ -216,6 +255,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
       if (outcome.reason === "burst_limit" && hasMore) {
         setPausing(true);
         await pause(pauseMs);
+        if (cancelledRef.current) return;
         setPausing(false);
       }
     }
