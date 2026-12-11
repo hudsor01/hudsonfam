@@ -354,7 +354,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 43-05-PLAN.md — coverPhotoId FK (SetNull) + count index migration (unapplied, statements pinned by static test); D-06 docs, WR-04 closed, ROADMAP D-01 wording
+- [x] 43-05-PLAN.md — coverPhotoId FK (SetNull) + count index migration (unapplied, statements pinned by static test); D-06 docs, WR-04 closed, ROADMAP D-01 wording
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -499,7 +499,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
-| 43. Upload Pipeline | 4/13 | In Progress|  |
+| 43. Upload Pipeline | 5/13 | In Progress|  |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
