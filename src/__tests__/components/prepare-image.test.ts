@@ -1,6 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { UPLOAD_COPY } from '@/lib/upload-constants';
+const exifrParse = vi.hoisted(() => vi.fn());
+vi.mock('exifr/dist/lite.esm.mjs', () => ({ default: { parse: exifrParse } }));
+
+const heicTo = vi.hoisted(() => vi.fn());
+vi.mock('heic-to', () => ({ heicTo }));
+
 import {
+  prepareFile,
+  PrepareError,
+  TARGET_BYTES,
   computeTargetSize,
   isHeicBrand,
   isHeicLike,
@@ -148,5 +157,147 @@ describe('reasonCopy', () => {
   it.each(cases)('%j', (reason, copy) => {
     expect(reasonCopy(reason)).toBe(copy);
     expect(reasonCopy(reason)).not.toMatch(/^Upload failed/);
+  });
+});
+
+
+// ---- prepareFile (browser APIs stubbed) -----------------------------------------
+
+describe('prepareFile', () => {
+  const MB = 1024 * 1024;
+  let sizes: number[];
+  let qualities: number[];
+  let closeSpy: ReturnType<typeof vi.fn>;
+  let order: string[];
+  let canvasInstances: { width: number; height: number }[];
+
+  class FakeCanvas {
+    width: number;
+    height: number;
+    constructor(w: number, h: number) {
+      this.width = w;
+      this.height = h;
+      canvasInstances.push(this);
+    }
+    getContext() {
+      return { fillStyle: '', fillRect: vi.fn(), drawImage: vi.fn() };
+    }
+    async convertToBlob({ quality }: { type: string; quality: number }) {
+      qualities.push(quality);
+      const size = sizes.length > 1 ? sizes.shift()! : sizes[0];
+      return new Blob([new Uint8Array(size)], { type: 'image/jpeg' });
+    }
+  }
+
+  function makeFile(name: string, type: string, headBytes?: Uint8Array) {
+    const f = new File([(headBytes ?? jpegHead) as BlobPart, new Uint8Array(32)], name, { type });
+    return f;
+  }
+
+  beforeEach(() => {
+    sizes = [1000];
+    qualities = [];
+    order = [];
+    canvasInstances = [];
+    closeSpy = vi.fn();
+    exifrParse.mockReset().mockImplementation(async () => {
+      order.push('exifr');
+      return { DateTimeOriginal: '2024:07:04 09:15:30' };
+    });
+    heicTo.mockReset();
+    vi.stubGlobal('OffscreenCanvas', FakeCanvas);
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => {
+        order.push('decode');
+        return { width: 4000, height: 3000, close: closeSpy };
+      }),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reads EXIF from the original file first with reviveValues:false', async () => {
+    const file = makeFile('IMG_0001.JPG', 'image/jpeg');
+    const out = await prepareFile(file);
+    expect(out.takenAt).toBe('2024-07-04T09:15:30');
+    expect(exifrParse).toHaveBeenCalledWith(file, { pick: ['DateTimeOriginal'], reviveValues: false });
+    expect(order).toEqual(['exifr', 'decode']);
+  });
+
+  it('continues with null takenAt when exifr throws', async () => {
+    exifrParse.mockRejectedValueOnce(new Error('bad exif'));
+    const out = await prepareFile(makeFile('a.jpg', 'image/jpeg'));
+    expect(out.takenAt).toBeNull();
+    expect(out.blob.type).toBe('image/jpeg');
+  });
+
+  it('decodes with from-image orientation, sizes the canvas and names the file .jpg', async () => {
+    const file = makeFile('IMG_0001.JPG', 'image/jpeg');
+    const out = await prepareFile(file);
+    expect(createImageBitmap).toHaveBeenCalledWith(file, { imageOrientation: 'from-image' });
+    expect(canvasInstances[0]).toBeDefined();
+    expect(out.fileName).toBe('IMG_0001.jpg');
+    expect(out.blob.type).toBe('image/jpeg');
+    expect(closeSpy).toHaveBeenCalled();
+  });
+
+  it('steps quality 0.9 -> 0.8 -> 0.7 until under target', async () => {
+    sizes = [5 * MB, 4 * MB, 3 * MB];
+    const out = await prepareFile(makeFile('a.jpg', 'image/jpeg'));
+    expect(qualities).toEqual([0.9, 0.8, 0.7]);
+    expect(out.blob.size).toBe(3 * MB);
+    expect(out.blob.size).toBeLessThanOrEqual(TARGET_BYTES);
+  });
+
+  it('rejects too_large when it never fits above the minimum edge', async () => {
+    sizes = [5 * MB];
+    await expect(prepareFile(makeFile('a.jpg', 'image/jpeg'))).rejects.toMatchObject({
+      name: 'PrepareError',
+      reason: 'too_large',
+    });
+    expect(closeSpy).toHaveBeenCalled();
+  });
+
+  it('converts HEIC lazily and reports hooks', async () => {
+    const onConverterLoading = vi.fn();
+    const onConverting = vi.fn();
+    heicTo.mockImplementation(async () => ({ width: 3000, height: 2000, close: closeSpy }));
+    const file = makeFile('x.jpg', '', head('heic'));
+    await prepareFile(file, { onConverterLoading, onConverting });
+    expect(heicTo).toHaveBeenCalledWith({ blob: file, type: 'bitmap' });
+    expect(onConverterLoading).toHaveBeenCalledTimes(1);
+    expect(onConverting).toHaveBeenCalledTimes(1);
+    expect(createImageBitmap).not.toHaveBeenCalled();
+
+    await prepareFile(makeFile('y.heic', ''), { onConverterLoading, onConverting });
+    expect(onConverterLoading).toHaveBeenCalledTimes(1);
+    expect(onConverting).toHaveBeenCalledTimes(2);
+  });
+
+  it('maps a converter failure to PrepareError heic', async () => {
+    heicTo.mockRejectedValue(new Error('wasm'));
+    const err = await prepareFile(makeFile('z.heic', '')).catch((e) => e);
+    expect(err).toBeInstanceOf(PrepareError);
+    expect(err.reason).toBe('heic');
+  });
+
+  it('maps a total decode failure to PrepareError unreadable', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('nope')));
+    class BadImage {
+      src = '';
+      naturalWidth = 0;
+      naturalHeight = 0;
+      decode() {
+        return Promise.reject(new Error('img'));
+      }
+    }
+    vi.stubGlobal('Image', BadImage);
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const err = await prepareFile(makeFile('a.jpg', 'image/jpeg')).catch((e) => e);
+    expect(err).toBeInstanceOf(PrepareError);
+    expect(err.reason).toBe('unreadable');
   });
 });

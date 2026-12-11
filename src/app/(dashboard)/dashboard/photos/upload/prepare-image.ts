@@ -3,6 +3,7 @@
 // decode/encode paths are verified in UAT.
 
 import { UPLOAD_COPY } from "@/lib/upload-constants";
+import { exifDateToTakenAt } from "@/lib/taken-at";
 
 export const MAX_EDGE = 2400;
 export const TARGET_BYTES = Math.floor(3.8 * 1024 * 1024);
@@ -149,5 +150,175 @@ export class PrepareError extends Error {
     super(reason);
     this.name = "PrepareError";
     this.reason = reason;
+  }
+}
+
+export type PreparedFile = { blob: Blob; takenAt: string | null; fileName: string };
+
+type PrepareHooks = {
+  onConverterLoading?: () => void;
+  onConverting?: () => void;
+};
+
+type DecodedImage = {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  close: () => void;
+};
+
+// Camera wall-clock date from the ORIGINAL file, before any conversion strips
+// EXIF. reviveValues:false keeps the raw camera string; the default would apply
+// the browser timezone and break D-06.
+async function readTakenAt(file: File): Promise<string | null> {
+  try {
+    const exifr = (await import("exifr/dist/lite.esm.mjs")).default;
+    const result = await exifr.parse(file, {
+      pick: ["DateTimeOriginal"],
+      reviveValues: false,
+    });
+    return exifDateToTakenAt(result?.DateTimeOriginal);
+  } catch {
+    return null;
+  }
+}
+
+// Converter is imported once per page session, and only when a HEIC is picked.
+let heicLoaded = false;
+
+async function decodeHeic(file: File, hooks?: PrepareHooks): Promise<DecodedImage> {
+  try {
+    if (!heicLoaded) hooks?.onConverterLoading?.();
+    const mod = await import("heic-to");
+    heicLoaded = true;
+    hooks?.onConverting?.();
+    const bitmap = await mod.heicTo({ blob: file, type: "bitmap" });
+    return {
+      source: bitmap,
+      width: bitmap.width,
+      height: bitmap.height,
+      close: () => bitmap.close(),
+    };
+  } catch {
+    throw new PrepareError("heic");
+  }
+}
+
+async function decodeStandard(file: File): Promise<DecodedImage> {
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    return {
+      source: bitmap,
+      width: bitmap.width,
+      height: bitmap.height,
+      close: () => bitmap.close(),
+    };
+  } catch {
+    // fall through to the HTMLImageElement path
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return {
+      source: img,
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      close: () => {},
+    };
+  } catch {
+    throw new PrepareError("unreadable");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+type AnyCanvas = OffscreenCanvas | HTMLCanvasElement;
+type AnyContext = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+
+function makeCanvas(width: number, height: number): AnyCanvas {
+  if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(width, height);
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+async function encodeJpeg(canvas: AnyCanvas, quality: number): Promise<Blob> {
+  if ("convertToBlob" in canvas) {
+    return canvas.convertToBlob({ type: "image/jpeg", quality });
+  }
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new PrepareError("unreadable"))),
+      "image/jpeg",
+      quality,
+    );
+  });
+}
+
+async function encodeUnderTarget(image: DecodedImage): Promise<Blob> {
+  let size = computeTargetSize(image.width, image.height);
+  const canvas = makeCanvas(size.width, size.height);
+  try {
+    let first = true;
+    for (;;) {
+      canvas.width = size.width;
+      canvas.height = size.height;
+      const ctx = canvas.getContext("2d") as AnyContext | null;
+      if (!ctx) throw new PrepareError("unreadable");
+      // JPEG has no alpha: flatten onto white.
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, size.width, size.height);
+      ctx.drawImage(image.source, 0, 0, size.width, size.height);
+
+      const qualities = first ? JPEG_QUALITIES : ([0.8] as const);
+      for (const q of qualities) {
+        const blob = await encodeJpeg(canvas, q);
+        if (blob.size <= TARGET_BYTES) return blob;
+      }
+      first = false;
+      size = {
+        width: Math.max(1, Math.round(size.width * SCALE_STEP)),
+        height: Math.max(1, Math.round(size.height * SCALE_STEP)),
+      };
+      if (Math.max(size.width, size.height) < MIN_EDGE) {
+        throw new PrepareError("too_large");
+      }
+    }
+  } finally {
+    // iOS memory: release the backing store.
+    canvas.width = 1;
+    canvas.height = 1;
+  }
+}
+
+export async function prepareFile(
+  file: File,
+  hooks?: PrepareHooks,
+): Promise<PreparedFile> {
+  const takenAt = await readTakenAt(file);
+
+  let head: Uint8Array | undefined;
+  try {
+    head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  } catch {
+    head = undefined;
+  }
+
+  const image = isHeicLike(file, head)
+    ? await decodeHeic(file, hooks)
+    : await decodeStandard(file);
+
+  try {
+    const blob = await encodeUnderTarget(image);
+    return {
+      blob,
+      takenAt,
+      fileName: file.name.replace(/\.[^/.]+$/, "") + ".jpg",
+    };
+  } finally {
+    image.close();
   }
 }
