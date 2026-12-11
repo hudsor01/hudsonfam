@@ -368,6 +368,11 @@ describe('UploadForm sequential prepare and upload', () => {
     expect(screen.getByRole('link', { name: 'View all photos' }).getAttribute('href')).toBe(
       '/dashboard/photos',
     );
+    // Uploaded files leave the picker: the caption returns to the helper line.
+    expect(screen.queryByText(/files? selected/)).toBeNull();
+    expect(
+      screen.getByText('JPEG, PNG, WebP, GIF or iPhone HEIC. Large photos are resized automatically.'),
+    ).toBeTruthy();
   });
 });
 
@@ -453,6 +458,8 @@ describe('UploadForm failure reasons (D-05)', () => {
     expect(screen.getByText('2 photos uploaded successfully.')).toBeTruthy();
     expect(toast.error).toHaveBeenCalledWith('1 upload failed');
     expect(toast.success).toHaveBeenCalledWith('2 photos uploaded');
+    // Only the failed file is still in the picker.
+    expect(screen.getByText('1 file selected')).toBeTruthy();
   });
 });
 

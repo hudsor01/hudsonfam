@@ -343,9 +343,9 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
           onChange={handleFileChange}
           className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer"
         />
-        {picked.length > 0 ? (
+        {previewEntries.length > 0 ? (
           <p className="text-xs text-text-dim">
-            {picked.length} file{plural(picked.length)} selected
+            {previewEntries.length} file{plural(previewEntries.length)} selected
           </p>
         ) : (
           <p className="text-xs text-text-dim">
