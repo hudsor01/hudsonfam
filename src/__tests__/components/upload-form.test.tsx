@@ -141,6 +141,23 @@ describe('UploadForm blob URL lifecycle (UPL-06)', () => {
     expect(screen.getByText('IMG_0001.HEIC')).toBeTruthy();
   });
 
+  it('falls back to the file-name tile and releases the URL when a preview cannot be drawn', () => {
+    const { container } = renderForm();
+    pick([jpeg('not-a-photo.jpg'), jpeg('b.jpg')]);
+    const broken = container.querySelector('img[alt="not-a-photo.jpg"]');
+    expect(broken).toBeTruthy();
+    fireEvent.error(broken!);
+    expect(container.querySelector('img[alt="not-a-photo.jpg"]')).toBeNull();
+    expect(screen.getByText('not-a-photo.jpg')).toBeTruthy();
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock/1');
+    // The other preview is untouched, and unmount does not revoke the first URL again.
+    expect(container.querySelector('img[alt="b.jpg"]')).toBeTruthy();
+    cleanup();
+    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+    expect(revokeObjectURL).toHaveBeenLastCalledWith('blob:mock/2');
+  });
+
   function liveUrls() {
     const created = createObjectURL.mock.results.map((r) => r.value as string);
     const revoked = new Set(revokeObjectURL.mock.calls.map((c) => c[0] as string));

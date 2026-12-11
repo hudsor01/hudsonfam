@@ -115,6 +115,13 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
     };
   }, []);
 
+  // A file the browser cannot draw (damaged, or not really an image) falls back
+  // to the file-name tile instead of a broken-image icon; its URL is released.
+  const handlePreviewError = (id: string, url: string) => {
+    revokeUrl(url);
+    setPicked((prev) => prev.map((p) => (p.id === id ? { ...p, url: null } : p)));
+  };
+
   const patch = useCallback((id: string, next: EntryState) => {
     setStates((prev) => ({ ...prev, [id]: next }));
   }, []);
@@ -380,6 +387,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
                     height={300}
                     className="w-full h-full object-cover"
                     unoptimized
+                    onError={() => handlePreviewError(entry.id, url)}
                   />
                 ) : (
                   <div className="w-full h-full bg-muted flex items-center justify-center p-2">
