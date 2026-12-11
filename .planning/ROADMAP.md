@@ -388,7 +388,7 @@ Plans:
 
 - [ ] 43-13-PLAN.md — Owner-approved thumbnail backfill --apply on production R2 + spot checks
 
-**Owner decisions**: Upload architecture (client resize chosen; presigned deferred to UPL-F1); EXIF timezone semantics (closes WR-04); keep full-resolution originals in R2 (affects resize/derivative design).
+**Owner decisions**: Upload architecture (client resize chosen; presigned deferred to UPL-F1); EXIF timezone semantics (closes WR-04); originals are the browser-shrunk 2400px upload re-encoded to WebP (D-01); keeping full-resolution camera files is deferred to UPL-F1 / DATA-06.
 **Notes**: FK for `coverPhotoId` is a deliberate, owner-confirmed migration.
 **UI hint**: yes
 
@@ -456,7 +456,7 @@ Plans:
   5. Metadata, sitemap, robots and canonical URLs use one canonical host; public photo data uses `'use cache'` with tags invalidated by every mutation; the pg pool uses `attachDatabasePool`; hard-coded prod-ID scripts are deleted or guarded
 
 **Plans**: TBD
-**Owner decisions**: Canonical host apex vs www; keep full-resolution originals in R2 (informs soft-delete/trash design).
+**Owner decisions**: Canonical host apex vs www; whether to keep full-resolution originals (UPL-F1, deferred from Phase 43 D-01) informs soft-delete/trash design.
 **Notes**: Contains migrations (FKs, enums, surface-collection seed, soft-delete). Each is an owner-confirmed step, never auto-applied.
 **UI hint**: yes
 

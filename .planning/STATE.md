@@ -54,7 +54,6 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | future | FUTURE-03: Remaining recipe back-matter (Menu Making, Menus section ~100, Table Service) | post-v5.0 |
 | future | FUTURE-04: Recipe full-text search (ingredients/steps) | post-v4.0 |
 | ops | Owner: clean up Vercel `R2_ENDPOINT` env var (drop `/hudsonfam-photos` suffix) | optional — code guard already active |
-| tech-debt | WR-04: extractExifDate UTC-naive timezone issue | pre-existing, needs tz-semantics decision |
 | tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
 
 ## Key Decisions (v6.0)
