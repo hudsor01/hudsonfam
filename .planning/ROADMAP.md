@@ -253,7 +253,7 @@
 
 - [x] **Phase 41: Auth & Access Lockdown** - Invite-only signup enforced on the server, admin-plugin escalation closed, surface collections owner-only, role/ban hardening, placeholder XSS fixed (completed 2026-12-08)
 - [x] **Phase 42: Security Dependency Upgrades & Package Hygiene** - bun-only re-baseline, next/sharp/better-auth/zod/prisma/aws-sdk security upgrades, vulnerable overrides removed, image optimizer disabled (completed 2026-12-10)
-- [ ] **Phase 43: Upload Pipeline** - Phone/HEIC uploads work via browser resize, magic-byte validation, rate limits, EXIF date, atomic upload/delete
+- [x] **Phase 43: Upload Pipeline** - Phone/HEIC uploads work via browser resize, magic-byte validation, rate limits, EXIF date, atomic upload/delete (completed 2026-12-11)
 - [ ] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation
 - [ ] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking
 - [ ] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed
@@ -382,11 +382,11 @@ Plans:
 
 **Wave 12** *(blocked on Wave 11 completion)*
 
-- [ ] 43-12-PLAN.md — Owner go, merge, production deploy watch, phase-branch fast-forward + milestone ref move (no branch switch)
+- [x] 43-12-PLAN.md — Owner go, merge, production deploy watch, phase-branch fast-forward + milestone ref move (no branch switch)
 
 **Wave 13** *(blocked on Wave 12 completion)*
 
-- [ ] 43-13-PLAN.md — Owner-approved thumbnail backfill --apply on production R2 + spot checks
+- [x] 43-13-PLAN.md — Owner-approved thumbnail backfill --apply on production R2 + spot checks
 
 **Owner decisions**: Upload architecture (client resize chosen; presigned deferred to UPL-F1); EXIF timezone semantics (closes WR-04); originals are the browser-shrunk 2400px upload re-encoded to WebP (D-01); keeping full-resolution camera files is deferred to UPL-F1 / DATA-06.
 **Notes**: FK for `coverPhotoId` is a deliberate, owner-confirmed migration.
@@ -499,7 +499,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
-| 43. Upload Pipeline | 11/13 | In Progress|  |
+| 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 0/TBD | Not started | - |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
