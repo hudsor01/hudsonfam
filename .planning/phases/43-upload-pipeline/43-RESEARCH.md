@@ -448,13 +448,13 @@ Independent re-checks after the research pass (no installs, no DB contact):
 | Pattern 6 schema + migration SQL | CONFIRMED byte-for-byte: `prisma validate` passes on the edited schema; `prisma migrate diff --from-schema <current> --to-schema <edited> --script` (offline, no DB) emits exactly the two CREATE INDEX statements and the `Collection_coverPhotoId_fkey ... ON DELETE SET NULL ON UPDATE CASCADE` FK in the doc. Prisma 7 flag is `--from-schema/--to-schema` (not `--from-schema-datamodel`) | CLI output |
 | UPL-06 mapping | CORRECTED: UPL-06 is the blob-URL requirement (REQUIREMENTS.md:62); UPL-05 is atomicity + FK only | REQUIREMENTS.md:55-62 |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Thumbnail 800px: width or long edge?** RESOLVED (orchestrator, Claude's discretion): width-only, matching existing medium/thumbnail behaviour; portrait thumb = 800x1067 (verified). Current thumbs/medium use width-only `resize(w, null)`; D-02 changed only the original to fit-inside. Recommend keeping width-only for thumbnail (800) and medium (1200) — preserves existing crop behaviour in the `object-cover` tiles. Planner: state this explicitly in the plan; if owner wants long-edge, change to `fit:'inside'` for both script and processImage.
 2. ~~UPL-06 text~~ RESOLVED: UPL-06 = one blob URL per file, revoked on cleanup (Pattern 8).
-3. **heic-to provenance gap** (no attestation, LGPL-3.0, single maintainer): owner decides at the install checkpoint; fallback libheif-js documented.
-4. **Dangling `coverPhotoId` rows**: unknown until the SELECT is run (owner-approved read-only Neon SELECT; Claude may run SELECT only).
-5. **ROADMAP.md wording fix:** line 337 (and 405) says "keep full-resolution originals in R2" — superseded by CONTEXT D-01 (browser-shrunk upload is the stored original; full-size originals deferred to UPL-F1/DATA-06). Flag as a doc fix task (edit ROADMAP.md line 337 to "Originals stored as browser-shrunk 2400px WebP (D-01); full-resolution deferred to UPL-F1").
+3. RESOLVED: handled by plan 43-07 (owner package-legitimacy checkpoint; libheif-js fallback). **heic-to provenance gap** (no attestation, LGPL-3.0, single maintainer): owner decides at the install checkpoint; fallback libheif-js documented.
+4. RESOLVED: handled by plan 43-06 (read-only pre-check SELECT; owner-approved data fix if rows exist, before owner applies migration). **Dangling `coverPhotoId` rows**: unknown until the SELECT is run (owner-approved read-only Neon SELECT; Claude may run SELECT only).
+5. RESOLVED: handled by plan 43-05 Task 2. **ROADMAP.md wording fix:** line 337 (and 405) says "keep full-resolution originals in R2" — superseded by CONTEXT D-01 (browser-shrunk upload is the stored original; full-size originals deferred to UPL-F1/DATA-06). Flag as a doc fix task (edit ROADMAP.md line 337 to "Originals stored as browser-shrunk 2400px WebP (D-01); full-resolution deferred to UPL-F1").
 
 ## Environment Availability
 
