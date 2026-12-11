@@ -229,6 +229,46 @@ describe('UploadForm sequential prepare and upload', () => {
     await waitFor(() => expect(screen.getByText('1 photo uploaded successfully.')).toBeTruthy());
   });
 
+  it('captions a natively decoded HEIC as Preparing, never as converting', async () => {
+    let resolvePrep: (v: unknown) => void = () => {};
+    prepare.prepareFile.mockImplementationOnce(() => new Promise((r) => (resolvePrep = r)));
+    fetchMock.mockImplementation(async () => created('p1'));
+    renderForm();
+    pick([new File(['x'], 'IMG_1.HEIC', { type: 'image/heic' })]);
+    clickUpload();
+    await waitFor(() => expect(screen.getByText('Preparing')).toBeTruthy());
+    expect(screen.queryByText('Loading converter...')).toBeNull();
+    expect(screen.queryByText('Converting')).toBeNull();
+    await act(async () => {
+      resolvePrep({ blob: new Blob(['x']), takenAt: null, fileName: 'IMG_1.jpg' });
+    });
+    await waitFor(() => expect(screen.getByText('1 photo uploaded successfully.')).toBeTruthy());
+  });
+
+  it('shows the converter captions only when prepareFile reports converter use', async () => {
+    let hooks: { onConverterLoading?: () => void; onConverting?: () => void } = {};
+    let resolvePrep: (v: unknown) => void = () => {};
+    prepare.prepareFile.mockImplementationOnce((_file: File, h: typeof hooks) => {
+      hooks = h;
+      return new Promise((r) => (resolvePrep = r));
+    });
+    fetchMock.mockImplementation(async () => created('p1'));
+    renderForm();
+    pick([new File(['x'], 'IMG_1.HEIC', { type: 'image/heic' })]);
+    clickUpload();
+    await waitFor(() => expect(screen.getByText('Preparing')).toBeTruthy());
+
+    act(() => hooks.onConverterLoading?.());
+    expect(screen.getByText('Loading converter...')).toBeTruthy();
+    act(() => hooks.onConverting?.());
+    expect(screen.getByText('Converting')).toBeTruthy();
+
+    await act(async () => {
+      resolvePrep({ blob: new Blob(['x']), takenAt: null, fileName: 'IMG_1.jpg' });
+    });
+    await waitFor(() => expect(screen.getByText('1 photo uploaded successfully.')).toBeTruthy());
+  });
+
   it('shows the success panel, thumbnails, toast and a real link when all succeed', async () => {
     fetchMock
       .mockImplementationOnce(async () => created('p1'))

@@ -13,17 +13,24 @@ import {
   computeTargetSize,
   isHeicBrand,
   isHeicLike,
+  HEAD_BYTES,
   classifyResponse,
   reasonCopy,
   type FailReason,
 } from '@/app/(dashboard)/dashboard/photos/upload/prepare-image';
 
-function head(brand: string): Uint8Array {
-  const bytes = new Uint8Array(16);
-  const text = 'ftyp' + brand;
+// ISO-BMFF ftyp box: size, 'ftyp', major brand, minor version, compatible brands.
+function ftyp(major: string, compatible: string[] = []): Uint8Array {
+  const size = 16 + compatible.length * 4;
+  const bytes = new Uint8Array(size);
+  new DataView(bytes.buffer).setUint32(0, size);
+  const text = 'ftyp' + major + '\0\0\0\0' + compatible.join('');
   for (let i = 0; i < text.length; i++) bytes[4 + i] = text.charCodeAt(i);
   return bytes;
 }
+const head = (brand: string) => ftyp(brand);
+// Typical iPhone HEIC head: major heic, compatible mif1 + heic.
+const iphoneHeic = ftyp('heic', ['mif1', 'heic']);
 const jpegHead = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1]);
 const pngHead = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
 
@@ -44,8 +51,36 @@ describe('computeTargetSize', () => {
 });
 
 describe('isHeicBrand', () => {
-  it.each(['heic', 'mif1', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'msf1'])('accepts %s', (b) => {
+  it.each(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs'])('accepts major brand %s', (b) => {
     expect(isHeicBrand(head(b))).toBe(true);
+  });
+  it.each(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs'])(
+    'accepts %s as a compatible brand',
+    (b) => {
+      expect(isHeicBrand(ftyp('isom', ['mif1', b]))).toBe(true);
+    },
+  );
+  it('accepts a typical iPhone head and reads within HEAD_BYTES', () => {
+    expect(isHeicBrand(iphoneHeic)).toBe(true);
+    expect(HEAD_BYTES).toBe(32);
+  });
+  it.each(['mif1', 'msf1'])('accepts generic %s when no avif brand is present', (b) => {
+    expect(isHeicBrand(head(b))).toBe(true);
+    expect(isHeicBrand(ftyp(b, ['miaf']))).toBe(true);
+  });
+  it.each([
+    ['mif1', ['avif']],
+    ['mif1', ['mif1', 'miaf', 'avif']],
+    ['msf1', ['avis']],
+    ['avif', ['mif1', 'miaf']],
+  ])('rejects AVIF that uses %s with %j', (major, compatible) => {
+    expect(isHeicBrand(ftyp(major, compatible))).toBe(false);
+  });
+  it('ignores brands past the ftyp box size', () => {
+    const bytes = new Uint8Array(32);
+    bytes.set(ftyp('isom'));
+    bytes.set(new TextEncoder().encode('heic'), 16);
+    expect(isHeicBrand(bytes)).toBe(false);
   });
   it('rejects avif, jpeg, png and short arrays', () => {
     expect(isHeicBrand(head('avif'))).toBe(false);
@@ -55,7 +90,7 @@ describe('isHeicBrand', () => {
   });
 });
 
-describe('isHeicLike', () => {
+describe('isHeicLike (pick-time preview hint only)', () => {
   it('detects by extension', () => {
     expect(isHeicLike({ name: 'IMG_1.HEIC', type: '' })).toBe(true);
     expect(isHeicLike({ name: 'IMG_1.heif', type: '' })).toBe(true);
@@ -64,11 +99,7 @@ describe('isHeicLike', () => {
     expect(isHeicLike({ name: 'a.jpg', type: 'image/heif' })).toBe(true);
     expect(isHeicLike({ name: 'a.jpg', type: 'image/heic' })).toBe(true);
   });
-  it('detects by brand bytes', () => {
-    expect(isHeicLike({ name: 'a.jpg', type: '' }, head('heic'))).toBe(true);
-  });
   it('rejects a real jpeg', () => {
-    expect(isHeicLike({ name: 'a.jpg', type: 'image/jpeg' }, jpegHead)).toBe(false);
     expect(isHeicLike({ name: 'a.jpg', type: 'image/jpeg' })).toBe(false);
   });
 });
@@ -287,27 +318,105 @@ describe('prepareFile', () => {
     expect(closeSpy).toHaveBeenCalled();
   });
 
-  it('converts HEIC lazily and reports hooks', async () => {
-    const onConverterLoading = vi.fn();
-    const onConverting = vi.fn();
-    heicTo.mockImplementation(async () => ({ width: 3000, height: 2000, close: closeSpy }));
-    const file = makeFile('x.jpg', '', head('heic'));
-    await prepareFile(file, { onConverterLoading, onConverting });
-    expect(heicTo).toHaveBeenCalledWith({ blob: file, type: 'bitmap' });
-    expect(onConverterLoading).toHaveBeenCalledTimes(1);
-    expect(onConverting).toHaveBeenCalledTimes(1);
-    expect(createImageBitmap).not.toHaveBeenCalled();
+  describe('HEIC routing (WR-03)', () => {
+    // Fresh module per test so the once-per-session converter flag never leaks
+    // between tests (IN-10).
+    async function freshModule() {
+      vi.resetModules();
+      return import('@/app/(dashboard)/dashboard/photos/upload/prepare-image');
+    }
+    function rejectNativeDecode() {
+      vi.stubGlobal(
+        'createImageBitmap',
+        vi.fn(async () => {
+          order.push('decode');
+          throw new DOMException('unsupported', 'InvalidStateError');
+        }),
+      );
+    }
 
-    await prepareFile(makeFile('y.heic', ''), { onConverterLoading, onConverting });
-    expect(onConverterLoading).toHaveBeenCalledTimes(1);
-    expect(onConverting).toHaveBeenCalledTimes(2);
-  });
+    it('decodes HEIC natively first (Safari) without loading the converter or captions', async () => {
+      const mod = await freshModule();
+      const onConverterLoading = vi.fn();
+      const onConverting = vi.fn();
+      const file = makeFile('IMG_1.HEIC', 'image/heic', iphoneHeic);
+      const out = await mod.prepareFile(file, { onConverterLoading, onConverting });
+      expect(createImageBitmap).toHaveBeenCalledWith(file, { imageOrientation: 'from-image' });
+      expect(heicTo).not.toHaveBeenCalled();
+      expect(onConverterLoading).not.toHaveBeenCalled();
+      expect(onConverting).not.toHaveBeenCalled();
+      expect(out.fileName).toBe('IMG_1.jpg');
+    });
 
-  it('maps a converter failure to PrepareError heic', async () => {
-    heicTo.mockRejectedValue(new Error('wasm'));
-    const err = await prepareFile(makeFile('z.heic', '')).catch((e) => e);
-    expect(err).toBeInstanceOf(PrepareError);
-    expect(err.reason).toBe('heic');
+    it('falls back to the converter when native decode fails, reporting hooks once per load', async () => {
+      const mod = await freshModule();
+      rejectNativeDecode();
+      const onConverterLoading = vi.fn();
+      const onConverting = vi.fn();
+      heicTo.mockImplementation(async () => ({ width: 3000, height: 2000, close: closeSpy }));
+      const file = makeFile('x.jpg', '', iphoneHeic);
+      await mod.prepareFile(file, { onConverterLoading, onConverting });
+      expect(createImageBitmap).toHaveBeenCalledTimes(1);
+      expect(heicTo).toHaveBeenCalledWith({ blob: file, type: 'bitmap' });
+      expect(onConverterLoading).toHaveBeenCalledTimes(1);
+      expect(onConverting).toHaveBeenCalledTimes(1);
+
+      await mod.prepareFile(makeFile('y.heic', '', iphoneHeic), { onConverterLoading, onConverting });
+      expect(onConverterLoading).toHaveBeenCalledTimes(1);
+      expect(onConverting).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends a JPEG named .heic down the normal path', async () => {
+      const mod = await freshModule();
+      const onConverterLoading = vi.fn();
+      const onConverting = vi.fn();
+      const out = await mod.prepareFile(makeFile('IMG_2.heic', 'image/heic', jpegHead), {
+        onConverterLoading,
+        onConverting,
+      });
+      expect(createImageBitmap).toHaveBeenCalledTimes(1);
+      expect(heicTo).not.toHaveBeenCalled();
+      expect(onConverterLoading).not.toHaveBeenCalled();
+      expect(onConverting).not.toHaveBeenCalled();
+      expect(out.blob.type).toBe('image/jpeg');
+    });
+
+    it('a JPEG named .heic that fails to decode is unreadable, not a HEIC failure', async () => {
+      const mod = await freshModule();
+      rejectNativeDecode();
+      class BadImage {
+        src = '';
+        naturalWidth = 0;
+        naturalHeight = 0;
+        decode() {
+          return Promise.reject(new Error('img'));
+        }
+      }
+      vi.stubGlobal('Image', BadImage);
+      const err = await mod.prepareFile(makeFile('a.heic', 'image/heic', jpegHead)).catch((e) => e);
+      expect(err).toBeInstanceOf(mod.PrepareError);
+      expect(err.reason).toBe('unreadable');
+      expect(heicTo).not.toHaveBeenCalled();
+    });
+
+    it('sends AVIF with a generic mif1 major brand down the normal path', async () => {
+      const mod = await freshModule();
+      await mod.prepareFile(makeFile('a.avif', 'image/avif', ftyp('mif1', ['avif'])));
+      expect(heicTo).not.toHaveBeenCalled();
+    });
+
+    it('maps a converter failure to PrepareError heic', async () => {
+      const mod = await freshModule();
+      rejectNativeDecode();
+      heicTo.mockRejectedValue(new Error('wasm'));
+      const onConverterLoading = vi.fn();
+      const err = await mod
+        .prepareFile(makeFile('z.heic', '', iphoneHeic), { onConverterLoading })
+        .catch((e) => e);
+      expect(err).toBeInstanceOf(mod.PrepareError);
+      expect(err.reason).toBe('heic');
+      expect(onConverterLoading).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('maps a total decode failure to PrepareError unreadable', async () => {

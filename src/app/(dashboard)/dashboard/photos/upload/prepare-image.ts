@@ -25,6 +25,9 @@ export function computeTargetSize(
   };
 }
 
+/** Bytes read from the file head to route the decode (WR-03). */
+export const HEAD_BYTES = 32;
+
 const HEIC_BRANDS = new Set([
   "heic",
   "heix",
@@ -34,9 +37,10 @@ const HEIC_BRANDS = new Set([
   "heis",
   "hevm",
   "hevs",
-  "mif1",
-  "msf1",
 ]);
+// Generic HEIF/MIAF brands: AVIF encoders use them too.
+const GENERIC_HEIF_BRANDS = new Set(["mif1", "msf1"]);
+const AVIF_BRANDS = new Set(["avif", "avis"]);
 
 function ascii(bytes: Uint8Array, start: number, end: number): string {
   let out = "";
@@ -44,17 +48,36 @@ function ascii(bytes: Uint8Array, start: number, end: number): string {
   return out;
 }
 
-export function isHeicBrand(head: Uint8Array): boolean {
-  if (head.length < 12) return false;
-  if (ascii(head, 4, 8) !== "ftyp") return false;
-  return HEIC_BRANDS.has(ascii(head, 8, 12));
+/** Major and compatible brands of a leading ISO-BMFF `ftyp` box, or null. */
+function ftypBrands(head: Uint8Array): string[] | null {
+  if (head.length < 12 || ascii(head, 4, 8) !== "ftyp") return null;
+  const boxSize =
+    ((head[0] << 24) | (head[1] << 16) | (head[2] << 8) | head[3]) >>> 0;
+  // size 0 = box runs to end of file; otherwise stop at the box or the bytes read.
+  const end = boxSize === 0 ? head.length : Math.min(head.length, boxSize);
+  const brands = [ascii(head, 8, 12)];
+  for (let i = 16; i + 4 <= end; i += 4) brands.push(ascii(head, i, i + 4));
+  return brands;
 }
 
-export function isHeicLike(
-  file: { name: string; type: string },
-  head?: Uint8Array,
-): boolean {
-  if (head && isHeicBrand(head)) return true;
+/**
+ * True when the file bytes are HEIC/HEIF: an `ftyp` box whose major or a
+ * compatible brand is a HEVC-coded HEIF brand, or the generic mif1/msf1 with no
+ * avif/avis brand present. The bytes decide, never the name or MIME (WR-03).
+ */
+export function isHeicBrand(head: Uint8Array): boolean {
+  const brands = ftypBrands(head);
+  if (!brands) return false;
+  if (brands.some((b) => HEIC_BRANDS.has(b))) return true;
+  if (!brands.some((b) => GENERIC_HEIF_BRANDS.has(b))) return false;
+  return !brands.some((b) => AVIF_BRANDS.has(b));
+}
+
+/**
+ * Pick-time hint from name/MIME, used only to skip the blob-URL preview for
+ * files the browser most likely cannot render. Never used to route decoding.
+ */
+export function isHeicLike(file: { name: string; type: string }): boolean {
   if (file.type === "image/heic" || file.type === "image/heif") return true;
   return /\.(heic|heif)$/i.test(file.name);
 }
@@ -183,36 +206,53 @@ async function readTakenAt(file: File): Promise<string | null> {
   }
 }
 
-// Converter is imported once per page session, and only when a HEIC is picked.
+function fromBitmap(bitmap: ImageBitmap): DecodedImage {
+  return {
+    source: bitmap,
+    width: bitmap.width,
+    height: bitmap.height,
+    close: () => bitmap.close(),
+  };
+}
+
+// Converter is imported once per page session, and only when a HEIC file
+// cannot be decoded natively. The hooks fire only on this path, so the
+// "Loading converter..." / "Converting" captions mean heic-to is in use.
 let heicLoaded = false;
 
-async function decodeHeic(file: File, hooks?: PrepareHooks): Promise<DecodedImage> {
+async function decodeWithConverter(
+  file: File,
+  hooks?: PrepareHooks,
+): Promise<DecodedImage> {
   try {
     if (!heicLoaded) hooks?.onConverterLoading?.();
     const mod = await import("heic-to");
     heicLoaded = true;
     hooks?.onConverting?.();
     const bitmap = await mod.heicTo({ blob: file, type: "bitmap" });
-    return {
-      source: bitmap,
-      width: bitmap.width,
-      height: bitmap.height,
-      close: () => bitmap.close(),
-    };
+    return fromBitmap(bitmap);
   } catch {
     throw new PrepareError("heic");
   }
 }
 
+// Safari 17+ decodes HEIC natively, so try that first; the WASM converter
+// (about 3 MB, higher memory peak) is the fallback for other browsers.
+async function decodeHeic(file: File, hooks?: PrepareHooks): Promise<DecodedImage> {
+  try {
+    return fromBitmap(
+      await createImageBitmap(file, { imageOrientation: "from-image" }),
+    );
+  } catch {
+    return decodeWithConverter(file, hooks);
+  }
+}
+
 async function decodeStandard(file: File): Promise<DecodedImage> {
   try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    return {
-      source: bitmap,
-      width: bitmap.width,
-      height: bitmap.height,
-      close: () => bitmap.close(),
-    };
+    return fromBitmap(
+      await createImageBitmap(file, { imageOrientation: "from-image" }),
+    );
   } catch {
     // fall through to the HTMLImageElement path
   }
@@ -305,16 +345,18 @@ export async function prepareFile(
 ): Promise<PreparedFile> {
   const takenAt = await readTakenAt(file);
 
-  let head: Uint8Array | undefined;
+  let head: Uint8Array | null;
   try {
-    head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
   } catch {
-    head = undefined;
+    head = null;
   }
 
-  const image = isHeicLike(file, head)
-    ? await decodeHeic(file, hooks)
-    : await decodeStandard(file);
+  // The bytes decide: a JPEG named .heic takes the normal path.
+  const image =
+    head && isHeicBrand(head)
+      ? await decodeHeic(file, hooks)
+      : await decodeStandard(file);
 
   try {
     const blob = await encodeUnderTarget(image);
