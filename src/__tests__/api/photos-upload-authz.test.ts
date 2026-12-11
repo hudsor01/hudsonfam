@@ -59,6 +59,8 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
     prismaMock.collection.findUnique.mockReset();
     prismaMock.collectionPhoto.count.mockReset();
     prismaMock.collectionPhoto.create.mockReset();
+    prismaMock.photo.count.mockReset();
+    prismaMock.photo.count.mockResolvedValue(0);
     prismaMock.photo.create.mockReset();
     prismaMock.photo.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
       ...data,

@@ -14,19 +14,13 @@ import {
   FEATURED_MAX,
   FEATURED_FULL_MESSAGE,
 } from "@/lib/featured";
-
-// Max file size: 20MB
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
-
-// Allowed MIME types
-const ALLOWED_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/heic",
-  "image/heif",
-];
+import {
+  MAX_FILE_SIZE,
+  MAX_REQUEST_OVERHEAD,
+  UPLOAD_COPY,
+} from "@/lib/upload-constants";
+import { sniffImageType } from "@/lib/image-sniff";
+import { parseTakenAt } from "@/lib/taken-at";
 
 /**
  * resolvePublished — v6.0 default-public behavior (VIS-01 / VIS-02)
@@ -63,6 +57,9 @@ export function resolvePublished(
  *   - published: "true"/"false" or checkbox "on" (optional, defaults to true)
  *   - title: photo title (optional)
  *   - caption: photo caption (optional)
+ *   - takenAt: camera wall-clock time "YYYY-MM-DDTHH:mm:ss" (optional)
+ *
+ * Limits: 4 MiB per file; the bytes must sniff as JPEG/PNG/WebP/GIF.
  *
  * Returns: photo metadata JSON
  */
@@ -86,6 +83,15 @@ export async function POST(request: NextRequest) {
   // Role defaults to member; owner/admin/member may all upload without a collection
   const actor = actorFromSession(session);
 
+  // Header-only Content-Length precheck: runs before formData() and deliberately ahead of the collection checks. It reads no body bytes, so it is not a body read and does not change the 401 -> 403 -> 404/403 -> 409 -> body-read order (41 D-19, D-10).
+  const contentLength = Number(request.headers?.get("content-length"));
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_FILE_SIZE + MAX_REQUEST_OVERHEAD
+  ) {
+    return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
+  }
+
   // Parse multipart form data
   let formData: FormData;
   try {
@@ -102,6 +108,7 @@ export async function POST(request: NextRequest) {
   const publishedRaw = formData.get("published") as string | null;
   const title = formData.get("title") as string | null;
   const caption = formData.get("caption") as string | null;
+  const takenAtRaw = formData.get("takenAt") as string | null;
 
   // Validate file
   if (!file || !(file instanceof File)) {
@@ -111,20 +118,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!ALLOWED_TYPES.includes(file.type)) {
-    return NextResponse.json(
-      {
-        error: `Invalid file type: ${file.type}. Allowed: ${ALLOWED_TYPES.join(", ")}`,
-      },
-      { status: 400 }
-    );
-  }
-
   if (file.size > MAX_FILE_SIZE) {
-    return NextResponse.json(
-      { error: `File too large. Maximum size: ${MAX_FILE_SIZE / 1024 / 1024}MB` },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
   }
 
   // Validate collectionId if provided. All checks run before the buffer read and
@@ -170,6 +165,11 @@ export async function POST(request: NextRequest) {
   // Read file buffer
   const buffer = Buffer.from(await file.arrayBuffer());
 
+  // UPL-02: the bytes decide, never the declared MIME type (rejects HEIC, SVG, renamed files)
+  if (sniffImageType(new Uint8Array(buffer)) === null) {
+    return NextResponse.json({ error: UPLOAD_COPY.unreadable }, { status: 400 });
+  }
+
   // Process image (generates thumbnail + medium, saves original to Cloudflare R2)
   // Use "unassigned" as the album path segment so R2 key is originals/unassigned/<id>.webp
   let imageMetadata;
@@ -202,7 +202,8 @@ export async function POST(request: NextRequest) {
       thumbnailPath: imageMetadata.thumbnailPath,
       width: imageMetadata.width,
       height: imageMetadata.height,
-      takenAt: imageMetadata.takenAt,
+      // D-06: camera wall-clock time stored as a UTC-labelled Date; display with timeZone 'UTC'. Read in the browser before re-encode (the re-encode strips EXIF); validated here.
+      takenAt: parseTakenAt(takenAtRaw, new Date()),
       uploadedById: session.user.id,
     },
   });
