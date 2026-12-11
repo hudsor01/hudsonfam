@@ -279,6 +279,20 @@ describe('dashboard-actions', () => {
       expect(mockDeleteImageFiles).not.toHaveBeenCalled();
     });
 
+    it('returns NOT_FOUND without touching R2 when a concurrent delete wins (P2025)', async () => {
+      prismaMock.photo.findUnique.mockResolvedValue({
+        originalPath: 'originals/unassigned/photo-1.webp',
+        thumbnailPath: null,
+      });
+      prismaMock.photo.delete.mockRejectedValue(
+        Object.assign(new Error('Record to delete does not exist.'), { code: 'P2025' })
+      );
+
+      expect(await deletePhoto('photo-1')).toEqual({ ok: false, error: 'NOT_FOUND' });
+      expect(mockDeleteImageFiles).not.toHaveBeenCalled();
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    });
+
     it('returns NOT_FOUND and deletes nothing when the photo is missing', async () => {
       prismaMock.photo.findUnique.mockResolvedValue(null);
 

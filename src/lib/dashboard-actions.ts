@@ -75,6 +75,10 @@ export async function unbanUser(userId: string): Promise<ActionResult> {
   return actionOk();
 }
 
+function isRecordNotFound(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2025";
+}
+
 export async function deletePhoto(id: string): Promise<ActionResult> {
   await requireRole(["owner", "admin"]);
 
@@ -85,7 +89,14 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
   });
   if (!photo) return actionError("NOT_FOUND");
 
-  await prisma.photo.delete({ where: { id } });
+  try {
+    await prisma.photo.delete({ where: { id } });
+  } catch (err) {
+    // A concurrent delete removed the row between findUnique and delete (P2025).
+    // That request owns the R2 cleanup, so report NOT_FOUND and touch nothing.
+    if (isRecordNotFound(err)) return actionError("NOT_FOUND");
+    throw err;
+  }
 
   // UPL-05: the DB row is the commit point (CollectionPhoto rows cascade; Collection.coverPhotoId is nulled by the FK from migration 20261211120000 once applied). R2 objects are removed best-effort; orphans are logged, never a dangling row.
   if (photo.originalPath) {
