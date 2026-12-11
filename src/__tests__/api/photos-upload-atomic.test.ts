@@ -37,7 +37,7 @@ function request(collectionId?: string): NextRequest {
   const fd = new FormData();
   fd.set('file', new File([new Uint8Array([0xff, 0xd8, 0xff])], 'a.jpg', { type: 'image/jpeg' }));
   if (collectionId) fd.set('collectionId', collectionId);
-  return { formData: async () => fd } as unknown as NextRequest;
+  return { headers: new Headers(), formData: async () => fd } as unknown as NextRequest;
 }
 
 function decodeError(reason: 'decode' | 'pixel_limit') {

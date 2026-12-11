@@ -49,7 +49,7 @@ function makeRequest(o: Opts = {}) {
   if (o.takenAt !== undefined) fd.set('takenAt', o.takenAt);
   const formData = vi.fn(async () => fd);
   const req = {
-    ...(o.headers ? { headers: new Headers(o.headers) } : {}),
+    headers: new Headers(o.headers),
     formData,
   } as unknown as NextRequest;
   return { req, formData };
@@ -91,12 +91,6 @@ describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
     expect(await res.json()).toEqual({ error: UPLOAD_COPY.tooLarge });
     expect(formData).not.toHaveBeenCalled();
     expect(processImageMock).not.toHaveBeenCalled();
-  });
-
-  it('proceeds when the request stub has no headers', async () => {
-    const { req } = makeRequest();
-    const res = await POST(req);
-    expect(res.status).toBe(201);
   });
 
   it('413 when the file exceeds MAX_FILE_SIZE', async () => {

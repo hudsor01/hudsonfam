@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
   // before formData() buffers it. It is the only exception to the 41 D-19 order
   // (401 -> 403 -> 404/403 -> 409 -> body validation); every check that reads
   // the body, including the file.size check, runs after the collection checks.
-  const contentLength = Number(request.headers?.get("content-length"));
+  const contentLength = Number(request.headers.get("content-length"));
   if (
     Number.isFinite(contentLength) &&
     contentLength > MAX_FILE_SIZE + MAX_REQUEST_OVERHEAD
