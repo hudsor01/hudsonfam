@@ -2,7 +2,13 @@
 import { describe, it, expect } from 'vitest';
 import sharp from 'sharp';
 import { sniffImageType } from '@/lib/image-sniff';
-import { MAX_FILE_SIZE, UPLOAD_COPY } from '@/lib/upload-constants';
+import {
+  MAX_FILE_SIZE,
+  UPLOAD_BURST_MAX,
+  UPLOAD_BURST_WINDOW_MS,
+  UPLOAD_COPY,
+  UPLOAD_DAILY_MAX,
+} from '@/lib/upload-constants';
 
 const ascii = (s: string) => Array.from(s).map((c) => c.charCodeAt(0));
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -69,5 +75,12 @@ describe('upload constants', () => {
       network: 'Network error. Check your connection and retry.',
       server: 'Server error. Try again in a moment.',
     });
+  });
+  it('derives the limit numbers in the copy from the enforced constants', () => {
+    expect(UPLOAD_COPY.dailyLimit).toContain(`(${UPLOAD_DAILY_MAX})`);
+    expect(UPLOAD_COPY.burstLimit).toContain(`(${UPLOAD_BURST_MAX} per minute max)`);
+    expect(UPLOAD_COPY.burstPause).toContain(`(${UPLOAD_BURST_MAX} uploads per minute max)`);
+    // "per minute" in the copy is only true while the window is one minute.
+    expect(UPLOAD_BURST_WINDOW_MS).toBe(60_000);
   });
 });

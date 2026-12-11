@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { UPLOAD_COPY } from "@/lib/upload-constants";
+import { UPLOAD_BURST_WINDOW_MS, UPLOAD_COPY } from "@/lib/upload-constants";
 import {
   PrepareError,
   classifyResponse,
@@ -50,7 +50,7 @@ type EntryState = {
 };
 
 const IDLE: EntryState = { status: "idle" };
-const DEFAULT_PAUSE_MS = 60_000;
+const DEFAULT_PAUSE_MS = UPLOAD_BURST_WINDOW_MS;
 
 const CAPTIONS: Record<Status, string> = {
   idle: "",

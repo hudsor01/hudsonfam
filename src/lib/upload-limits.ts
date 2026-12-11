@@ -3,11 +3,15 @@
 // concurrent requests, same stance as the Featured cap. The daily window is the
 // America/Chicago calendar day (site display timezone, PROJECT.md).
 
-import { UPLOAD_COPY, type UploadLimitCode } from "@/lib/upload-constants";
+import {
+  UPLOAD_BURST_MAX,
+  UPLOAD_BURST_WINDOW_MS,
+  UPLOAD_COPY,
+  UPLOAD_DAILY_MAX,
+  type UploadLimitCode,
+} from "@/lib/upload-constants";
 
-export const UPLOAD_BURST_MAX = 30;
-export const UPLOAD_BURST_WINDOW_MS = 60_000;
-export const UPLOAD_DAILY_MAX = 300;
+export { UPLOAD_BURST_MAX, UPLOAD_BURST_WINDOW_MS, UPLOAD_DAILY_MAX };
 export const UPLOAD_TIMEZONE = "America/Chicago";
 
 const fmt = new Intl.DateTimeFormat("en-US", {
@@ -92,7 +96,7 @@ export async function checkUploadLimits(
     return {
       error: UPLOAD_COPY.burstLimit,
       code: "burst_limit",
-      retryAfterSeconds: 60,
+      retryAfterSeconds: UPLOAD_BURST_WINDOW_MS / 1000,
     };
   }
   if (actor.role !== "owner") {
