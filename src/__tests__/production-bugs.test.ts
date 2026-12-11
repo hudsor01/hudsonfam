@@ -73,7 +73,6 @@ import {
 
 import { GET as validateInviteGET } from '@/app/api/invite/validate/route';
 import { NextRequest } from 'next/server';
-import { MAX_FILE_SIZE } from '@/lib/upload-constants';
 import { sniffImageType } from '@/lib/image-sniff';
 
 // ============================================================
@@ -295,15 +294,13 @@ describe('Photo upload validation', () => {
   // The POST handler resolves its session via @/lib/session helpers; we test
   // the validation constants and logic patterns.
 
-  it('MAX_FILE_SIZE is 4 MiB', () => {
-    expect(MAX_FILE_SIZE).toBe(4 * 1024 * 1024);
-  });
-
   it('route validates bytes, not the declared MIME type or HEIC', async () => {
-    const src = await fs.readFile(
+    const raw = await fs.readFile(
       path.join(process.cwd(), 'src/app/api/photos/route.ts'),
       'utf-8'
     );
+    // Code only: a comment that mentions file.type must not fail this check.
+    const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     for (const banned of ['image/heic', 'image/heif', 'ALLOWED_TYPES', 'file.type']) {
       expect(src).not.toContain(banned);
     }

@@ -263,8 +263,13 @@ describe('prepareFile', () => {
       }),
     );
   });
+  const realCreateObjectURL = URL.createObjectURL;
+  const realRevokeObjectURL = URL.revokeObjectURL;
   afterEach(() => {
     vi.unstubAllGlobals();
+    // Restore the URL statics a test may have replaced (IN-10).
+    URL.createObjectURL = realCreateObjectURL;
+    URL.revokeObjectURL = realRevokeObjectURL;
   });
 
   it('reads EXIF from the original file first with reviveValues:false', async () => {

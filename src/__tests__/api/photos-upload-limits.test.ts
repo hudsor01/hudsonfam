@@ -23,7 +23,7 @@ import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';
 import { UPLOAD_COPY } from '@/lib/upload-constants';
-import { chicagoDayStart } from '@/lib/upload-limits';
+import { chicagoDayStart, nextChicagoDayStart } from '@/lib/upload-limits';
 import { PERMISSION_DENIED_MESSAGE } from '@/lib/action-result';
 import { FEATURED_FULL_MESSAGE, FEATURED_MAX } from '@/lib/featured';
 
@@ -87,7 +87,9 @@ describe('POST /api/photos upload limits (UPL-03)', () => {
     const res = await POST(request());
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: UPLOAD_COPY.dailyLimit, code: 'daily_limit' });
-    expect(res.headers.get('Retry-After')).toBe('60');
+    // Seconds until the next Chicago midnight (NOW is 60 s before it).
+    const untilMidnight = (nextChicagoDayStart(NOW).getTime() - NOW.getTime()) / 1000;
+    expect(res.headers.get('Retry-After')).toBe(String(untilMidnight));
     expect(processImageMock).not.toHaveBeenCalled();
   });
 

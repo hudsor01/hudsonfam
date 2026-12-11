@@ -54,6 +54,9 @@ function clickUpload() {
   fireEvent.click(screen.getByRole('button', { name: /^Upload( \d+)? Photos?$/ }));
 }
 
+const realCreateObjectURL = URL.createObjectURL;
+const realRevokeObjectURL = URL.revokeObjectURL;
+
 beforeEach(() => {
   urlCounter = 0;
   createObjectURL.mockClear();
@@ -76,6 +79,8 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  URL.createObjectURL = realCreateObjectURL;
+  URL.revokeObjectURL = realRevokeObjectURL;
 });
 
 // ---- Task 1: core ---------------------------------------------------------------
@@ -553,13 +558,15 @@ describe('UploadForm burst limit', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(prepare.prepareFile).toHaveBeenCalledTimes(2);
 
+    // Fake clock also advances with real time (shouldAdvanceTime), so the
+    // "still paused" check leaves a 2 s margin before the 5 s Retry-After.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(4000);
+      await vi.advanceTimersByTimeAsync(3000);
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1500);
+      await vi.advanceTimersByTimeAsync(2500);
     });
     await waitFor(() => expect(screen.getByText('3 photos uploaded successfully.')).toBeTruthy());
     expect(fetchMock).toHaveBeenCalledTimes(4);
@@ -571,8 +578,10 @@ describe('UploadForm burst limit', () => {
 
   it('fails a file limited twice and pauses again before the next file', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    // 10 s pauses: each "still paused" check below has seconds of margin even
+    // though real elapsed time also advances the fake clock.
     const burst = () =>
-      json(429, { code: 'burst_limit', error: 'slow down' }, { 'retry-after': '2' });
+      json(429, { code: 'burst_limit', error: 'slow down' }, { 'retry-after': '10' });
     fetchMock
       .mockImplementationOnce(async () => burst())
       .mockImplementationOnce(async () => burst())
@@ -583,7 +592,7 @@ describe('UploadForm burst limit', () => {
 
     await waitFor(() => expect(screen.getByText(UPLOAD_COPY.burstPause)).toBeTruthy());
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2500);
+      await vi.advanceTimersByTimeAsync(10_500);
     });
     // resend of a.jpg fails again, the form pauses a second time before b.jpg
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -591,7 +600,7 @@ describe('UploadForm burst limit', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2500);
+      await vi.advanceTimersByTimeAsync(10_500);
     });
     const alert = await screen.findByRole('alert');
     expect(fetchMock).toHaveBeenCalledTimes(3);
