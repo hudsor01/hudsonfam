@@ -494,11 +494,11 @@ Use a tracked, EXIF-free sample so CI and fresh clones work: `public/images/reci
 | A6 | `@@map("rateLimit")` naming (matches BA default table name) | rate limit | none functionally; adapter uses the Prisma model delegate |
 | A7 | Fresh CDN cache keys per deployment make the purge largely redundant | cache | purge is still done (D-12), no harm |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Hide empty/unpublished-only albums on `/photos` too?** D-02 covers only the sitemap. Recommendation: leave the page listing unchanged except counts/covers filtered to published; owner can decide later.
-2. **Enforce `frame-ancestors 'none'` now?** Recommended (matches XFO DENY, zero page impact); if the owner prefers strictly Report-Only, drop that one header and rely on XFO.
-3. **Throw on preview for env validation?** Recommended (surfaces misconfig before merge); confirm the Preview scope has all required names or the preview will not boot.
+1. **Hide empty/unpublished-only albums on `/photos` too?** D-02 covers only the sitemap. Recommendation: leave the page listing unchanged except counts/covers filtered to published; owner can decide later. RESOLVED: owner chose to keep listing every album on `/photos` (CONTEXT D-15); only the sitemap applies the published rule.
+2. **Enforce `frame-ancestors 'none'` now?** Recommended (matches XFO DENY, zero page impact); if the owner prefers strictly Report-Only, drop that one header and rely on XFO. RESOLVED: enforced via its own header alongside XFO DENY (plan 44-07); omitted from the Report-Only policy.
+3. **Throw on preview for env validation?** Recommended (surfaces misconfig before merge); confirm the Preview scope has all required names or the preview will not boot. RESOLVED: throw on production and preview (plan 44-06), with the owner confirming Production + Preview env scopes before the first push (plan 44-13).
 
 ## Environment Availability
 
