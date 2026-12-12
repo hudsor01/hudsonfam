@@ -1,3 +1,10 @@
+import type { Metadata } from "next";
+
+// D-05: auth pages are client components, so noindex lives on the layout.
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
+
 export default function AuthLayout({
   children,
 }: {
