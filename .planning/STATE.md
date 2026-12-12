@@ -2,15 +2,16 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: executing
-last_updated: "2026-12-12T21:50:23.673Z"
+status: ready_to_plan
+last_updated: 2026-12-12T22:13:57.870Z
 last_activity: 2026-12-12
 progress:
   total_phases: 9
   completed_phases: 3
   total_plans: 50
-  completed_plans: 49
+  completed_plans: 50
   percent: 33
+stopped_at: Phase 44 complete (16/16) — ready to discuss Phase 45
 ---
 
 # State
@@ -20,13 +21,13 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 44 — http-hardening-exposure
+**Current focus:** Phase 45 — account lifecycle & email
 
 ## Current Position
 
-Phase: 44 (http-hardening-exposure) — EXECUTING
-Plan: 16 of 16
-Status: Ready to execute
+Phase: 45
+Plan: Not started
+Status: Ready to plan
 Last activity: 2026-12-12
 
 ## What's Done
