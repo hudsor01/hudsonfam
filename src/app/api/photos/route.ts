@@ -27,6 +27,7 @@ import { sniffImageType } from "@/lib/image-sniff";
 import { parseTakenAt } from "@/lib/taken-at";
 import { checkUploadLimits } from "@/lib/upload-limits";
 import { errorSummary } from "@/lib/error-summary";
+import { uploadTextFieldsSchema } from "@/lib/schemas";
 
 /**
  * resolvePublished — v6.0 default-public behavior (VIS-01 / VIS-02)
@@ -64,6 +65,10 @@ export function resolvePublished(
  *   - title: photo title (optional)
  *   - caption: photo caption (optional)
  *   - takenAt: camera wall-clock time "YYYY-MM-DDTHH:mm:ss" (optional)
+ *
+ * Text field types and lengths are parsed (zod) right after the file check and
+ * before the collection checks; a File or over-long value returns
+ * 400 { error: UPLOAD_COPY.invalidFields, code: "invalid_fields" }.
  *
  * Limits: 4 MiB per file; the bytes must sniff as JPEG/PNG/WebP/GIF.
  *
@@ -113,12 +118,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const file = formData.get("file") as File | null;
-  const collectionId = formData.get("collectionId") as string | null;
-  const publishedRaw = formData.get("published") as string | null;
-  const title = formData.get("title") as string | null;
-  const caption = formData.get("caption") as string | null;
-  const takenAtRaw = formData.get("takenAt") as string | null;
+  const file = formData.get("file");
 
   // Validate file
   if (!file || !(file instanceof File)) {
@@ -127,6 +127,29 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+
+  // AUTHZ-07: text fields are parsed before any lookup, so a File or an
+  // over-long value never reaches Prisma.
+  const fields = uploadTextFieldsSchema.safeParse({
+    collectionId: formData.get("collectionId"),
+    published: formData.get("published"),
+    title: formData.get("title"),
+    caption: formData.get("caption"),
+    takenAt: formData.get("takenAt"),
+  });
+  if (!fields.success) {
+    return NextResponse.json(
+      { error: UPLOAD_COPY.invalidFields, code: "invalid_fields" },
+      { status: 400 }
+    );
+  }
+  const {
+    collectionId,
+    published: publishedRaw,
+    title,
+    caption,
+    takenAt: takenAtRaw,
+  } = fields.data;
 
   // Validate collectionId if provided. All checks run before the buffer read and
   // processImage so a rejected request never creates R2 objects.
