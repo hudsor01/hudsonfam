@@ -38,7 +38,7 @@ function LoginForm() {
     if (isRateLimitedError(result?.error)) setAlert(AUTH_COPY.rateLimited);
   }
 
-  async function handleEmailSignIn(e: React.FormEvent) {
+  async function handleEmailSignIn(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setAlert(null);
     setError("");
