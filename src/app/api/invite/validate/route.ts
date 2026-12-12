@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { classifyInvite } from "@/lib/invite";
+import { inviteTokenSchema } from "@/lib/schemas";
 
 /**
  * Read-only invite check. Delegates to classifyInvite so it agrees with
@@ -11,6 +12,10 @@ export async function GET(request: NextRequest) {
 
   if (!token) {
     return NextResponse.json({ valid: false, error: "No token provided" });
+  }
+
+  if (!inviteTokenSchema.safeParse(token).success) {
+    return NextResponse.json({ valid: false, error: "Invalid invite token" });
   }
 
   const state = await classifyInvite(token);
