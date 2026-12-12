@@ -45,4 +45,12 @@ Owner env/push: "push". The owner was asked to confirm that all 8 required names
 
 ## Task 3: Push, PR, CI, preview
 
-(pending)
+- Pushed `phase/44-http-hardening-exposure` as a new ref, head `300e447da34b2a3a75982eca051f86bd44ed3fc6`.
+- PR: #32 (`phase/44-http-hardening-exposure` → `main`). The PR body scan for emails, `cloudflarestorage` and IPv4 addresses found 0 hits.
+- Checks:
+  - CI `lint · typecheck · test` passed in 48s (run 49026476839).
+  - Vercel passed.
+- Preview: deployment 8502085873, `https://hudsonfam-m5q0fgyr0-hudson-dev.vercel.app` (state success).
+- The preview booted, so the env validation passed in the Preview scope.
+
+## Self-Check: PASSED
