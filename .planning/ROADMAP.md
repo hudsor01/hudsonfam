@@ -430,7 +430,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 44-06-PLAN.md — Boot-time zod env validation (instrumentation register, names only); local next build
+- [x] 44-06-PLAN.md — Boot-time zod env validation (instrumentation register, names only); local next build
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -566,7 +566,7 @@ Plans:
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
-| 44. HTTP Hardening & Exposure | 5/16 | In Progress|  |
+| 44. HTTP Hardening & Exposure | 6/16 | In Progress|  |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
