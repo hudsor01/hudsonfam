@@ -31,8 +31,22 @@ describe('page titles do not repeat the site name (root title.template)', () => 
   it('album generateMetadata returns the album title without the site suffix', async () => {
     const meta = await albumMetadata({ params: Promise.resolve({ album: 'dads-trips-to-japan' }) });
 
-    expect(meta.title).toBe('Dads Trips To Japan | Photos');
+    expect(meta.title).toBe('Dads Trips To Japan');
     expect(meta.title).not.toMatch(SITE_SUFFIX);
+  });
+
+  it('no child route metadata title string contains a " | " section suffix (D-06)', () => {
+    const offenders = routeFiles(APP_DIR)
+      .filter((file) => file !== ROOT_LAYOUT)
+      .flatMap((file) => {
+        const source = fs.readFileSync(file, 'utf8');
+        return [...source.matchAll(/\btitle:\s*(["'`])((?:(?!\1).)*)\1/g)]
+          .map((m) => m[2])
+          .filter((title) => title.includes(' | '))
+          .map((title) => `${path.relative(process.cwd(), file)}: ${title}`);
+      });
+
+    expect(offenders).toEqual([]);
   });
 
   it('no child route metadata title string ends with the site name', () => {

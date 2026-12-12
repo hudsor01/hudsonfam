@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getPublicAlbumBySlug } from "@/lib/photo-queries";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -22,14 +23,16 @@ interface AlbumPageProps {
  * under Cache Components. The slug-derived title for 404s is an acceptable cost
  * (404 pages are noindex anyway) to keep this route prerenderable.
  */
-export async function generateMetadata({ params }: AlbumPageProps) {
+export async function generateMetadata({
+  params,
+}: AlbumPageProps): Promise<Metadata> {
   const { album: slug } = await params;
   const title = slug
     .split("-")
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(" ");
   return {
-    title: `${title} | Photos`,
+    title,
     description: `Photo album: ${title}`,
   };
 }

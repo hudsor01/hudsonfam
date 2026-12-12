@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     `${frontmatter.title}, from Grandma Hudson's Recipes.`;
 
   return {
-    title: `${frontmatter.title} | Grandma Hudson's Recipes`,
+    title: frontmatter.title,
     description,
     openGraph: {
       title: frontmatter.title,

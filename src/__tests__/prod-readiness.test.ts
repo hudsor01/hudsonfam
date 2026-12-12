@@ -370,7 +370,7 @@ describe('Integration -- Page Rendering', () => {
       path.join(process.cwd(), 'src', 'app', 'robots.ts'),
       'utf-8'
     );
-    expect(robotsFile).toContain('allow: "/"');
+    expect(robotsFile).toContain('allow: ["/", "/api/images/"]');
   });
 
   it('robots.txt includes sitemap URL', async () => {
