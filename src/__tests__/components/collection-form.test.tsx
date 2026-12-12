@@ -13,10 +13,14 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, redirect }));
 const collectionActions = vi.hoisted(() => ({ createCollection: vi.fn() }));
 vi.mock('@/lib/collection-actions', () => collectionActions);
 
+// The page now awaits connection() and its own requireRole (AUTHZ-07).
+vi.mock('next/server', () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('@/lib/session', () => ({ requireRole: vi.fn().mockResolvedValue({}) }));
+
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { CollectionForm } from '@/app/(dashboard)/dashboard/photos/albums/collection-form';
 import NewCollectionPage from '@/app/(dashboard)/dashboard/photos/albums/new/page';
-import { PERMISSION_DENIED_MESSAGE } from '@/lib/action-result';
+import { PERMISSION_DENIED_MESSAGE, ACTION_FALLBACK_MESSAGE } from '@/lib/action-result';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -41,7 +45,7 @@ describe('CollectionForm create', () => {
     expect(action).toHaveBeenCalledWith({ title: 'Summer 2026', description: undefined });
     expect(router.push).toHaveBeenCalledWith('/dashboard/photos/albums');
     expect(toast.error).not.toHaveBeenCalled();
-    expect(screen.queryByText('Something went wrong')).toBeNull();
+    expect(screen.queryByText(ACTION_FALLBACK_MESSAGE)).toBeNull();
   });
 
   it('shows mapped copy, no success toast and no navigation when the action returns an error code', async () => {
@@ -60,7 +64,7 @@ describe('CollectionForm create', () => {
     render(<CollectionForm action={action} successHref="/dashboard/photos/albums" />);
     submitWithTitle('Summer 2026');
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Something went wrong'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
     expect(toast.success).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -97,7 +101,7 @@ describe('NewCollectionPage create action', () => {
   // form would report as "Something went wrong" after a successful create.
   it('returns the ok result instead of redirecting, and hands navigation to the form', async () => {
     collectionActions.createCollection.mockResolvedValue({ ok: true });
-    const form = findCollectionForm(NewCollectionPage());
+    const form = findCollectionForm(await NewCollectionPage());
     expect(form).not.toBeNull();
     expect(form!.props.successHref).toBe('/dashboard/photos/albums');
 
@@ -108,7 +112,7 @@ describe('NewCollectionPage create action', () => {
 
   it('passes an error result through unchanged', async () => {
     collectionActions.createCollection.mockResolvedValue({ ok: false, error: 'TITLE_REQUIRED' });
-    const form = findCollectionForm(NewCollectionPage());
+    const form = findCollectionForm(await NewCollectionPage());
     const result = await form!.props.action({ title: ' ' });
     expect(result).toEqual({ ok: false, error: 'TITLE_REQUIRED' });
     expect(redirect).not.toHaveBeenCalled();

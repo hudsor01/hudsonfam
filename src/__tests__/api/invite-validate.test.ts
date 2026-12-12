@@ -26,6 +26,13 @@ describe('GET /api/invite/validate', () => {
     expect(body.error).toBe('No token provided');
   });
 
+  it('answers a 129-char token like an invalid one without a DB lookup', async () => {
+    const response = await GET(createRequest({ token: 'a'.repeat(129) }));
+
+    expect(await response.json()).toEqual({ valid: false, error: 'Invalid invite token' });
+    expect(prismaMock.inviteToken.findUnique).not.toHaveBeenCalled();
+  });
+
   it('returns { valid: false } for invalid token', async () => {
     prismaMock.inviteToken.findUnique.mockResolvedValue(null);
 

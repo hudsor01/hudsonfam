@@ -2,12 +2,15 @@ import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/lib/prisma";
 import { connection } from "next/server";
+import { requireRole } from "@/lib/session";
 import { Card } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { CollapsibleCard } from "@/components/dashboard/collapsible-card";
 
 export default async function DashboardPage() {
   await connection();
+  // AUTHZ-07: own check; the layout's check runs inside Suspense, concurrently with this page.
+  await requireRole(["owner", "admin", "member"]);
   const [photoCount, collectionCount] = await Promise.all([
     prisma.photo.count(),
     prisma.collection.count({ where: { kind: "album" } }),

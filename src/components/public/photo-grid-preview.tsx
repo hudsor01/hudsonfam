@@ -1,13 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 
-interface Photo {
-  id: string;
-  thumbnailPath: string;
-}
+import type { PublicPhoto } from "@/lib/public-photo";
 
 interface PhotoGridPreviewProps {
-  photos: Photo[];
+  photos: PublicPhoto[];
 }
 
 export function PhotoGridPreview({ photos }: PhotoGridPreviewProps) {

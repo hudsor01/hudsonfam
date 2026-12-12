@@ -151,6 +151,17 @@ describe('classifyResponse', () => {
     expect(await classifyResponse(json({ error: 'bad' }, 400))).toEqual({ ok: false, reason: 'unreadable' });
   });
 
+  it('400 with code invalid_fields -> invalid_fields', async () => {
+    expect(
+      await classifyResponse(json({ error: UPLOAD_COPY.invalidFields, code: 'invalid_fields' }, 400)),
+    ).toEqual({ ok: false, reason: 'invalid_fields' });
+  });
+
+  it('400 non-JSON -> unreadable', async () => {
+    const res = new Response('bad', { status: 400, headers: { 'content-type': 'text/plain' } });
+    expect(await classifyResponse(res)).toEqual({ ok: false, reason: 'unreadable' });
+  });
+
   it.each([401, 403, 404, 409])('%i with error -> passthrough', async (status) => {
     expect(await classifyResponse(json({ error: 'Nope here' }, status))).toEqual({
       ok: false,
@@ -178,6 +189,7 @@ describe('reasonCopy', () => {
   const cases: [FailReason, string][] = [
     ['too_large', UPLOAD_COPY.tooLarge],
     ['unreadable', UPLOAD_COPY.unreadable],
+    ['invalid_fields', UPLOAD_COPY.invalidFields],
     ['heic', UPLOAD_COPY.heic],
     ['daily_limit', UPLOAD_COPY.dailyLimit],
     ['burst_limit', UPLOAD_COPY.burstLimit],

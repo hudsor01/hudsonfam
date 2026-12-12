@@ -1,0 +1,2 @@
+# Preload a virtual empty `server-only` module for Bun scripts (44-01)
+preload = ["./scripts/bun-server-only-stub.ts"]

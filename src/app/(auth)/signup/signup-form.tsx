@@ -4,9 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import {
+  AUTH_COPY,
   INVITE_REFUSAL_CODES,
   SIGNUP_ALERT_CODES,
   getAuthErrorMessage,
+  isRateLimitedError,
   normalizeAuthErrorCode,
 } from "@/lib/auth-errors";
 import { AuthAlert } from "../auth-alert";
@@ -83,7 +85,8 @@ export function SignupForm({
     // Success navigates away; only a failed redirect start lands here.
     if (result?.error) {
       setLoading(false);
-      setError(SIGN_UP_FAILED);
+      if (isRateLimitedError(result.error)) setAlert(AUTH_COPY.rateLimited);
+      else setError(SIGN_UP_FAILED);
     }
   }
 
@@ -99,7 +102,8 @@ export function SignupForm({
     const result = await authClient.signUp.email({ name, email, password });
     setLoading(false);
     if (result.error) {
-      showAuthError(result.error.code);
+      if (isRateLimitedError(result.error)) setAlert(AUTH_COPY.rateLimited);
+      else showAuthError(result.error.code);
     } else {
       router.push("/dashboard");
     }

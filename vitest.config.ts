@@ -11,11 +11,13 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     alias: {
       '@': path.resolve(__dirname, './src'),
+      'server-only': path.resolve(__dirname, './src/__tests__/mocks/server-only.ts'),
     },
   },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      'server-only': path.resolve(__dirname, './src/__tests__/mocks/server-only.ts'),
     },
   },
 });

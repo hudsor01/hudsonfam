@@ -44,6 +44,9 @@ const fakeSession = {
   session: { id: 'session-1', token: 'token' },
 };
 
+const INVALID_INPUT = { ok: false, error: 'INVALID_INPUT' };
+const prismaErr = (code: string) => Object.assign(new Error(code), { code });
+
 function makeFormData(data: Record<string, string>): FormData {
   const fd = new FormData();
   for (const [key, value] of Object.entries(data)) {
@@ -264,6 +267,9 @@ describe('dashboard-actions', () => {
 
       expect(errorSpy.mock.calls[0][0]).toContain('R2 cleanup failed');
       expect(errorSpy.mock.calls[0][1]).toMatchObject({ id: 'photo-1' });
+      // A summary, never the raw error object (IN-06).
+      expect(errorSpy.mock.calls[0][2]).not.toBeInstanceOf(Error);
+      expect(errorSpy.mock.calls[0][2]).toMatchObject({ name: 'Error', message: 'r2 down' });
       expect(mockRevalidatePath).toHaveBeenCalledTimes(2);
       errorSpy.mockRestore();
     });
@@ -372,11 +378,100 @@ describe('dashboard-actions', () => {
   });
 
   describe('deleteInvite', () => {
-    it('deletes invite (owner only)', async () => {
-      await deleteInvite('invite-1');
+    it('deletes invite (owner only) and returns ok', async () => {
+      expect(await deleteInvite('invite-1')).toEqual({ ok: true });
 
       expect(mockRequireRole).toHaveBeenCalledWith(['owner']);
       expect(prismaMock.inviteToken.delete).toHaveBeenCalledWith({ where: { id: 'invite-1' } });
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/members');
+    });
+
+    it('returns NOT_FOUND on P2025', async () => {
+      prismaMock.inviteToken.delete.mockRejectedValue(prismaErr('P2025'));
+      expect(await deleteInvite('gone')).toEqual({ ok: false, error: 'NOT_FOUND' });
+    });
+  });
+
+  // --------------- AUTHZ-07 validation and typed errors ---------------
+
+  describe('AUTHZ-07 id validation', () => {
+    const badIds: unknown[] = [123, '', 'x'.repeat(65), null, undefined, {}];
+
+    it.each(badIds)('rejects id %j with INVALID_INPUT and no prisma call', async (bad) => {
+      const id = bad as string;
+      expect(await updateUserRole(id, 'member')).toEqual(INVALID_INPUT);
+      expect(await banUser(id, 'x')).toEqual(INVALID_INPUT);
+      expect(await unbanUser(id)).toEqual(INVALID_INPUT);
+      expect(await deletePhoto(id)).toEqual(INVALID_INPUT);
+      expect(await deleteInvite(id)).toEqual(INVALID_INPUT);
+      expect(mockRequireRole).toHaveBeenCalled();
+      expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+      expect(prismaMock.photo.findUnique).not.toHaveBeenCalled();
+      expect(prismaMock.inviteToken.delete).not.toHaveBeenCalled();
+      expectNoMemberWrite();
+    });
+
+    it('banUser rejects a non-string reason', async () => {
+      expect(await banUser('target-1', 5 as unknown as string)).toEqual(INVALID_INPUT);
+      expectNoMemberWrite();
+    });
+  });
+
+  describe('AUTHZ-07 banUser reason', () => {
+    it('501-char reason returns FIELD_TOO_LONG', async () => {
+      expect(await banUser('target-1', 'r'.repeat(501))).toEqual({
+        ok: false,
+        error: 'FIELD_TOO_LONG',
+      });
+      expectNoMemberWrite();
+    });
+
+    it('trims the reason before storing', async () => {
+      expect(await banUser('target-1', '  ok  ')).toEqual({ ok: true });
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: 'target-1' },
+        data: { banned: true, banReason: 'ok' },
+      });
+    });
+
+    it('whitespace-only reason stores null', async () => {
+      await banUser('target-1', '   ');
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: 'target-1' },
+        data: { banned: true, banReason: null },
+      });
+    });
+  });
+
+  describe('AUTHZ-07 P2025 -> NOT_FOUND', () => {
+    it('updateUserRole and banUser (transaction)', async () => {
+      prismaMock.$transaction.mockRejectedValue(prismaErr('P2025'));
+      expect(await updateUserRole('target-1', 'admin')).toEqual({ ok: false, error: 'NOT_FOUND' });
+      expect(await banUser('target-1', 'x')).toEqual({ ok: false, error: 'NOT_FOUND' });
+    });
+
+    it('unbanUser (update)', async () => {
+      prismaMock.user.update.mockRejectedValue(prismaErr('P2025'));
+      expect(await unbanUser('target-1')).toEqual({ ok: false, error: 'NOT_FOUND' });
+    });
+
+    it('unmapped Prisma errors still throw', async () => {
+      prismaMock.user.update.mockRejectedValue(prismaErr('P1001'));
+      await expect(unbanUser('target-1')).rejects.toThrow('P1001');
+    });
+  });
+
+  describe('AUTHZ-07 createInvite input shape', () => {
+    it('a non-FormData argument returns INVALID_INPUT', async () => {
+      expect(await createInvite({ email: 'a@b.co' } as unknown as FormData)).toEqual(INVALID_INPUT);
+      expect(prismaMock.inviteToken.create).not.toHaveBeenCalled();
+    });
+
+    it('a File email returns INVITE_EMAIL_INVALID', async () => {
+      const fd = new FormData();
+      fd.append('email', new File(['x'], 'a.txt'));
+      expect(await createInvite(fd)).toEqual({ ok: false, error: 'INVITE_EMAIL_INVALID' });
+      expect(prismaMock.inviteToken.create).not.toHaveBeenCalled();
     });
   });
 

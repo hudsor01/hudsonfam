@@ -37,8 +37,8 @@ detail page — clear them before publishing.
 Designed for digitizing hundreds of pages, then typing them up over time. You
 do step 1; the assistant does the transcription interactively.
 
-1. **Photograph the pages** and drop them in `public/images/recipes/_inbox/`,
-   in page order.
+1. **Photograph the pages** and drop them in `recipes-inbox/` at the repo root
+   (gitignored, never deployed), in page order.
 2. **Rename each photo to its page** — `p<NN>-<section>.jpeg` (book page number
    + section) — so the original is identifiable at a glance instead of
    `IMG_2701.jpeg`. The book puts several recipes on one page, so each photo
@@ -63,10 +63,14 @@ Optional helper: `bun run scaffold:recipe <slug>` writes a skeleton draft
 The page photos are the **input for typing**, never website content:
 
 - Keep them named `p<NN>-<section>.jpeg` so the source page is easy to find later.
-- They live in `public/images/recipes/_pages/` (and `_inbox/` while pending).
+- They live in `public/images/recipes/_pages/` once renamed; raw photos wait in
+  the gitignored `recipes-inbox/` folder.
+- Anything copied into `public/` must carry no EXIF metadata (camera, GPS,
+  timestamps); `src/__tests__/lib/public-exif.test.ts` fails otherwise.
+  Re-encoding with `bun scripts/optimize-scan.ts` strips it.
 - The optional `scans` frontmatter field just records which source page a recipe
   came from — it is **not displayed** anywhere. Provenance only.
-- `bun run optimize:scan <slug>` downscales a folder of photos to ≤2000px if you
+- `bun scripts/optimize-scan.ts <slug>` downscales a folder of photos to ≤2000px if you
   want smaller source files; optional.
 
 ## Frontmatter reference

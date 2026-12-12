@@ -35,9 +35,14 @@ describe('GET /api/images/placeholder/[id] (SEC-01)', () => {
     const res = await get('abc');
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(res.headers.get('Content-Security-Policy')).toBe(
-      "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox"
     );
-    expect(res.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
+    expect(res.headers.get('Vercel-CDN-Cache-Control')).toBe('public, max-age=3300');
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+    for (const [, value] of res.headers.entries()) {
+      expect(value).not.toContain('immutable');
+    }
   });
 
   it('returns byte-identical output for different ids', async () => {

@@ -85,6 +85,7 @@ export function isHeicLike(file: { name: string; type: string }): boolean {
 export type FailReason =
   | "too_large"
   | "unreadable"
+  | "invalid_fields"
   | "heic"
   | "daily_limit"
   | "burst_limit"
@@ -99,6 +100,8 @@ export function reasonCopy(reason: FailReason): string {
       return UPLOAD_COPY.tooLarge;
     case "unreadable":
       return UPLOAD_COPY.unreadable;
+    case "invalid_fields":
+      return UPLOAD_COPY.invalidFields;
     case "heic":
       return UPLOAD_COPY.heic;
     case "daily_limit":
@@ -156,7 +159,13 @@ export async function classifyResponse(res: Response): Promise<UploadOutcome> {
     return { ok: false, reason: "server" };
   }
 
-  if (res.status === 400) return { ok: false, reason: "unreadable" };
+  if (res.status === 400) {
+    const body = await safeJson(res);
+    if (body?.code === "invalid_fields") {
+      return { ok: false, reason: "invalid_fields" };
+    }
+    return { ok: false, reason: "unreadable" };
+  }
 
   if (res.status >= 400 && res.status < 500) {
     const body = await safeJson(res);

@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+import { requireRole } from "@/lib/session";
 import { SectionHeader } from "@/components/ui/section-header";
 import { DashboardBreadcrumbs } from "@/components/dashboard/breadcrumbs";
 import { CollectionForm } from "../collection-form";
@@ -6,7 +8,11 @@ import type { ActionResult } from "@/lib/action-result";
 
 const COLLECTIONS_HREF = "/dashboard/photos/albums";
 
-export default function NewCollectionPage() {
+export default async function NewCollectionPage() {
+  await connection();
+  // AUTHZ-07: own check; the layout's check runs inside Suspense, concurrently with this page.
+  await requireRole(["owner", "admin", "member"]);
+
   async function handleCreate(input: {
     title: string;
     description?: string;

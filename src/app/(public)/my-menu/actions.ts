@@ -1,6 +1,7 @@
 "use server";
 
 import { getRecipeBySlug } from "@/lib/recipes";
+import { menuSlugsSchema } from "@/lib/schemas";
 
 /**
  * Slim recipe shape for the printable menu — just what a cook needs on paper.
@@ -26,7 +27,10 @@ export interface MenuRecipe {
  * are dropped. Order follows the input.
  */
 export async function getMenuRecipes(slugs: string[]): Promise<MenuRecipe[]> {
-  const unique = Array.from(new Set(slugs)).slice(0, 200);
+  const parsed = menuSlugsSchema.safeParse(slugs);
+  if (!parsed.success) return [];
+
+  const unique = Array.from(new Set(parsed.data)).slice(0, 200);
   const resolved = await Promise.all(unique.map((s) => getRecipeBySlug(s)));
 
   const bySlug = new Map<string, MenuRecipe>();

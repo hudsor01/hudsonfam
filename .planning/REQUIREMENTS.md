@@ -19,18 +19,18 @@
 - [x] **AUTHZ-04**: Only the owner can add, remove or reorder photos in surface collections (memorial, featured). This applies to server actions and to the upload route. Uploading into Featured respects the 9-photo cap. Members see no owner-only controls, and surface collections are labelled by their own name. _(audit SEC-04)_
 - [x] **AUTHZ-05**: Role changes accept only valid roles (`owner`/`admin`/`member`) and can't target the owner or the acting user. _(audit SEC-05)_
 - [x] **AUTHZ-06**: Banning or demoting a user immediately revokes their existing sessions, and `requireRole` rejects banned users. _(audit SEC-05)_
-- [ ] **AUTHZ-07**: Every owner-only dashboard page and query runs its own role check, not just the layout's. Server actions and the upload route validate input on the server with zod and return readable errors instead of generic production-redacted throws. _(audit SEC-07)_
-- [ ] **AUTHZ-08**: Server-only modules (`prisma`, `images`, `auth`) are guarded with `server-only`. Required env vars are validated at boot. Better Auth rate limiting uses database storage, which works on serverless. Unused Google OAuth access, refresh and ID tokens are no longer stored in plaintext. _(audit SEC-07)_
+- [x] **AUTHZ-07**: Every owner-only dashboard page and query runs its own role check, not just the layout's. Server actions and the upload route validate input on the server with zod and return readable errors instead of generic production-redacted throws. _(audit SEC-07)_
+- [x] **AUTHZ-08**: Server-only modules (`prisma`, `images`, `auth`) are guarded with `server-only`. Required env vars are validated at boot. Better Auth rate limiting uses database storage, which works on serverless. Unused Google OAuth access, refresh and ID tokens are no longer stored in plaintext. _(audit SEC-07)_
 
 ### Data Exposure & HTTP Hardening — SEC
 
 - [x] **SEC-01**: `/api/images/placeholder/[id]` can't reflect attacker-controlled markup. A request with a `<script>` payload returns safe output, and the response carries `X-Content-Type-Options: nosniff` and a restrictive CSP. _(audit SEC-02)_
-- [ ] **SEC-02**: Photo responses that require auth are sent `private, no-store` with no CDN cache header. Public photo responses aren't `immutable`, so delete and unpublish take effect within a bounded time. _(audit SEC-08)_
-- [ ] **SEC-03**: Every public photo query filters `published: true`. Public client components receive only the fields they render: no user IDs and no R2 object keys. _(audit SEC-08)_
-- [ ] **SEC-04**: Every response carries `X-Content-Type-Options`, `X-Frame-Options: DENY` / `frame-ancestors 'none'`, `Referrer-Policy` and `Permissions-Policy`. A site-wide CSP runs in Report-Only mode with no violations on the main pages, and the dormant `src/proxy.ts` is either deleted or wired up deliberately. _(audit SEC-09)_
+- [x] **SEC-02**: Photo responses that require auth are sent `private, no-store` with no CDN cache header. Public photo responses aren't `immutable`, so delete and unpublish take effect within a bounded time. _(audit SEC-08)_
+- [x] **SEC-03**: Every public photo query filters `published: true`. Public client components receive only the fields they render: no user IDs and no R2 object keys. _(audit SEC-08)_
+- [x] **SEC-04**: Every response carries `X-Content-Type-Options`, `X-Frame-Options: DENY` / `frame-ancestors 'none'`, `Referrer-Policy` and `Permissions-Policy`. A site-wide CSP runs in Report-Only mode with no violations on the main pages, and the dormant `src/proxy.ts` is either deleted or wired up deliberately. _(audit SEC-09)_
 - [x] **SEC-05**: The `/_next/image` optimizer is disabled (`images.unoptimized`, with no `remotePatterns` or `formats`), and every photo still renders. _(audit SEC-10)_
-- [ ] **SEC-06**: The raw recipe-source photos are no longer served from `public/`, and no public asset carries EXIF or location metadata. _(audit SEC-11)_
-- [ ] **SEC-07**: Search indexing of family photo pages follows the owner's decision, and robots and sitemap reflect it. Auth and utility pages are `noindex`, and page titles don't repeat the site name. _(audit PRIV-01, QA-07)_
+- [x] **SEC-06**: The raw recipe-source photos are no longer served from `public/`, and no public asset carries EXIF or location metadata. _(audit SEC-11)_
+- [x] **SEC-07**: Search indexing of family photo pages follows the owner's decision, and robots and sitemap reflect it. Auth and utility pages are `noindex`, and page titles don't repeat the site name. _(audit PRIV-01, QA-07)_
 
 ### Dependencies & Supply Chain — DEPS
 
@@ -54,12 +54,12 @@
 
 ### Upload Pipeline — UPL
 
-- [ ] **UPL-01**: A family member can upload a 12 MB phone JPEG and a photo taken on an iPhone (HEIC source) from the dashboard, and both succeed. The browser resizes and re-encodes to about 2400px before upload, the server no longer accepts HEIC/HEIF, and an oversized request shows a clear message instead of "Upload failed". _(audit UPL-01)_
-- [ ] **UPL-02**: The upload route rejects files whose magic bytes aren't JPEG, PNG, WebP or GIF, whatever type the client declares. sharp runs with an input-pixel limit, and each upload decodes the full-resolution input once. _(audit UPL-02)_
-- [ ] **UPL-03**: Uploads are rate-limited per user and capped per user per day, and going over returns a clear error. _(audit UPL-02)_
-- [ ] **UPL-04**: Uploaded photos record their EXIF capture date (`takenAt`) using a defined timezone rule, which closes the old WR-04 timezone issue. _(audit UPL-03)_
-- [ ] **UPL-05**: Upload and delete are atomic. A failure leaves no orphaned R2 objects or DB rows, and deleting a photo used as an album cover clears `coverPhotoId` through a foreign key. _(audit UPL-04)_
-- [ ] **UPL-06**: The upload preview creates one blob URL per file and revokes it on cleanup. _(audit UPL-05)_
+- [x] **UPL-01**: A family member can upload a 12 MB phone JPEG and a photo taken on an iPhone (HEIC source) from the dashboard, and both succeed. The browser resizes and re-encodes to about 2400px before upload, the server no longer accepts HEIC/HEIF, and an oversized request shows a clear message instead of "Upload failed". _(audit UPL-01)_
+- [x] **UPL-02**: The upload route rejects files whose magic bytes aren't JPEG, PNG, WebP or GIF, whatever type the client declares. sharp runs with an input-pixel limit, and each upload decodes the full-resolution input once. _(audit UPL-02)_
+- [x] **UPL-03**: Uploads are rate-limited per user and capped per user per day, and going over returns a clear error. _(audit UPL-02)_
+- [x] **UPL-04**: Uploaded photos record their EXIF capture date (`takenAt`) using a defined timezone rule, which closes the old WR-04 timezone issue. _(audit UPL-03)_
+- [x] **UPL-05**: Upload and delete are atomic. A failure leaves no orphaned R2 objects or DB rows, and deleting a photo used as an album cover clears `coverPhotoId` through a foreign key. _(audit UPL-04)_
+- [x] **UPL-06**: The upload preview creates one blob URL per file and revokes it on cleanup. _(audit UPL-05)_
 
 ### Account Lifecycle — ACCT
 
@@ -128,19 +128,19 @@ Deferred — tracked, not in this milestone.
 | DEPS-04 | Phase 42 | Complete |
 | DEPS-05 | Phase 42 | Complete |
 | SEC-05 | Phase 42 | Complete |
-| UPL-01 | Phase 43 | Pending |
-| UPL-02 | Phase 43 | Pending |
-| UPL-03 | Phase 43 | Pending |
-| UPL-04 | Phase 43 | Pending |
-| UPL-05 | Phase 43 | Pending |
-| UPL-06 | Phase 43 | Pending |
-| SEC-02 | Phase 44 | Pending |
-| SEC-03 | Phase 44 | Pending |
-| SEC-04 | Phase 44 | Pending |
-| SEC-06 | Phase 44 | Pending |
-| SEC-07 | Phase 44 | Pending |
-| AUTHZ-07 | Phase 44 | Pending |
-| AUTHZ-08 | Phase 44 | Pending |
+| UPL-01 | Phase 43 | Complete |
+| UPL-02 | Phase 43 | Complete |
+| UPL-03 | Phase 43 | Complete |
+| UPL-04 | Phase 43 | Complete |
+| UPL-05 | Phase 43 | Complete |
+| UPL-06 | Phase 43 | Complete |
+| SEC-02 | Phase 44 | Complete |
+| SEC-03 | Phase 44 | Complete |
+| SEC-04 | Phase 44 | Complete |
+| SEC-06 | Phase 44 | Complete |
+| SEC-07 | Phase 44 | Complete |
+| AUTHZ-07 | Phase 44 | Complete |
+| AUTHZ-08 | Phase 44 | Complete |
 | ACCT-01 | Phase 45 | Pending |
 | ACCT-02 | Phase 45 | Pending |
 | ACCT-03 | Phase 45 | Pending |

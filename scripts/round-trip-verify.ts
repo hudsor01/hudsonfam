@@ -21,7 +21,8 @@
  * Usage: bun run scripts/round-trip-verify.ts
  */
 
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
+import { fileURLToPath } from "url";
 import { randomUUID } from "crypto";
 import {
   S3Client,
@@ -36,11 +37,17 @@ const TEST_ALBUM_ID = "test-roundtrip";
 // Resolve the sample image relative to THIS script (not the process CWD) so the
 // verifier works regardless of the directory it is invoked from.
 const SAMPLE_IMAGE = new URL(
-  "../public/images/recipes/_inbox/IMG_2716.jpeg",
+  "../public/images/recipes/_pages/p23-fruit-beverages.jpeg",
   import.meta.url
 );
 
 async function main() {
+  if (!existsSync(fileURLToPath(SAMPLE_IMAGE))) {
+    console.error(
+      "Round-trip verify: sample image not found at public/images/recipes/_pages/p23-fruit-beverages.jpeg"
+    );
+    process.exit(1);
+  }
   console.log(`Round-trip verify — test photoId: ${TEST_PHOTO_ID}`);
 
   // ── Step 1: processImage → PutObjects 3 keys to R2 ─────────────────────────

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { cache } from "react";
-import prisma from "@/lib/prisma";
+import { getPublicMemorialPhotos } from "@/lib/photo-queries";
 import { connection } from "next/server";
 import { Metadata } from "next";
 import Link from "next/link";
@@ -27,21 +27,15 @@ function safeJsonLd(data: unknown): string {
 
 // cache() dedupes the query across generateMetadata() and the page render
 // within a single request. The first photo is the hero portrait.
-const getMemorialPhotos = cache(async () =>
-  prisma.collectionPhoto.findMany({
-    where: { collection: { slug: "memorial" } },
-    include: { photo: true },
-    orderBy: { sortOrder: "asc" },
-  })
-);
+const getMemorialPhotos = cache(getPublicMemorialPhotos);
 
 export async function generateMetadata(): Promise<Metadata> {
   const photos = await getMemorialPhotos();
-  const firstCp = photos[0];
-  const ogImage = firstCp
+  const firstPhoto = photos[0];
+  const ogImage = firstPhoto
     ? {
-        url: toAbsoluteUrl(`/api/images/${firstCp.photo.id}?size=medium`),
-        alt: firstCp.caption ?? firstCp.photo.caption ?? "In loving memory of Richard Hudson Sr.",
+        url: toAbsoluteUrl(`/api/images/${firstPhoto.id}?size=medium`),
+        alt: firstPhoto.caption ?? "In loving memory of Richard Hudson Sr.",
       }
     : undefined;
 
@@ -190,7 +184,7 @@ export default async function RichardHudsonSrMemorialPage() {
             {/* Portrait — full photo, no crop */}
             <div className="relative w-full max-w-[320px] sm:max-w-none mx-auto aspect-[3/4] rounded-2xl overflow-hidden shadow-portrait ring-1 ring-border/60">
               <Image
-                src={`/api/images/${heroPhoto.photo.id}?size=medium`}
+                src={`/api/images/${heroPhoto.id}?size=medium`}
                 alt="Richard Hudson Sr."
                 fill
                 priority

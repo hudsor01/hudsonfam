@@ -1,3 +1,4 @@
+import "server-only";
 import sharp, { type Sharp, type OutputInfo } from "sharp";
 import {
   S3Client,

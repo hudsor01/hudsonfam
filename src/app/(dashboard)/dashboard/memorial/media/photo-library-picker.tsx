@@ -4,7 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
 import { addPhotoToCollection } from "@/lib/collection-actions";
-import { actionErrorMessage } from "@/lib/action-result";
+import { actionErrorMessage, ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
 
 type LibraryPhoto = {
   id: string;
@@ -36,13 +36,13 @@ export function PhotoLibraryPicker({
     try {
       const result = await addPhotoToCollection(collectionId, photoId);
       if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, "Failed to add photo"));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       setAdded((prev) => new Set(prev).add(photoId));
       toast.success(`Photo added to ${label}`);
     } catch {
-      toast.error("Failed to add photo");
+      toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
       setAdding(null);
     }

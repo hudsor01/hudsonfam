@@ -1,5 +1,27 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
+
+// Static CSP, no nonce: nonces force dynamic rendering, which is incompatible
+// with PPR / cacheComponents. Report-Only with console reporting only (no
+// report endpoint); enforcement is a later step. frame-ancestors is not
+// allowed in a report-only policy (Chrome logs an error), so it is enforced by
+// its own header below. HSTS is Vercel's default on the custom domain, so it
+// is deliberately not set here.
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+  "media-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   // Transpile MDX package for server components
   transpilePackages: ["next-mdx-remote"],
@@ -34,6 +56,30 @@ const nextConfig: NextConfig = {
         source: "/family",
         destination: "/",
         permanent: true,
+      },
+    ];
+  },
+
+  // Site-wide security headers (SEC-04, D-13)
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value:
+              "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
+          },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          {
+            key: "Content-Security-Policy-Report-Only",
+            value: CSP_REPORT_ONLY,
+          },
+        ],
       },
     ];
   },

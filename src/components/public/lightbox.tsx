@@ -3,18 +3,10 @@
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 
-interface LightboxPhoto {
-  id: string;
-  title: string | null;
-  caption: string | null;
-  thumbnailPath: string;
-  originalPath: string;
-  width: number;
-  height: number;
-}
+import type { PublicPhoto } from "@/lib/public-photo";
 
 interface LightboxProps {
-  photos: LightboxPhoto[];
+  photos: PublicPhoto[];
   initialIndex: number;
   onClose: () => void;
 }

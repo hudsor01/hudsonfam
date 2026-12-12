@@ -40,6 +40,7 @@ vi.mock('@/components/ui/select', () => {
 
 import { MemberActions } from '@/app/(dashboard)/dashboard/members/member-actions';
 import { InviteForm } from '@/app/(dashboard)/dashboard/members/invite-form';
+import { ACTION_FALLBACK_MESSAGE } from '@/lib/action-result';
 
 function renderMember(props: Partial<React.ComponentProps<typeof MemberActions>> = {}) {
   return render(
@@ -100,7 +101,7 @@ describe('MemberActions', () => {
     renderMember();
     await confirmBan();
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to ban user'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
     expect(toast.error).not.toHaveBeenCalledWith('secret internal detail');
   });
 
@@ -124,12 +125,12 @@ describe('MemberActions', () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it('uses the unban fallback for an uncopied code', async () => {
-    actions.unbanUser.mockResolvedValue({ ok: false, error: 'NOT_FOUND' });
+  it('uses the unban fallback for an unknown code', async () => {
+    actions.unbanUser.mockResolvedValue({ ok: false, error: 'SOMETHING_ELSE' });
     renderMember({ isBanned: true });
     fireEvent.click(screen.getByRole('button', { name: 'Unban' }));
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to unban user'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
     expect(toast.success).not.toHaveBeenCalled();
   });
 });
@@ -208,7 +209,7 @@ describe('InviteForm', () => {
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to create invite'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
     expect(screen.queryByText(/\/signup\?token=/)).not.toBeInTheDocument();
   });
 });

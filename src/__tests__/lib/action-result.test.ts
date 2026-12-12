@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { UPLOAD_COPY } from '@/lib/upload-constants';
 import {
   ACTION_ERROR_CODES,
   ACTION_ERROR_COPY,
+  ACTION_FALLBACK_MESSAGE,
+  FIELD_TOO_LONG_MESSAGE,
   INVITE_EMAIL_ERROR,
   PERMISSION_DENIED_MESSAGE,
   actionError,
@@ -31,6 +34,8 @@ describe('ACTION_ERROR_CODES', () => {
         'INVITE_EMAIL_INVALID',
         'OWNER_ACCOUNT_LOCKED',
         'SELF_ACCOUNT_LOCKED',
+        'FIELD_TOO_LONG',
+        'SLUG_TAKEN',
       ].sort(),
     );
   });
@@ -65,9 +70,18 @@ describe('copy constants', () => {
     expect(FEATURED_FULL_MESSAGE).toBe('Featured is full (9 photos max).');
   });
 
-  it('NOT_FOUND and INVALID_INPUT have no copy entry', () => {
-    expect(ACTION_ERROR_COPY.NOT_FOUND).toBeUndefined();
-    expect(ACTION_ERROR_COPY.INVALID_INPUT).toBeUndefined();
+  it('every code has a copy entry', () => {
+    for (const code of Object.keys(ACTION_ERROR_CODES)) {
+      expect(ACTION_ERROR_COPY[code as keyof typeof ACTION_ERROR_CODES]).toBeTruthy();
+    }
+  });
+
+  it('ACTION_FALLBACK_MESSAGE, FIELD_TOO_LONG_MESSAGE and UPLOAD_COPY.invalidFields match UI-SPEC', () => {
+    expect(ACTION_FALLBACK_MESSAGE).toBe('Something went wrong. Try again.');
+    expect(FIELD_TOO_LONG_MESSAGE).toBe('That text is too long. Shorten it and try again.');
+    expect(UPLOAD_COPY.invalidFields).toBe(
+      "Couldn't upload this photo. Check its details, then try again.",
+    );
   });
 });
 
@@ -104,15 +118,26 @@ describe('actionErrorMessage', () => {
     );
   });
 
-  it('returns the fallback for NOT_FOUND', () => {
-    expect(actionErrorMessage('NOT_FOUND', FALLBACK)).toBe(FALLBACK);
+  it('maps INVALID_INPUT, NOT_FOUND, FIELD_TOO_LONG and SLUG_TAKEN to UI-SPEC copy', () => {
+    expect(actionErrorMessage('INVALID_INPUT', FALLBACK)).toBe(
+      "That didn't look right. Refresh the page and try again.",
+    );
+    expect(actionErrorMessage('NOT_FOUND', FALLBACK)).toBe(
+      'That item no longer exists. Refresh the page and try again.',
+    );
+    expect(actionErrorMessage('FIELD_TOO_LONG', FALLBACK)).toBe(
+      'That text is too long. Shorten it and try again.',
+    );
+    expect(actionErrorMessage('SLUG_TAKEN', FALLBACK)).toBe(
+      'An album with that name already exists. Try a different title.',
+    );
   });
 
   it('returns the fallback for null', () => {
     expect(actionErrorMessage(null, FALLBACK)).toBe(FALLBACK);
   });
 
-  it.each(['INVALID_INPUT', 'SOMETHING_ELSE', '', undefined, 'toString', '__proto__'])(
+  it.each(['SOMETHING_ELSE', '', undefined, 'toString', '__proto__'])(
     'returns the fallback for %s (never the raw code)',
     (code) => {
       expect(actionErrorMessage(code, FALLBACK)).toBe(FALLBACK);

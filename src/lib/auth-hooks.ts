@@ -1,5 +1,6 @@
 // Better Auth hook functions, kept out of auth.ts so they are unit-testable
 // without initializing a Better Auth instance. Do not import "@/lib/auth" here.
+import "server-only";
 import { hkdfSync } from "node:crypto";
 import { getAuthStateVerificationIdentifier } from "better-auth";
 import { APIError } from "better-auth/api";
@@ -283,6 +284,24 @@ export async function inviteFinalizeAfter(
     // Invite is email-bound and the email is now taken; residual risk is nil.
     console.error("[auth] invite finalize failed", err);
   }
+}
+
+/**
+ * D-14: Google tokens are never used by the app; null them on every account
+ * create/update (sign-in, link, oAuthProxy hand-off). Columns stay; existing
+ * values are cleared once by the owner after deploy (44-16).
+ */
+export const NULL_OAUTH_TOKENS = {
+  accessToken: null,
+  refreshToken: null,
+  idToken: null,
+  accessTokenExpiresAt: null,
+  refreshTokenExpiresAt: null,
+} as const;
+
+/** databaseHooks.account.{create,update}.before — drops OAuth tokens before the write. */
+export async function stripOAuthTokens(): Promise<{ data: typeof NULL_OAUTH_TOKENS }> {
+  return { data: { ...NULL_OAUTH_TOKENS } };
 }
 
 /**

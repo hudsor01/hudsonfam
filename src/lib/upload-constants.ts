@@ -24,6 +24,7 @@ export const UPLOAD_COPY = {
   dailyLimit: `Daily upload limit reached (${UPLOAD_DAILY_MAX}). Try again tomorrow.`,
   burstLimit: `Too many uploads at once (${UPLOAD_BURST_MAX} per minute max). Wait a minute, then retry.`,
   burstPause: `Pausing a minute (${UPLOAD_BURST_MAX} uploads per minute max)...`,
+  invalidFields: "Couldn't upload this photo. Check its details, then try again.",
   network: "Network error. Check your connection and retry.",
   server: "Server error. Try again in a moment.",
 } as const;

@@ -8,6 +8,7 @@ import {
   classifyInvite,
   inviteCookieMaxAge,
 } from "@/lib/invite";
+import { inviteTokenSchema } from "@/lib/schemas";
 
 export type StartInviteSignupResult =
   | { ok: true }
@@ -25,7 +26,12 @@ export type StartInviteSignupResult =
  * signIn.social. Read-only: the invite is consumed only by the auth hook (D-05).
  */
 export async function startInviteSignup(token: string): Promise<StartInviteSignupResult> {
-  const state = await classifyInvite(typeof token === "string" ? token : null);
+  const parsedToken = inviteTokenSchema.safeParse(token);
+  if (!parsedToken.success) {
+    return { ok: false, code: AUTH_ERROR_CODES.INVITE_REQUIRED };
+  }
+
+  const state = await classifyInvite(parsedToken.data);
 
   if (state.kind === "used") return { ok: false, code: AUTH_ERROR_CODES.INVITE_USED };
   if (state.kind === "expired") return { ok: false, code: AUTH_ERROR_CODES.INVITE_EXPIRED };

@@ -1,4 +1,8 @@
 import { NextResponse } from "next/server";
+import { PUBLIC_IMAGE_HEADERS } from "@/lib/image-cache";
+
+// D-04: excluded from indexing (robots also disallows
+// /api/images/placeholder/ in 44-09). D-10: bounded cache, not immutable.
 
 // SEC-01: the placeholder is a constant. GET takes no arguments, so the
 // request and [id] path param can never reach the markup and nothing
@@ -16,8 +20,9 @@ export async function GET() {
       "Content-Type": "image/svg+xml",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy":
-        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-      "Cache-Control": "public, max-age=31536000, immutable",
+        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox",
+      ...PUBLIC_IMAGE_HEADERS,
+      "X-Robots-Tag": "noindex",
     },
   });
 }

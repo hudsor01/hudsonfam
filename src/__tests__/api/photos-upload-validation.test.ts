@@ -39,6 +39,7 @@ type Opts = {
   collectionId?: string;
   takenAt?: string;
   headers?: Record<string, string>;
+  extra?: Record<string, string | File>;
 };
 
 function makeRequest(o: Opts = {}) {
@@ -47,6 +48,7 @@ function makeRequest(o: Opts = {}) {
   fd.set('file', new File([bytes as BlobPart], o.name ?? 'a.jpg', { type: o.type ?? 'image/jpeg' }));
   if (o.collectionId) fd.set('collectionId', o.collectionId);
   if (o.takenAt !== undefined) fd.set('takenAt', o.takenAt);
+  for (const [k, v] of Object.entries(o.extra ?? {})) fd.set(k, v);
   const formData = vi.fn(async () => fd);
   const req = {
     headers: new Headers(o.headers),
@@ -218,6 +220,52 @@ describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
     const res = await POST(req);
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'Collection not found' });
+  });
+
+  describe('text field validation (AUTHZ-07)', () => {
+    const aFile = () => new File(['x'], 'x.txt', { type: 'text/plain' });
+    it.each([
+      ['File in title', { title: aFile() }],
+      ['File in collectionId', { collectionId: aFile() }],
+      ['File in caption', { caption: aFile() }],
+      ['File in takenAt', { takenAt: aFile() }],
+      ['256-char title', { title: 'a'.repeat(256) }],
+      ['1001-char caption', { caption: 'a'.repeat(1001) }],
+      ["published 'yes'", { published: 'yes' }],
+      ['33-char takenAt', { takenAt: '2'.repeat(33) }],
+    ])('400 invalid_fields for %s', async (_n, extra) => {
+      const { req } = makeRequest({ extra });
+      const res = await POST(req);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: UPLOAD_COPY.invalidFields, code: 'invalid_fields' });
+      expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+      expect(processImageMock).not.toHaveBeenCalled();
+      expect(prismaMock.photo.create).not.toHaveBeenCalled();
+    });
+
+    it('empty collectionId behaves as no collection', async () => {
+      const { req } = makeRequest({ extra: { collectionId: '' } });
+      const res = await POST(req);
+      expect(res.status).toBe(201);
+      expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('missing file still 400 No file provided', async () => {
+      const { req } = makeRequest();
+      const fd = await req.formData();
+      fd.delete('file');
+      const res = await POST(req);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'No file provided' });
+    });
+
+    it('unauthenticated is 401 before any parse', async () => {
+      getSessionMock.mockResolvedValue(null);
+      const { req, formData } = makeRequest();
+      const res = await POST(req);
+      expect(res.status).toBe(401);
+      expect(formData).not.toHaveBeenCalled();
+    });
   });
 
   it('stores the validated takenAt as a UTC-labelled Date', async () => {

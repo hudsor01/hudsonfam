@@ -14,7 +14,7 @@ vi.mock('sonner', () => ({ toast }));
 
 import { buildPhotoMenu, type MenuCollection } from '@/app/(dashboard)/dashboard/photos/photo-menu';
 import { PhotoActions } from '@/app/(dashboard)/dashboard/photos/photo-actions';
-import { PERMISSION_DENIED_MESSAGE } from '@/lib/action-result';
+import { PERMISSION_DENIED_MESSAGE, ACTION_FALLBACK_MESSAGE } from '@/lib/action-result';
 
 const memorial: MenuCollection = { id: 'c-memorial', title: 'Memorial', kind: 'surface' };
 const featured: MenuCollection = { id: 'c-featured', title: 'Featured', kind: 'surface' };
@@ -160,7 +160,7 @@ describe('PhotoActions', () => {
     renderOwner();
     await openCollectionsSubMenu();
     fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Album A' }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to update collection'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
     expect(toast.error).not.toHaveBeenCalledWith('secret server detail');
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -180,10 +180,14 @@ describe('PhotoActions', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   }
 
-  it('toasts "Failed to delete" and no success when delete returns NOT_FOUND', async () => {
+  it('toasts the NOT_FOUND copy and no success when delete returns NOT_FOUND', async () => {
     const deleteAction = renderOwner(vi.fn().mockResolvedValue({ ok: false, error: 'NOT_FOUND' }));
     await confirmDelete();
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to delete'));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'That item no longer exists. Refresh the page and try again.',
+      ),
+    );
     expect(deleteAction).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalledWith('Photo deleted');
   });

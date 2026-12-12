@@ -9,6 +9,7 @@ import {
   inviteGateBefore,
   inviteFinalizeAfter,
   ownerPromoteOnSession,
+  stripOAuthTokens,
 } from '@/lib/auth-hooks';
 
 const NOW = new Date('2026-06-01T12:00:00Z');
@@ -348,5 +349,33 @@ describe('ownerPromoteOnSession', () => {
     delete process.env.OWNER_EMAIL;
     await ownerPromoteOnSession({ userId: 'o1' });
     expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('stripOAuthTokens (D-14)', () => {
+  it('nulls every token field', async () => {
+    expect(await stripOAuthTokens()).toEqual({
+      data: {
+        accessToken: null,
+        refreshToken: null,
+        idToken: null,
+        accessTokenExpiresAt: null,
+        refreshTokenExpiresAt: null,
+      },
+    });
+  });
+
+  it('returns a distinct object per call', async () => {
+    const a = await stripOAuthTokens();
+    const b = await stripOAuthTokens();
+    expect(a).not.toBe(b);
+    expect(a.data).not.toBe(b.data);
+  });
+
+  it('leaves scope, password and identity fields untouched', async () => {
+    const { data } = await stripOAuthTokens();
+    for (const key of ['scope', 'password', 'userId', 'providerId']) {
+      expect(Object.hasOwn(data, key)).toBe(false);
+    }
   });
 });

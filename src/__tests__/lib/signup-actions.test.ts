@@ -111,6 +111,15 @@ describe('startInviteSignup', () => {
     expect(mockSet).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['129-char string', 'a'.repeat(129)],
+    ['non-string', 42 as never],
+  ])('returns INVITE_REQUIRED without DB or cookie for a %s', async (_n, token) => {
+    expect(await startInviteSignup(token)).toEqual({ ok: false, code: 'INVITE_REQUIRED' });
+    expect(prismaMock.inviteToken.findUnique).not.toHaveBeenCalled();
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+
   it('never writes to InviteToken', async () => {
     prismaMock.inviteToken.findUnique.mockResolvedValue(invite());
 

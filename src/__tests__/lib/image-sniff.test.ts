@@ -72,6 +72,7 @@ describe('upload constants', () => {
       burstLimit:
         'Too many uploads at once (30 per minute max). Wait a minute, then retry.',
       burstPause: 'Pausing a minute (30 uploads per minute max)...',
+      invalidFields: "Couldn't upload this photo. Check its details, then try again.",
       network: 'Network error. Check your connection and retry.',
       server: 'Server error. Try again in a moment.',
     });

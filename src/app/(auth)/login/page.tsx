@@ -1,7 +1,12 @@
 "use client";
 
 import { authClient } from "@/lib/auth-client";
-import { AUTH_COPY, AUTH_ERROR_CODES, getAuthErrorMessage } from "@/lib/auth-errors";
+import {
+  AUTH_COPY,
+  AUTH_ERROR_CODES,
+  getAuthErrorMessage,
+  isRateLimitedError,
+} from "@/lib/auth-errors";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthAlert } from "../auth-alert";
@@ -22,13 +27,15 @@ function LoginForm() {
   });
 
   async function handleGoogleSignIn() {
-    await authClient.signIn.social({
+    setAlert(null);
+    const result = await authClient.signIn.social({
       provider: "google",
       callbackURL: "/dashboard",
       // Absolute: on a preview, Google errors are raised by production's
       // callback leg (D-20), where a relative URL would resolve to production.
       errorCallbackURL: window.location.origin + "/login",
     });
+    if (isRateLimitedError(result?.error)) setAlert(AUTH_COPY.rateLimited);
   }
 
   async function handleEmailSignIn(e: React.FormEvent) {
@@ -42,7 +49,9 @@ function LoginForm() {
     });
     setLoading(false);
     if (result.error) {
-      if ((result.error.code ?? "").toUpperCase() === AUTH_ERROR_CODES.BANNED_USER) {
+      if (isRateLimitedError(result.error)) {
+        setAlert(AUTH_COPY.rateLimited);
+      } else if ((result.error.code ?? "").toUpperCase() === AUTH_ERROR_CODES.BANNED_USER) {
         setAlert(AUTH_COPY.banned);
       } else {
         setError("Sign in failed");
