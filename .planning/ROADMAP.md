@@ -254,7 +254,7 @@
 - [x] **Phase 41: Auth & Access Lockdown** - Invite-only signup enforced on the server, admin-plugin escalation closed, surface collections owner-only, role/ban hardening, placeholder XSS fixed (completed 2026-12-08)
 - [x] **Phase 42: Security Dependency Upgrades & Package Hygiene** - bun-only re-baseline, next/sharp/better-auth/zod/prisma/aws-sdk security upgrades, vulnerable overrides removed, image optimizer disabled (completed 2026-12-10)
 - [x] **Phase 43: Upload Pipeline** - Phone/HEIC uploads work via browser resize, magic-byte validation, rate limits, EXIF date, atomic upload/delete (completed 2026-12-11)
-- [ ] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation
+- [x] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation (completed 2026-12-12)
 - [ ] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking
 - [ ] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed
 - [ ] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + backup runbook, canonical host, caching, script cleanup
@@ -470,7 +470,7 @@ Plans:
 
 **Wave 16** *(blocked on Wave 15 completion)*
 
-- [ ] 44-16-PLAN.md — Post-merge: owner token-clear UPDATE, Vercel CDN purge + 800px thumbnail verification, owner CLAUDE.md to-do
+- [x] 44-16-PLAN.md — Post-merge: owner token-clear UPDATE, Vercel CDN purge + 800px thumbnail verification, owner CLAUDE.md to-do
 
 **Owner decisions**: Search indexing of family photos; raw `_inbox` photos (move only vs purge from git history).
 **Notes**: Dropping stored OAuth token columns/data is an owner-confirmed migration step.
@@ -566,7 +566,7 @@ Plans:
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
-| 44. HTTP Hardening & Exposure | 15/16 | In Progress|  |
+| 44. HTTP Hardening & Exposure | 16/16 | Complete   | 2026-12-12 |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
