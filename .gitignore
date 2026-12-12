@@ -43,6 +43,7 @@ next-env.d.ts
 
 # generated
 generated/
+/recipes-inbox/
 
 # Brainstorm visual companion
 .superpowers/
