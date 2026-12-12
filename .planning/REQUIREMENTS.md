@@ -19,7 +19,7 @@
 - [x] **AUTHZ-04**: Only the owner can add, remove or reorder photos in surface collections (memorial, featured). This applies to server actions and to the upload route. Uploading into Featured respects the 9-photo cap. Members see no owner-only controls, and surface collections are labelled by their own name. _(audit SEC-04)_
 - [x] **AUTHZ-05**: Role changes accept only valid roles (`owner`/`admin`/`member`) and can't target the owner or the acting user. _(audit SEC-05)_
 - [x] **AUTHZ-06**: Banning or demoting a user immediately revokes their existing sessions, and `requireRole` rejects banned users. _(audit SEC-05)_
-- [ ] **AUTHZ-07**: Every owner-only dashboard page and query runs its own role check, not just the layout's. Server actions and the upload route validate input on the server with zod and return readable errors instead of generic production-redacted throws. _(audit SEC-07)_
+- [x] **AUTHZ-07**: Every owner-only dashboard page and query runs its own role check, not just the layout's. Server actions and the upload route validate input on the server with zod and return readable errors instead of generic production-redacted throws. _(audit SEC-07)_
 - [x] **AUTHZ-08**: Server-only modules (`prisma`, `images`, `auth`) are guarded with `server-only`. Required env vars are validated at boot. Better Auth rate limiting uses database storage, which works on serverless. Unused Google OAuth access, refresh and ID tokens are no longer stored in plaintext. _(audit SEC-07)_
 
 ### Data Exposure & HTTP Hardening — SEC
@@ -139,7 +139,7 @@ Deferred — tracked, not in this milestone.
 | SEC-04 | Phase 44 | Complete |
 | SEC-06 | Phase 44 | Complete |
 | SEC-07 | Phase 44 | Complete |
-| AUTHZ-07 | Phase 44 | Pending |
+| AUTHZ-07 | Phase 44 | Complete |
 | AUTHZ-08 | Phase 44 | Complete |
 | ACCT-01 | Phase 45 | Pending |
 | ACCT-02 | Phase 45 | Pending |
