@@ -422,7 +422,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 44-04-PLAN.md — Owner adds /recipes-inbox/ to .gitignore; raw inbox photos moved out of public/; README + round-trip script; public/ EXIF guard
+- [x] 44-04-PLAN.md — Owner adds /recipes-inbox/ to .gitignore; raw inbox photos moved out of public/; README + round-trip script; public/ EXIF guard
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -566,7 +566,7 @@ Plans:
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
-| 44. HTTP Hardening & Exposure | 3/16 | In Progress|  |
+| 44. HTTP Hardening & Exposure | 4/16 | In Progress|  |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
