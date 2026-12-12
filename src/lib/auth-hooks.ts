@@ -1,5 +1,6 @@
 // Better Auth hook functions, kept out of auth.ts so they are unit-testable
 // without initializing a Better Auth instance. Do not import "@/lib/auth" here.
+import "server-only";
 import { hkdfSync } from "node:crypto";
 import { getAuthStateVerificationIdentifier } from "better-auth";
 import { APIError } from "better-auth/api";
