@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { INVITE_EMAIL_ERROR } from "@/lib/action-result";
+import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
+
+// 255 because the upload form sends the file's base name as the photo title.
+export const TEXT_LIMITS = { title: 255, description: 2000, caption: 1000, banReason: 500 } as const;
 
 // ─── Post ────────────────────────────────────────────────────────────────────
 export const postFormSchema = z.object({
@@ -23,11 +26,44 @@ export type UpdateFormValues = z.infer<typeof updateFormSchema>;
 
 // ─── Collection ───────────────────────────────────────────────────────────────
 export const collectionFormSchema = z.object({
-  title: z.string().trim().min(1, "Title is required"),
-  description: z.string().optional(),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(TEXT_LIMITS.title, FIELD_TOO_LONG_MESSAGE),
+  description: z.string().max(TEXT_LIMITS.description, FIELD_TOO_LONG_MESSAGE).optional(),
 });
 
 export type CollectionFormValues = z.infer<typeof collectionFormSchema>;
+
+// ─── Server-side primitives (AUTHZ-07) ────────────────────────────────────────
+// Shape checks only; length rules mapped to FIELD_TOO_LONG / TITLE_REQUIRED run
+// in the actions using TEXT_LIMITS after the shape parse.
+export const idSchema = z.string().min(1).max(64);
+export const photoIdListSchema = z.array(idSchema).min(1).max(2000);
+export const photoLayoutSchema = z.enum(["auto", "wide", "tall", "feature"]);
+export const publishedFlagSchema = z.boolean();
+export const collectionInputSchema = z.object({
+  title: z.string(),
+  description: z.string().optional(),
+});
+export const collectionUpdateSchema = z.object({
+  title: z.string().optional(),
+  description: z.string().optional(),
+  coverPhotoId: idSchema.nullable().optional(),
+});
+export const banReasonSchema = z.string();
+// formData.get returns null for absent fields and File for file parts, so a File
+// in any of these fails the parse.
+export const uploadTextFieldsSchema = z.object({
+  collectionId: z.string().max(64).nullable(),
+  published: z.enum(["true", "false", "on"]).nullable(),
+  title: z.string().max(TEXT_LIMITS.title).nullable(),
+  caption: z.string().max(TEXT_LIMITS.caption).nullable(),
+  takenAt: z.string().max(32).nullable(),
+});
+export const menuSlugsSchema = z.array(z.string().min(1).max(200)).max(500);
+export const inviteTokenSchema = z.string().min(1).max(128);
 
 // ─── Members / Invites ────────────────────────────────────────────────────────
 // D-03: an invite is bound to one email address (copy shared with the action).

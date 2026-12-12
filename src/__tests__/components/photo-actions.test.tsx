@@ -180,10 +180,14 @@ describe('PhotoActions', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
   }
 
-  it('toasts "Failed to delete" and no success when delete returns NOT_FOUND', async () => {
+  it('toasts the NOT_FOUND copy and no success when delete returns NOT_FOUND', async () => {
     const deleteAction = renderOwner(vi.fn().mockResolvedValue({ ok: false, error: 'NOT_FOUND' }));
     await confirmDelete();
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to delete'));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'That item no longer exists. Refresh the page and try again.',
+      ),
+    );
     expect(deleteAction).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalledWith('Photo deleted');
   });

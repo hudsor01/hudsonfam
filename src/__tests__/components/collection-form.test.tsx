@@ -13,6 +13,10 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, redirect }));
 const collectionActions = vi.hoisted(() => ({ createCollection: vi.fn() }));
 vi.mock('@/lib/collection-actions', () => collectionActions);
 
+// The page now awaits connection() and its own requireRole (AUTHZ-07).
+vi.mock('next/server', () => ({ connection: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('@/lib/session', () => ({ requireRole: vi.fn().mockResolvedValue({}) }));
+
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { CollectionForm } from '@/app/(dashboard)/dashboard/photos/albums/collection-form';
 import NewCollectionPage from '@/app/(dashboard)/dashboard/photos/albums/new/page';
@@ -97,7 +101,7 @@ describe('NewCollectionPage create action', () => {
   // form would report as "Something went wrong" after a successful create.
   it('returns the ok result instead of redirecting, and hands navigation to the form', async () => {
     collectionActions.createCollection.mockResolvedValue({ ok: true });
-    const form = findCollectionForm(NewCollectionPage());
+    const form = findCollectionForm(await NewCollectionPage());
     expect(form).not.toBeNull();
     expect(form!.props.successHref).toBe('/dashboard/photos/albums');
 
@@ -108,7 +112,7 @@ describe('NewCollectionPage create action', () => {
 
   it('passes an error result through unchanged', async () => {
     collectionActions.createCollection.mockResolvedValue({ ok: false, error: 'TITLE_REQUIRED' });
-    const form = findCollectionForm(NewCollectionPage());
+    const form = findCollectionForm(await NewCollectionPage());
     const result = await form!.props.action({ title: ' ' });
     expect(result).toEqual({ ok: false, error: 'TITLE_REQUIRED' });
     expect(redirect).not.toHaveBeenCalled();

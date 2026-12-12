@@ -16,6 +16,8 @@ export const ACTION_ERROR_CODES = {
   INVITE_EMAIL_INVALID: "INVITE_EMAIL_INVALID",
   OWNER_ACCOUNT_LOCKED: "OWNER_ACCOUNT_LOCKED",
   SELF_ACCOUNT_LOCKED: "SELF_ACCOUNT_LOCKED",
+  FIELD_TOO_LONG: "FIELD_TOO_LONG",
+  SLUG_TAKEN: "SLUG_TAKEN",
 } as const;
 
 export type ActionErrorCode = keyof typeof ACTION_ERROR_CODES;
@@ -39,9 +41,16 @@ export const PERMISSION_DENIED_MESSAGE =
 
 export const INVITE_EMAIL_ERROR = "Enter the email address this invite is for.";
 
-// NOT_FOUND and INVALID_INPUT deliberately have no entry: they are only reachable
-// through stale UI or forged calls, so callers show their own generic copy.
+export const FIELD_TOO_LONG_MESSAGE = "That text is too long. Shorten it and try again.";
+
+export const ACTION_FALLBACK_MESSAGE = "Something went wrong. Try again.";
+
+// Phase 44 (UI-SPEC): every code has copy; zod returns INVALID_INPUT from many actions.
 export const ACTION_ERROR_COPY: Partial<Record<ActionErrorCode, string>> = {
+  INVALID_INPUT: "That didn't look right. Refresh the page and try again.",
+  NOT_FOUND: "That item no longer exists. Refresh the page and try again.",
+  FIELD_TOO_LONG: FIELD_TOO_LONG_MESSAGE,
+  SLUG_TAKEN: "An album with that name already exists. Try a different title.",
   PERMISSION_DENIED: PERMISSION_DENIED_MESSAGE,
   FEATURED_FULL: FEATURED_FULL_MESSAGE,
   INVITE_EMAIL_INVALID: INVITE_EMAIL_ERROR,

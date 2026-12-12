@@ -60,11 +60,15 @@ describe('SortablePhotoGrid editable', () => {
     expect(screen.getAllByRole('button', { name: 'Remove photo' })).toHaveLength(2);
   });
 
-  it('toasts the fallback when removal returns NOT_FOUND', async () => {
+  it('toasts the NOT_FOUND copy when removal returns NOT_FOUND', async () => {
     collectionActions.removePhotoFromCollection.mockResolvedValue({ ok: false, error: 'NOT_FOUND' });
     render(<SortablePhotoGrid collectionId="c1" items={items} />);
     fireEvent.click(screen.getAllByRole('button', { name: 'Remove photo' })[0]);
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to remove photo'));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'That item no longer exists. Refresh the page and try again.',
+      ),
+    );
     expect(screen.getByAltText('First')).toBeDefined();
   });
 

@@ -124,8 +124,8 @@ describe('MemberActions', () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it('uses the unban fallback for an uncopied code', async () => {
-    actions.unbanUser.mockResolvedValue({ ok: false, error: 'NOT_FOUND' });
+  it('uses the unban fallback for an unknown code', async () => {
+    actions.unbanUser.mockResolvedValue({ ok: false, error: 'SOMETHING_ELSE' });
     renderMember({ isBanned: true });
     fireEvent.click(screen.getByRole('button', { name: 'Unban' }));
 
