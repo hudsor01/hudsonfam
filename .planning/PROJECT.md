@@ -33,7 +33,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 
 **Shipped:** **v6.0 Photo Management Overhaul — closed 2026-06-27.** Owner-curated photos: a 3×3 featured homepage grid driven by a `featured` surface collection (dashboard manager with live preview + drag + capped add-from-library), collections as the single organizing unit (a photo lives in ≤1 collection; everything else is "All Photos"), public /photos = collection cards + All Photos, no rendered filenames, and no publish step (every upload is public). 12/12 REQs across 4 phases (37–40). Shipped to production + gated live-DB setup (featured + 3 starter collections seeded, "Moving to Dallas" removed keeping its photos, all photos visible); verified live. _(Prior: v5.0 Site Consolidation — closed 2026-06-03, tag `v5.0`.)_
 
-**Current milestone:** v7.0 Security & Dependency Hardening (started 2026-12-06) — see below. Progress: Phase 41 (auth lockdown) complete 2026-12-08; Phase 42 (security deps + bun-only hygiene: next 16.5.0, sharp 0.35.6, better-auth 1.7.29, zod 4.6.7, prisma 7.10.1, postcss 8.5.34, vulnerable overrides removed, image optimizer off) complete 2026-12-10.
+**Current milestone:** v7.0 Security & Dependency Hardening (started 2026-12-06) — see below. Progress: Phase 41 (auth lockdown) complete 2026-12-08; Phase 42 (security deps + bun-only hygiene: next 16.5.0, sharp 0.35.6, better-auth 1.7.29, zod 4.6.7, prisma 7.10.1, postcss 8.5.34, vulnerable overrides removed, image optimizer off) complete 2026-12-10; Phase 43 (upload pipeline) complete; Phase 44 (HTTP hardening & exposure: security headers + Report-Only CSP, bounded/private photo caching, published-only public queries, robots/sitemap/noindex, per-page role checks, zod-validated actions + upload fields, server-only guards, boot env validation, DB rate limiting, stored Google tokens stripped) complete 2026-12-12 — SEC-02/03/04/06/07, AUTHZ-07/08 validated.
 **Re-platform context:** K3s homelab offline indefinitely (flood; equipment in storage). Data is safe but disconnected — recoverable later via FUTURE-01.
 
 ## Last Milestone: v6.0 Photo Management Overhaul (shipped 2026-06-27)
@@ -81,7 +81,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 
 **Carried forward (FUTURE backlog):**
 - **FUTURE-01:** Restore homelab Postgres → migrate data into Neon once equipment is back online (data safe but disconnected).
-- **FUTURE-02:** Re-enable live homelab monitoring (un-park the CLOUD-04 admin dashboard) when the cluster returns. `src/proxy.ts` CSP scaffold kept dormant.
+- **FUTURE-02:** Re-enable live homelab monitoring (un-park the CLOUD-04 admin dashboard) when the cluster returns. (`src/proxy.ts` deleted in Phase 44; site-wide headers now live in `next.config.ts` `headers()`.)
 - **FUTURE-03:** Remaining recipe back-matter from the physical book — Menu Making prose, the ~100-menu Menus section (pairs with build-your-own-menu), Table Service.
 - **FUTURE-04:** Recipe full-text search across ingredients/steps (search is name-only).
 
@@ -112,6 +112,9 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 - **(v7.0)** Invite gate enforced server-side in Better Auth `databaseHooks.user.create.before` — never client-only
 - **(v7.0)** Unused deps are removed rather than upgraded (motion, date-fns, @tanstack/zod-form-adapter)
 - **(v7.0)** Uploads resized/re-encoded in the browser before POST to stay under Vercel's 4.5 MB body limit
+- **(v7.0, Phase 44)** CSP ships Report-Only first; enforcement (with the heic-to/csp entry) is a later step
+- **(v7.0, Phase 44)** Google OAuth tokens are never stored (account create/update hooks null them); rate limiting is DB-backed via the `rateLimit` table
+- **(v7.0, Phase 44)** Published photos cache `public, max-age=300` (CDN 55 min), never `immutable`; unpublished photos are `private, no-store`
 
 ## Evolution
 
@@ -129,4 +132,4 @@ This document evolves at phase transitions and milestone boundaries.
 3. Audit Out of Scope — reasons still valid?
 4. Update Context with current state
 
-Last updated: 2026-12-10 — Phase 42 complete (DEPS-01..05, SEC-05 validated)
+Last updated: 2026-12-12 — Phase 44 complete (SEC-02/03/04/06/07, AUTHZ-07/08 validated)
