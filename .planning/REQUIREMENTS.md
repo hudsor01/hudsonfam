@@ -25,9 +25,9 @@
 ### Data Exposure & HTTP Hardening — SEC
 
 - [x] **SEC-01**: `/api/images/placeholder/[id]` can't reflect attacker-controlled markup. A request with a `<script>` payload returns safe output, and the response carries `X-Content-Type-Options: nosniff` and a restrictive CSP. _(audit SEC-02)_
-- [ ] **SEC-02**: Photo responses that require auth are sent `private, no-store` with no CDN cache header. Public photo responses aren't `immutable`, so delete and unpublish take effect within a bounded time. _(audit SEC-08)_
+- [x] **SEC-02**: Photo responses that require auth are sent `private, no-store` with no CDN cache header. Public photo responses aren't `immutable`, so delete and unpublish take effect within a bounded time. _(audit SEC-08)_
 - [ ] **SEC-03**: Every public photo query filters `published: true`. Public client components receive only the fields they render: no user IDs and no R2 object keys. _(audit SEC-08)_
-- [ ] **SEC-04**: Every response carries `X-Content-Type-Options`, `X-Frame-Options: DENY` / `frame-ancestors 'none'`, `Referrer-Policy` and `Permissions-Policy`. A site-wide CSP runs in Report-Only mode with no violations on the main pages, and the dormant `src/proxy.ts` is either deleted or wired up deliberately. _(audit SEC-09)_
+- [x] **SEC-04**: Every response carries `X-Content-Type-Options`, `X-Frame-Options: DENY` / `frame-ancestors 'none'`, `Referrer-Policy` and `Permissions-Policy`. A site-wide CSP runs in Report-Only mode with no violations on the main pages, and the dormant `src/proxy.ts` is either deleted or wired up deliberately. _(audit SEC-09)_
 - [x] **SEC-05**: The `/_next/image` optimizer is disabled (`images.unoptimized`, with no `remotePatterns` or `formats`), and every photo still renders. _(audit SEC-10)_
 - [x] **SEC-06**: The raw recipe-source photos are no longer served from `public/`, and no public asset carries EXIF or location metadata. _(audit SEC-11)_
 - [ ] **SEC-07**: Search indexing of family photo pages follows the owner's decision, and robots and sitemap reflect it. Auth and utility pages are `noindex`, and page titles don't repeat the site name. _(audit PRIV-01, QA-07)_
@@ -134,9 +134,9 @@ Deferred — tracked, not in this milestone.
 | UPL-04 | Phase 43 | Complete |
 | UPL-05 | Phase 43 | Complete |
 | UPL-06 | Phase 43 | Complete |
-| SEC-02 | Phase 44 | Pending |
+| SEC-02 | Phase 44 | Complete |
 | SEC-03 | Phase 44 | Pending |
-| SEC-04 | Phase 44 | Pending |
+| SEC-04 | Phase 44 | Complete |
 | SEC-06 | Phase 44 | Complete |
 | SEC-07 | Phase 44 | Pending |
 | AUTHZ-07 | Phase 44 | Pending |
