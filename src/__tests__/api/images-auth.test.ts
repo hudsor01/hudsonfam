@@ -33,8 +33,10 @@ function makeRequest(photoId: string): NextRequest {
   return { url, nextUrl: new URL(url) } as unknown as NextRequest;
 }
 
-function call(photoId: string) {
-  return GET(makeRequest(photoId), { params: Promise.resolve({ path: [photoId] }) });
+function call(photoId: string, size?: string) {
+  const url = `http://localhost/api/images/${photoId}${size ? `?size=${size}` : ''}`;
+  const req = { url, nextUrl: new URL(url) } as unknown as NextRequest;
+  return GET(req, { params: Promise.resolve({ path: [photoId] }) });
 }
 
 function makeSession(user: Record<string, unknown>) {
@@ -94,5 +96,98 @@ describe('GET /api/images/[...path] auth gate', () => {
 
     expect(res.status).toBe(200);
     expect(mockGetSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('cache headers (SEC-02)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.session.deleteMany.mockResolvedValue({ count: 1 });
+    mockSend.mockImplementation(async () => ({ Body: body(), ContentType: 'image/webp' }));
+  });
+
+  it.each(['thumbnail', 'medium', 'original'])(
+    'published photo (%s) gets the bounded public pair',
+    async (size) => {
+      prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: true, originalPath: null } as never);
+      const res = await call('p1', size);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
+      expect(res.headers.get('Vercel-CDN-Cache-Control')).toBe('public, max-age=3300');
+      expect(res.headers.get('CDN-Cache-Control')).toBeNull();
+      expect(res.headers.get('X-Robots-Tag')).toBeNull();
+      expect(res.headers.get('Content-Type')).toBe('image/webp');
+      expect(res.headers.get('Content-Length')).toBe('3');
+    },
+  );
+
+  it('published photo with a session still gets the public pair', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: true, originalPath: null } as never);
+    mockGetSession.mockResolvedValue(makeSession({}));
+    const res = await call('p1');
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
+    expect(res.headers.get('Vercel-CDN-Cache-Control')).toBe('public, max-age=3300');
+  });
+
+  it('unpublished photo with a session is private, no-store, noindex', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: false, originalPath: null } as never);
+    mockGetSession.mockResolvedValue(makeSession({}));
+    const res = await call('p1');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(res.headers.get('CDN-Cache-Control')).toBeNull();
+    expect(res.headers.get('Vercel-CDN-Cache-Control')).toBeNull();
+  });
+
+  it('401 is no-store', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: false, originalPath: null } as never);
+    mockGetSession.mockResolvedValue(null);
+    const res = await call('p1');
+    expect(res.status).toBe(401);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('404 is no-store', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue(null);
+    const res = await call('nope');
+    expect(res.status).toBe(404);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('400 is no-store', async () => {
+    const res = await GET(makeRequest(''), { params: Promise.resolve({ path: [] }) });
+    expect(res.status).toBe(400);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('NoSuchKey redirects 307 to the placeholder with no-store', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: true, originalPath: null } as never);
+    mockSend.mockRejectedValue(Object.assign(new Error('x'), { name: 'NoSuchKey' }));
+    const res = await call('p1');
+    expect(res.status).toBe(307);
+    expect(res.headers.get('Location')).toContain('/api/images/placeholder/p1');
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('empty Body redirects 307 with no-store', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: true, originalPath: null } as never);
+    mockSend.mockResolvedValue({ Body: undefined });
+    const res = await call('p1');
+    expect(res.status).toBe(307);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('other R2 errors are 502 no-store and log a summary, not the raw error', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: true, originalPath: null } as never);
+    const raw = new Error('boom https://secret-host.example');
+    mockSend.mockRejectedValue(raw);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await call('p1');
+    expect(res.status).toBe(502);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]).not.toContain(raw);
+    spy.mockRestore();
   });
 });

@@ -4,10 +4,26 @@ import type { Readable } from "stream";
 import prisma from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
 import { resolveImageKey, getS3Client } from "@/lib/images";
+import {
+  PUBLIC_IMAGE_HEADERS,
+  AUTH_IMAGE_HEADERS,
+  NO_STORE_HEADERS,
+} from "@/lib/image-cache";
+import { errorSummary } from "@/lib/error-summary";
 
 // Processed images are always served as WebP; used as the fallback when the
 // R2 object lacks a ContentType.
 const DEFAULT_CONTENT_TYPE = "image/webp";
+
+// 307 to the SVG placeholder; never cached so a restored object shows up.
+function noStoreRedirect(request: NextRequest, photoId: string) {
+  const res = NextResponse.redirect(
+    new URL(`/api/images/placeholder/${photoId}`, request.url),
+    307
+  );
+  res.headers.set("Cache-Control", "no-store");
+  return res;
+}
 
 /**
  * GET /api/images/[photoId]
@@ -16,9 +32,11 @@ const DEFAULT_CONTENT_TYPE = "image/webp";
  * Query params:
  *   - size: "thumbnail" | "medium" | "original" (default: "medium")
  *
- * Cache headers set for Cloudflare edge caching:
- *   - public, max-age=31536000 for thumbnails/medium (immutable — key includes photoId)
- *   - public, max-age=86400 for originals
+ * Cache policy (SEC-02, see src/lib/image-cache.ts):
+ *   - published: browser 5 min, Vercel CDN 55 min (all sizes), so deletes and
+ *     unpublishes are visible within about an hour
+ *   - unpublished (session required): private, no-store + X-Robots-Tag noindex
+ *   - errors (400/401/404/502) and 307 redirects: no-store
  *
  * Auth: photos with `published: true` are public; unpublished photos
  *   require an authenticated, non-banned session.
@@ -34,7 +52,10 @@ export async function GET(
   const { path: pathSegments } = await params;
 
   if (!pathSegments || pathSegments.length === 0) {
-    return NextResponse.json({ error: "Missing image path" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Missing image path" },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   }
 
   const photoId = pathSegments[0];
@@ -54,7 +75,10 @@ export async function GET(
   });
 
   if (!photo) {
-    return NextResponse.json({ error: "Photo not found" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Photo not found" },
+      { status: 404, headers: NO_STORE_HEADERS }
+    );
   }
 
   // Auth check: photos with published=true are public; unpublished photos
@@ -71,7 +95,10 @@ export async function GET(
   if (requiresAuth) {
     const session = await getActiveSession();
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
     }
   }
 
@@ -102,26 +129,20 @@ export async function GET(
       httpStatus === 404;
 
     if (isNotFound) {
-      return NextResponse.redirect(
-        new URL(`/api/images/placeholder/${photoId}`, request.url),
-        307
-      );
+      return noStoreRedirect(request, photoId);
     }
 
     // Unexpected error (auth/network) — surface as 502
-    console.error("[images] R2 GetObject failed:", err);
+    console.error("[images] R2 GetObject failed", errorSummary(err));
     return NextResponse.json(
       { error: "Image storage unavailable" },
-      { status: 502 }
+      { status: 502, headers: NO_STORE_HEADERS }
     );
   }
 
   if (!r2Response.Body) {
     // Empty body — treat as missing
-    return NextResponse.redirect(
-      new URL(`/api/images/placeholder/${photoId}`, request.url),
-      307
-    );
+    return noStoreRedirect(request, photoId);
   }
 
   // Stream R2 body to response
@@ -135,18 +156,11 @@ export async function GET(
   // Determine content type (R2 objects are all .webp for processed images)
   const contentType = r2Response.ContentType || DEFAULT_CONTENT_TYPE;
 
-  // Cache headers for Cloudflare edge caching
-  const cacheControl =
-    size === "original"
-      ? "public, max-age=86400, s-maxage=604800"
-      : "public, max-age=31536000, s-maxage=31536000, immutable";
-
   return new NextResponse(fileBuffer, {
     status: 200,
     headers: {
       "Content-Type": contentType,
-      "Cache-Control": cacheControl,
-      "CDN-Cache-Control": cacheControl,
+      ...(photo.published ? PUBLIC_IMAGE_HEADERS : AUTH_IMAGE_HEADERS),
       "Content-Length": fileBuffer.length.toString(),
     },
   });
