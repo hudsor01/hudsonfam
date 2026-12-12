@@ -187,7 +187,7 @@ export default async function RichardHudsonSrMemorialPage() {
                 src={`/api/images/${heroPhoto.id}?size=medium`}
                 alt="Richard Hudson Sr."
                 fill
-                priority
+                preload
                 unoptimized
                 sizes="(min-width: 1024px) 380px, (min-width: 640px) 300px, 320px"
                 className="object-cover"

@@ -2,15 +2,16 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: executing
-last_updated: "2026-12-12T21:43:18.508Z"
+status: ready_to_plan
+last_updated: 2026-12-12T22:13:57.870Z
 last_activity: 2026-12-12
 progress:
   total_phases: 9
   completed_phases: 3
   total_plans: 50
-  completed_plans: 48
+  completed_plans: 50
   percent: 33
+stopped_at: Phase 44 complete (16/16) — ready to discuss Phase 45
 ---
 
 # State
@@ -20,13 +21,13 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 44 — http-hardening-exposure
+**Current focus:** Phase 45 — account lifecycle & email
 
 ## Current Position
 
-Phase: 44 (http-hardening-exposure) — EXECUTING
-Plan: 15 of 16
-Status: Ready to execute
+Phase: 45
+Plan: Not started
+Status: Ready to plan
 Last activity: 2026-12-12
 
 ## What's Done
@@ -58,10 +59,16 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
 | tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | drop in a later migration |
 | perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
-| ops | 43: old 400px thumbnails may stay in browser/Vercel CDN caches (1-year immutable) until expiry; optional Vercel cache purge | Phase 44 owns cache headers |
 | ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | optional orphan sweep later |
-| docs | CLAUDE.md "Photo Upload Pipeline" still says 400px thumbnails and `originals/{albumId}/…`; actual: 800px thumbnails, `originals/unassigned/…`, browser resize, single decode | owner edits CLAUDE.md (has uncommitted owner changes) |
-| ops | Push `milestone/v7.0-hardening` 38d3442 → c5625ed (fast-forward) | owner go pending |
+| security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
+| security | Switch prepare-image.ts to the heic-to/csp entry before CSP enforcement (HEIC conversion needs eval today) | with CSP enforcement |
+| ops | Browser copies of thumbnails cached under the pre-44 one-year immutable header expire on their own | accepted (D-12) |
+| seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | Phase 47 (canonical host); owner picks apex vs www |
+| ux | 44 WR-03: forgot-password shows "Check Your Email" on every non-429 error while reset is unconfigured | Phase 45 (ACCT-01) |
+| bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | quick task + one-off cleanup SQL (owner runs) |
+| bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | quick task |
+| bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | quick task (pre-existing) |
+| ux | 44 WR-06: /login Google sign-in failure (non-429) shows no message | quick task |
 
 ## Key Decisions (v6.0)
 

@@ -27,7 +27,6 @@ interface CollectionFormProps {
 
 export function CollectionForm({ action, initial, successHref }: CollectionFormProps) {
   const router = useRouter();
-  const [serverError, setServerError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
   const form = useZodForm({
@@ -38,10 +37,9 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
     schema: collectionFormSchema,
   });
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     e.stopPropagation();
-    setServerError(null);
 
     form.handleSubmit();
 
@@ -54,16 +52,14 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
         title: values.title,
         description: values.description || undefined,
       });
+      // Errors are reported once, via toast (UI-SPEC 44) — no inline banner.
       if (!result.ok) {
-        const msg = actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE);
-        setServerError(msg);
-        toast.error(msg);
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       toast.success(initial ? "Collection updated" : "Collection created");
       if (successHref) router.push(successHref);
     } catch {
-      setServerError(ACTION_FALLBACK_MESSAGE);
       toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
       setIsPending(false);
@@ -72,12 +68,6 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5 max-w-2xl">
-      {serverError && (
-        <div className="bg-destructive/10 border border-destructive/25 rounded-lg px-4 py-3 text-sm text-destructive">
-          {serverError}
-        </div>
-      )}
-
       <form.Field name="title">
         {(field) => (
           <Input

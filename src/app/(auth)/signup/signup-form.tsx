@@ -90,7 +90,7 @@ export function SignupForm({
     }
   }
 
-  async function handleEmailSignUp(e: React.FormEvent) {
+  async function handleEmailSignUp(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setAlert(null);
     setError("");

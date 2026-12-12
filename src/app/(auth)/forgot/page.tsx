@@ -11,7 +11,7 @@ export default function ForgotPage() {
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState<string | null>(null);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setAlert(null);
     setLoading(true);
