@@ -11,6 +11,7 @@ import {
   inviteFinalizeAfter,
   inviteGateBefore,
   ownerPromoteOnSession,
+  stripOAuthTokens,
   type HookCtx,
 } from "@/lib/auth-hooks";
 
@@ -56,7 +57,21 @@ export const auth = betterAuth({
       ? [oAuthProxy(authOrigins.oAuthProxyOptions)]
       : []),
   ],
+  // AUTHZ-08: shared DB-backed rate limiting (memory storage does nothing on
+  // serverless). Uses the rateLimit table applied in 44-03. Enabled stays at the
+  // default (production builds only). /get-session is exempt so session reads
+  // never write rows.
+  rateLimit: {
+    storage: "database",
+    customRules: { "/get-session": false },
+  },
   databaseHooks: {
+    // D-14: Google tokens are unused (nothing in src reads account.accessToken,
+    // refreshToken or idToken), so they are nulled on every write.
+    account: {
+      create: { before: stripOAuthTokens },
+      update: { before: stripOAuthTokens },
+    },
     user: {
       create: {
         // Invite gate (AUTHZ-01/02): fires for email sign-up AND OAuth account
