@@ -130,6 +130,12 @@ Add optional `variant?: "error" | "success"` (default `"error"`, so existing cal
 - Alert priority when several apply: one alert at a time; latest event wins and replaces the previous.
 - Verified-link success lands directly on `/dashboard`; no login message.
 
+### Focal point per state
+- `/verify`: the `Check your email` heading, then the resend button.
+- `/forgot` form: the `Send Reset Link` button. Sent state: the `Check Your Email` heading.
+- `/reset` form: the `Set Password` button. Expired state: the `Request a new link` button.
+- `/login` with an alert: the alert (top of card). Resend control sits directly under it.
+
 ### Focus, a11y
 Alerts: `role="alert"` for errors, `role="status"` for success. After a state swap on `/forgot` and `/reset`, move focus to the new `h1` (`tabIndex={-1}`). Disabled controls keep `disabled` (not `aria-disabled`). Touch targets stay at 40px+ (`py-2.5` + 14px text). Resend countdown must not announce every second.
 
@@ -214,17 +220,28 @@ Note: Resend template variables use triple braces `{{{name}}}` in the editor; co
 | Outer background | `#faf4ea` (background) |
 | Container | 560px max width, centered, `#fffdf8` (card), 1px solid `#eadfce` (border), 12px radius, 32px padding |
 | Outer vertical padding | 32px top/bottom around container |
-| Wordmark row | `THE HUDSONS` text, 18px, weight 500, letter-spacing 0.05em, color `#43342a`, Georgia stack not required; 24px bottom margin. Optional 40px square `#c0673f` block with `H` in `#fffdf8` only if the editor makes it trivial; otherwise text only |
+| Wordmark row | `THE HUDSONS` text, 18px, weight 700, letter-spacing 0.05em, color `#43342a`, Georgia stack not required; 24px bottom margin. Optional 40px square `#c0673f` block with `H` in `#fffdf8` only if the editor makes it trivial; otherwise text only |
 | Heading | 24px, weight 400, line-height 1.2, `#43342a`, `Georgia, 'Times New Roman', serif`, 16px bottom margin |
 | Body text | 16px, weight 400, line-height 1.5, `#43342a`, `-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif`, 16px paragraph gap |
-| Button | background `#c0673f`, text `#fffdf8`, 18px, weight 700 (large text, clears 3:1 contrast at 3.9:1), 8px radius, 14px 28px padding, centered block, no border, 24px top/bottom margin |
+| Button | background `#c0673f`, text `#fffdf8`, 18px, weight 700 (large text, clears 3:1 contrast at 3.9:1), 8px radius, 16px 32px padding, centered block, no border, 24px top/bottom margin |
 | Expiry / safety lines | 14px, `#7a6a5a` (muted-foreground, 5.1:1 on card) |
 | Fallback link text | 14px, `#43342a`, underlined, `word-break: break-all` |
 | Divider | 1px `#eadfce`, 24px vertical margin above footer |
-| Footer | 12px, `#7a6a5a`, centered |
+| Footer | 14px, `#7a6a5a`, centered |
 | Preheader | hidden text block (display none, max-height 0) at top, per Resend editor's preheader field |
 
+Email type scale is exactly 24/18/16/14 px with weights 400 and 700 only.
+
+Focal point per email: the button (the only filled, saturated element); heading is secondary.
+
 Rules: no gradients, no box shadows, no background images, text-only wordmark acceptable, light theme only (no dark-mode overrides). All colors above map to existing theme tokens; do not invent new hex values.
+
+---
+
+## Planner Notes
+
+- A test must pin the email template hex values (this spec's Visual spec table) to the matching `globals.css` token values, since emails cannot use `var()`.
+- Research must confirm Better Auth returns `EMAIL_NOT_VERIFIED` only after the password check passes. A test must verify that a wrong password on an unverified account still shows the generic `Sign in failed` (no account enumeration) and does not send a link.
 
 ---
 
