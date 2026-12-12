@@ -60,7 +60,6 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
 | ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | optional orphan sweep later |
 | docs | CLAUDE.md "Photo Upload Pipeline" still says 400px thumbnails and `originals/{albumId}/…`; actual: 800px thumbnails, `originals/unassigned/…`, browser resize, single decode | owner edits CLAUDE.md (has uncommitted owner changes) |
-| ops | Push `milestone/v7.0-hardening` c5625ed → cff1a59 (fast-forward; local ref already moved) | owner go pending |
 | security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
 | security | Switch prepare-image.ts to the heic-to/csp entry before CSP enforcement (HEIC conversion needs eval today) | with CSP enforcement |
 | ops | Browser copies of thumbnails cached under the pre-44 one-year immutable header expire on their own | accepted (D-12) |
