@@ -48,23 +48,28 @@ describe('CollectionForm create', () => {
     expect(screen.queryByText(ACTION_FALLBACK_MESSAGE)).toBeNull();
   });
 
-  it('shows mapped copy, no success toast and no navigation when the action returns an error code', async () => {
+  // UI-SPEC (44): collection action errors are reported once, via toast.error —
+  // never also as an inline banner above the form.
+  it('toasts mapped copy once, with no inline banner, no success toast and no navigation on an error code', async () => {
     const action = vi.fn().mockResolvedValue({ ok: false, error: 'PERMISSION_DENIED' });
     render(<CollectionForm action={action} successHref="/dashboard/photos/albums" />);
     submitWithTitle('Summer 2026');
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(PERMISSION_DENIED_MESSAGE));
-    expect(screen.getByText(PERMISSION_DENIED_MESSAGE)).toBeDefined();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(PERMISSION_DENIED_MESSAGE)).toBeNull();
     expect(toast.success).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('shows generic copy and no navigation when the action throws', async () => {
+  it('toasts generic copy once, with no inline banner and no navigation when the action throws', async () => {
     const action = vi.fn().mockRejectedValue(new Error('boom'));
     render(<CollectionForm action={action} successHref="/dashboard/photos/albums" />);
     submitWithTitle('Summer 2026');
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(ACTION_FALLBACK_MESSAGE)).toBeNull();
     expect(toast.success).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
