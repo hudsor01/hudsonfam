@@ -5,6 +5,7 @@ import {
   INVITE_REFUSAL_CODES,
   SIGNUP_ALERT_CODES,
   getAuthErrorMessage,
+  isRateLimitedError,
   normalizeAuthErrorCode,
 } from '@/lib/auth-errors';
 
@@ -58,6 +59,20 @@ describe('getAuthErrorMessage', () => {
 
   it('never returns the raw code for unknown input', () => {
     expect(getAuthErrorMessage('USER_ALREADY_EXISTS')).not.toContain('USER_ALREADY_EXISTS');
+  });
+});
+
+describe('isRateLimitedError (AUTHZ-08)', () => {
+  it('has the locked UI-SPEC copy', () => {
+    expect(AUTH_COPY.rateLimited).toBe('Too many attempts. Wait a moment, then try again.');
+  });
+
+  it('is true only for status 429', () => {
+    expect(isRateLimitedError({ status: 429 })).toBe(true);
+    expect(isRateLimitedError({ status: 401 })).toBe(false);
+    expect(isRateLimitedError({})).toBe(false);
+    expect(isRateLimitedError(null)).toBe(false);
+    expect(isRateLimitedError(undefined)).toBe(false);
   });
 });
 

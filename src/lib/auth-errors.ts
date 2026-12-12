@@ -47,7 +47,13 @@ export const AUTH_COPY = {
   inviteExpired: `This invite has expired. ${INVITE_ONLY}`,
   wrongEmail: "This invite is for a different email address.",
   banned: "Your access to the family dashboard has been removed.",
+  rateLimited: "Too many attempts. Wait a moment, then try again.",
 } as const;
+
+/** Better Auth rate limit (AUTHZ-08): detected by HTTP status, never by message text. */
+export function isRateLimitedError(error: { status?: number } | null | undefined): boolean {
+  return error?.status === 429;
+}
 
 /**
  * Map an auth error code (from `?error=` or `result.error.code`) to branded copy.

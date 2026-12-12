@@ -22,12 +22,14 @@ const authMocks = vi.hoisted(() => ({
   social: vi.fn(),
   signInEmail: vi.fn(),
   signUpEmail: vi.fn(),
+  requestPasswordReset: vi.fn(),
 }));
 
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
     signIn: { social: authMocks.social, email: authMocks.signInEmail },
     signUp: { email: authMocks.signUpEmail },
+    requestPasswordReset: authMocks.requestPasswordReset,
   },
 }));
 
@@ -40,6 +42,9 @@ vi.mock('@/lib/invite', () => ({ classifyInvite }));
 import LoginPage from '@/app/(auth)/login/page';
 import SignupPage from '@/app/(auth)/signup/page';
 import { SignupForm } from '@/app/(auth)/signup/signup-form';
+import ForgotPage from '@/app/(auth)/forgot/page';
+
+const RATE_LIMITED = { data: null, error: { status: 429, code: 'TOO_MANY_REQUESTS', message: 'x' } };
 
 // ---- helpers ----------------------------------------------------------------
 
@@ -51,6 +56,7 @@ beforeEach(() => {
   authMocks.social.mockReset().mockResolvedValue({ data: null, error: null });
   authMocks.signInEmail.mockReset().mockResolvedValue({ data: {}, error: null });
   authMocks.signUpEmail.mockReset().mockResolvedValue({ data: {}, error: null });
+  authMocks.requestPasswordReset.mockReset().mockResolvedValue({ data: {}, error: null });
   startInviteSignup.mockReset().mockResolvedValue({ ok: true });
   classifyInvite.mockReset();
   fetchSpy = vi.spyOn(globalThis, 'fetch');
@@ -157,6 +163,35 @@ describe('LoginPage', () => {
     expect(await screen.findByText('Sign in failed')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(container.textContent).not.toContain('Invalid email or password');
+  });
+
+  it('shows the rate-limit alert on a 429 email sign-in, not "Sign in failed" or the raw message', async () => {
+    authMocks.signInEmail.mockResolvedValue(RATE_LIMITED);
+    const { container } = renderLogin();
+    fillAndSubmit({ Email: 'a@b.com', Password: 'password123' }, 'Sign In');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.rateLimited);
+    expect(screen.queryByText('Sign in failed')).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain('TOO_MANY_REQUESTS');
+  });
+
+  it('shows the rate-limit alert on a 429 Google sign-in', async () => {
+    authMocks.social.mockResolvedValue(RATE_LIMITED);
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.rateLimited);
+  });
+
+  it('clears the rate-limit alert on the next submit', async () => {
+    authMocks.signInEmail.mockResolvedValueOnce(RATE_LIMITED);
+    renderLogin();
+    fillAndSubmit({ Email: 'a@b.com', Password: 'password123' }, 'Sign In');
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.rateLimited);
+
+    fillAndSubmit({ Email: 'a@b.com', Password: 'password123' }, 'Sign In');
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/dashboard'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('clears the URL alert when the user submits again', async () => {
@@ -354,6 +389,25 @@ describe('SignupForm', () => {
     expect(nav.push).not.toHaveBeenCalled();
   });
 
+  it('email: a 429 shows the rate-limit alert, not "Sign up failed"', async () => {
+    authMocks.signUpEmail.mockResolvedValue(RATE_LIMITED);
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.rateLimited);
+    expect(screen.queryByText('Sign up failed')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
+  });
+
+  it('Google: a 429 shows the rate-limit alert, not "Sign up failed"', async () => {
+    authMocks.social.mockResolvedValue(RATE_LIMITED);
+    render(<SignupForm {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.rateLimited);
+    expect(screen.queryByText('Sign up failed')).not.toBeInTheDocument();
+  });
+
   it('email: unknown error codes show inline "Sign up failed", never the Better Auth message', async () => {
     authMocks.signUpEmail.mockResolvedValue({
       data: null,
@@ -368,5 +422,38 @@ describe('SignupForm', () => {
     expect(await screen.findByText('Sign up failed')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(container.textContent).not.toContain('already exists');
+  });
+});
+
+// ---- /forgot ----------------------------------------------------------------
+
+describe('ForgotPage', () => {
+  it('shows the rate-limit alert on a 429 and stays on the form', async () => {
+    authMocks.requestPasswordReset.mockResolvedValue(RATE_LIMITED);
+    render(<ForgotPage />);
+    fillAndSubmit({ Email: 'a@b.com' }, 'Send Reset Link');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.rateLimited);
+    expect(screen.queryByText('Check Your Email')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send Reset Link' })).toBeInTheDocument();
+  });
+
+  it('still shows "Check Your Email" for a non-429 result', async () => {
+    render(<ForgotPage />);
+    fillAndSubmit({ Email: 'a@b.com' }, 'Send Reset Link');
+
+    expect(await screen.findByText('Check Your Email')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('clears the alert on the next submit', async () => {
+    authMocks.requestPasswordReset.mockResolvedValueOnce(RATE_LIMITED);
+    render(<ForgotPage />);
+    fillAndSubmit({ Email: 'a@b.com' }, 'Send Reset Link');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    fillAndSubmit({ Email: 'a@b.com' }, 'Send Reset Link');
+    expect(await screen.findByText('Check Your Email')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
