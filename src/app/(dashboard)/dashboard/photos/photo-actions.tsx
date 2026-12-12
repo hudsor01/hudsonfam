@@ -28,12 +28,10 @@ import {
   addPhotoToCollection,
   removePhotoFromCollection,
 } from "@/lib/collection-actions";
-import { actionErrorMessage, type ActionResult } from "@/lib/action-result";
+import { actionErrorMessage, ACTION_FALLBACK_MESSAGE, type ActionResult } from "@/lib/action-result";
 import type { Role } from "@/lib/permissions";
 import { buildPhotoMenu, type MenuCollection } from "./photo-menu";
 
-const COLLECTION_FALLBACK = "Failed to update collection";
-const DELETE_FALLBACK = "Failed to delete";
 
 interface PhotoActionsProps {
   photoId: string;
@@ -71,12 +69,12 @@ export function PhotoActions({
     try {
       const result = await deleteAction();
       if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, DELETE_FALLBACK));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       toast.success("Photo deleted");
     } catch {
-      toast.error(DELETE_FALLBACK);
+      toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
       setLoading(false);
       setConfirmOpen(false);
@@ -89,12 +87,12 @@ export function PhotoActions({
         ? await removePhotoFromCollection(collectionId, photoId)
         : await addPhotoToCollection(collectionId, photoId);
       if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, COLLECTION_FALLBACK));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       toast.success(isMember ? "Removed from collection" : "Added to collection");
     } catch {
-      toast.error(COLLECTION_FALLBACK);
+      toast.error(ACTION_FALLBACK_MESSAGE);
     }
   }
 

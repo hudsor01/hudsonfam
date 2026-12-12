@@ -14,7 +14,7 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 
 import { SortablePhotoGrid } from '@/components/dashboard/sortable-photo-grid';
-import { PERMISSION_DENIED_MESSAGE } from '@/lib/action-result';
+import { PERMISSION_DENIED_MESSAGE, ACTION_FALLBACK_MESSAGE } from '@/lib/action-result';
 
 const items = [
   { photoId: 'p1', caption: 'First', layout: 'auto' },
@@ -76,7 +76,7 @@ describe('SortablePhotoGrid editable', () => {
     collectionActions.removePhotoFromCollection.mockRejectedValue(new Error('secret server detail'));
     render(<SortablePhotoGrid collectionId="c1" items={items} />);
     fireEvent.click(screen.getAllByRole('button', { name: 'Remove photo' })[0]);
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to remove photo'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
     expect(toast.error).not.toHaveBeenCalledWith('secret server detail');
     expect(screen.getByAltText('First')).toBeDefined();
   });

@@ -24,7 +24,7 @@ import {
   setPhotoLayout,
   removePhotoFromCollection,
 } from "@/lib/collection-actions";
-import { actionErrorMessage } from "@/lib/action-result";
+import { actionErrorMessage, ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
 
 type PhotoItem = {
   photoId: string;
@@ -58,13 +58,13 @@ export function SortablePhotoGrid({
       );
       if (!result.ok) {
         setItems(prev);
-        toast.error(actionErrorMessage(result.error, "Failed to save order"));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       toast.success("Order saved");
     } catch {
       setItems(prev);
-      toast.error("Failed to save order");
+      toast.error(ACTION_FALLBACK_MESSAGE);
     }
   }
 
@@ -77,11 +77,11 @@ export function SortablePhotoGrid({
       const result = await setPhotoLayout(collectionId, photoId, layout);
       if (!result.ok) {
         setItems(prev);
-        toast.error(actionErrorMessage(result.error, "Failed to update layout"));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
       }
     } catch {
       setItems(prev);
-      toast.error("Failed to update layout");
+      toast.error(ACTION_FALLBACK_MESSAGE);
     }
   }
 
@@ -92,13 +92,13 @@ export function SortablePhotoGrid({
       const result = await removePhotoFromCollection(collectionId, photoId);
       if (!result.ok) {
         setItems(prev);
-        toast.error(actionErrorMessage(result.error, "Failed to remove photo"));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       toast.success("Photo removed");
     } catch {
       setItems(prev);
-      toast.error("Failed to remove photo");
+      toast.error(ACTION_FALLBACK_MESSAGE);
     }
   }
 

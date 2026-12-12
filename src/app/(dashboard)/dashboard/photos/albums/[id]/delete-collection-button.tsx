@@ -16,7 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { deleteCollection } from "@/lib/collection-actions";
-import { actionErrorMessage } from "@/lib/action-result";
+import { actionErrorMessage, ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
 
 interface DeleteCollectionButtonProps {
   collectionId: string;
@@ -36,7 +36,7 @@ export function DeleteCollectionButton({
     try {
       const result = await deleteCollection(collectionId);
       if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, "Failed to delete"));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         setLoading(false);
         setConfirmOpen(false);
         return;
@@ -44,7 +44,7 @@ export function DeleteCollectionButton({
       toast.success("Collection deleted");
       router.push("/dashboard/photos/albums");
     } catch {
-      toast.error("Failed to delete");
+      toast.error(ACTION_FALLBACK_MESSAGE);
       setLoading(false);
       setConfirmOpen(false);
     }

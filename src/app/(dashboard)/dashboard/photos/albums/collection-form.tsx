@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useZodForm } from "@/lib/form-utils";
 import { collectionFormSchema } from "@/lib/schemas";
-import { actionErrorMessage, type ActionResult } from "@/lib/action-result";
+import { actionErrorMessage, ACTION_FALLBACK_MESSAGE, type ActionResult } from "@/lib/action-result";
 
 interface CollectionFormProps {
   action: (input: { title: string; description?: string }) => Promise<ActionResult>;
@@ -55,7 +55,7 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
         description: values.description || undefined,
       });
       if (!result.ok) {
-        const msg = actionErrorMessage(result.error, "Something went wrong");
+        const msg = actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE);
         setServerError(msg);
         toast.error(msg);
         return;
@@ -63,8 +63,8 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
       toast.success(initial ? "Collection updated" : "Collection created");
       if (successHref) router.push(successHref);
     } catch {
-      setServerError("Something went wrong");
-      toast.error("Something went wrong");
+      setServerError(ACTION_FALLBACK_MESSAGE);
+      toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
       setIsPending(false);
     }

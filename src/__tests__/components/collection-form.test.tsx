@@ -20,7 +20,7 @@ vi.mock('@/lib/session', () => ({ requireRole: vi.fn().mockResolvedValue({}) }))
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { CollectionForm } from '@/app/(dashboard)/dashboard/photos/albums/collection-form';
 import NewCollectionPage from '@/app/(dashboard)/dashboard/photos/albums/new/page';
-import { PERMISSION_DENIED_MESSAGE } from '@/lib/action-result';
+import { PERMISSION_DENIED_MESSAGE, ACTION_FALLBACK_MESSAGE } from '@/lib/action-result';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,7 +45,7 @@ describe('CollectionForm create', () => {
     expect(action).toHaveBeenCalledWith({ title: 'Summer 2026', description: undefined });
     expect(router.push).toHaveBeenCalledWith('/dashboard/photos/albums');
     expect(toast.error).not.toHaveBeenCalled();
-    expect(screen.queryByText('Something went wrong')).toBeNull();
+    expect(screen.queryByText(ACTION_FALLBACK_MESSAGE)).toBeNull();
   });
 
   it('shows mapped copy, no success toast and no navigation when the action returns an error code', async () => {
@@ -64,7 +64,7 @@ describe('CollectionForm create', () => {
     render(<CollectionForm action={action} successHref="/dashboard/photos/albums" />);
     submitWithTitle('Summer 2026');
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Something went wrong'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
     expect(toast.success).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
