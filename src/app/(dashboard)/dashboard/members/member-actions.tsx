@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { updateUserRole, banUser, unbanUser } from "@/lib/dashboard-actions";
-import { actionErrorMessage } from "@/lib/action-result";
+import { actionErrorMessage, ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
 import {
   Select,
   SelectContent,
@@ -30,9 +30,6 @@ interface MemberActionsProps {
   isSelf: boolean;
 }
 
-const ROLE_FALLBACK = "Failed to update role";
-const BAN_FALLBACK = "Failed to ban user";
-const UNBAN_FALLBACK = "Failed to unban user";
 
 // D-19: expected failures arrive as result codes mapped to UI-SPEC copy;
 // thrown errors show fixed fallbacks (production redacts their messages).
@@ -45,12 +42,12 @@ export function MemberActions({ userId, currentRole, isBanned, isSelf }: MemberA
     try {
       const result = await updateUserRole(userId, newRole);
       if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, ROLE_FALLBACK));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       toast.success(`Role updated to ${newRole}`);
     } catch {
-      toast.error(ROLE_FALLBACK);
+      toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -61,13 +58,13 @@ export function MemberActions({ userId, currentRole, isBanned, isSelf }: MemberA
     try {
       const result = await banUser(userId, banReason);
       if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, BAN_FALLBACK));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       toast.success("User banned");
       setBanReason("");
     } catch {
-      toast.error(BAN_FALLBACK);
+      toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
       setLoading(false);
     }
@@ -78,12 +75,12 @@ export function MemberActions({ userId, currentRole, isBanned, isSelf }: MemberA
     try {
       const result = await unbanUser(userId);
       if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, UNBAN_FALLBACK));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       toast.success("User unbanned");
     } catch {
-      toast.error(UNBAN_FALLBACK);
+      toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
       setLoading(false);
     }

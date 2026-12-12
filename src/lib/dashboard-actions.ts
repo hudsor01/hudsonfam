@@ -7,11 +7,19 @@ import { errorSummary } from "@/lib/error-summary";
 import { revalidatePath } from "next/cache";
 import { actionOk, actionError } from "@/lib/action-result";
 import type { ActionResult, ActionErrorCode } from "@/lib/action-result";
-import { inviteFormSchema, memberRoleSchema } from "@/lib/schemas";
+import {
+  TEXT_LIMITS,
+  idSchema,
+  banReasonSchema,
+  inviteFormSchema,
+  memberRoleSchema,
+} from "@/lib/schemas";
+import { prismaErrorCode } from "@/lib/prisma-errors";
 
 // --------------- Members (owner-only) ---------------
-// D-19: expected failures return a fixed code (production redacts thrown
-// server-action messages); unexpected failures and requireRole still throw.
+// D-19 / AUTHZ-07: expected failures (bad input, stale ids) return a fixed code
+// (production redacts thrown server-action messages); requireRole always runs
+// first, then zod parses the arguments. Unmapped failures still throw.
 
 async function checkManageableUser(
   actorId: string,
@@ -29,6 +37,7 @@ async function checkManageableUser(
 
 export async function updateUserRole(userId: string, role: string): Promise<ActionResult> {
   const session = await requireRole(["owner"]);
+  if (!idSchema.safeParse(userId).success) return actionError("INVALID_INPUT");
   const parsed = memberRoleSchema.safeParse(role);
   if (!parsed.success) return actionError("INVALID_INPUT");
 
@@ -36,52 +45,71 @@ export async function updateUserRole(userId: string, role: string): Promise<Acti
   if (denied) return actionError(denied);
 
   // D-14/D-15: revoke on every role change so a demotion takes effect immediately.
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: userId },
-      data: { role: parsed.data },
-    }),
-    prisma.session.deleteMany({ where: { userId } }),
-  ]);
+  try {
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: userId },
+        data: { role: parsed.data },
+      }),
+      prisma.session.deleteMany({ where: { userId } }),
+    ]);
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   revalidatePath("/dashboard/members");
   return actionOk();
 }
 
 export async function banUser(userId: string, reason: string): Promise<ActionResult> {
   const session = await requireRole(["owner"]);
+  if (!idSchema.safeParse(userId).success) return actionError("INVALID_INPUT");
+  const parsedReason = banReasonSchema.safeParse(reason);
+  if (!parsedReason.success) return actionError("INVALID_INPUT");
+  const trimmedReason = parsedReason.data.trim();
+  if (trimmedReason.length > TEXT_LIMITS.banReason) return actionError("FIELD_TOO_LONG");
+
   const denied = await checkManageableUser(session.user.id, userId);
   if (denied) return actionError(denied);
 
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: userId },
-      data: { banned: true, banReason: reason || null },
-    }),
-    prisma.session.deleteMany({ where: { userId } }),
-  ]);
+  try {
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: userId },
+        data: { banned: true, banReason: trimmedReason || null },
+      }),
+      prisma.session.deleteMany({ where: { userId } }),
+    ]);
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   revalidatePath("/dashboard/members");
   return actionOk();
 }
 
 export async function unbanUser(userId: string): Promise<ActionResult> {
   const session = await requireRole(["owner"]);
+  if (!idSchema.safeParse(userId).success) return actionError("INVALID_INPUT");
   const denied = await checkManageableUser(session.user.id, userId);
   if (denied) return actionError(denied);
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: { banned: false, banReason: null, banExpires: null },
-  });
+  try {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { banned: false, banReason: null, banExpires: null },
+    });
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   revalidatePath("/dashboard/members");
   return actionOk();
 }
 
-function isRecordNotFound(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2025";
-}
-
 export async function deletePhoto(id: string): Promise<ActionResult> {
   await requireRole(["owner", "admin"]);
+  if (!idSchema.safeParse(id).success) return actionError("INVALID_INPUT");
 
   // Read paths before deletion so we can clean R2 objects
   const photo = await prisma.photo.findUnique({
@@ -95,7 +123,7 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
   } catch (err) {
     // A concurrent delete removed the row between findUnique and delete (P2025).
     // That request owns the R2 cleanup, so report NOT_FOUND and touch nothing.
-    if (isRecordNotFound(err)) return actionError("NOT_FOUND");
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
     throw err;
   }
 
@@ -123,8 +151,12 @@ export async function createInvite(
   formData: FormData
 ): Promise<ActionResult<{ token: string }>> {
   const session = await requireRole(["owner"]);
+  if (!(formData instanceof FormData)) return actionError("INVALID_INPUT");
+  // formData.get returns a File for file parts; only a string email is valid.
+  const raw = formData.get("email");
+  if (typeof raw !== "string") return actionError("INVITE_EMAIL_INVALID");
   // D-03/D-10: email required; invites always grant member (any role field is ignored).
-  const parsed = inviteFormSchema.safeParse({ email: formData.get("email") ?? "" });
+  const parsed = inviteFormSchema.safeParse({ email: raw });
   if (!parsed.success) return actionError("INVITE_EMAIL_INVALID");
 
   const token = crypto.randomUUID();
@@ -145,8 +177,15 @@ export async function createInvite(
   return actionOk({ token });
 }
 
-export async function deleteInvite(id: string) {
+export async function deleteInvite(id: string): Promise<ActionResult> {
   await requireRole(["owner"]);
-  await prisma.inviteToken.delete({ where: { id } });
+  if (!idSchema.safeParse(id).success) return actionError("INVALID_INPUT");
+  try {
+    await prisma.inviteToken.delete({ where: { id } });
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   revalidatePath("/dashboard/members");
+  return actionOk();
 }

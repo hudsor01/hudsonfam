@@ -3,12 +3,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { createInvite } from "@/lib/dashboard-actions";
-import { actionErrorMessage, INVITE_EMAIL_ERROR } from "@/lib/action-result";
+import { actionErrorMessage, ACTION_FALLBACK_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
 import { useZodForm } from "@/lib/form-utils";
 import { inviteFormSchema } from "@/lib/schemas";
 import { Input } from "@/components/ui/input";
-
-const FALLBACK = "Failed to create invite";
 
 export function InviteForm() {
   const [inviteLink, setInviteLink] = useState("");
@@ -40,14 +38,14 @@ export function InviteForm() {
     try {
       const result = await createInvite(formData);
       if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, FALLBACK));
+        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
       setInviteLink(`${window.location.origin}/signup?token=${result.token}`);
       form.reset();
       toast.success("Invite created");
     } catch {
-      toast.error(FALLBACK);
+      toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
       setLoading(false);
     }
