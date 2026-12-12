@@ -112,7 +112,7 @@ Add optional `variant?: "error" | "success"` (default `"error"`, so existing cal
 **`/forgot`**
 - Form state unchanged (h1 `Reset Password`, subtitle `Enter your email and we'll send a reset link`, button `Send Reset Link`, loading `Sending...`).
 - After any well-formed submit that returns 2xx: h1 `Check Your Email`, body `If an account exists for {email}, we've sent a link to reset your password. It expires in 1 hour.`, `Back to sign in` link. Same output for existing, missing, Google-only and owner accounts (D-20).
-- Honest errors (form stays, alert above form, email field keeps value): 429 `AUTH_COPY.rateLimited`; network/5xx/provider failure `AUTH_COPY.sendFailed`; invalid email (client `type=email` plus server 400) `Enter a valid email address.` Never say whether an account exists.
+- Honest errors (form stays, alert above form, email field keeps value): 429 `AUTH_COPY.rateLimited`; network failure or 5xx from our own endpoint `AUTH_COPY.sendFailed`; invalid email (client `type=email` plus server 400) `Enter a valid email address.` Never say whether an account exists. A Resend failure for a real account is NOT surfaced (CONTEXT D-22): the endpoint still returns 2xx and the page shows the generic sent state; the failure is logged server-side.
 - Do not show the success state on any error (closes WR-03).
 
 **`/reset`**
@@ -129,7 +129,8 @@ Add optional `variant?: "error" | "success"` (default `"error"`, so existing cal
 - Unknown Google failure (WR-06, any non-429 code not otherwise mapped, including `access_denied`, `state_mismatch`, account-linking codes): alert `Google sign-in didn't work. Try again, or use your email and password.` This is the new default for `/login`; the old invite-only fallback stays for `/signup` only.
 - 429: `AUTH_COPY.rateLimited` (unchanged). Banned: unchanged.
 - Alert priority when several apply: one alert at a time; latest event wins and replaces the previous.
-- Verified-link success lands directly on `/dashboard`; no login message.
+- Verified-link success with a session lands directly on `/dashboard`; no login message.
+- Verified-link success without a session (a mail scanner opened the link first, CONTEXT D-24): `/verify/complete` sends the user to `/login?verified=1`, which shows a success `AuthAlert`: `Your email is verified. Sign in to continue.`
 
 ### Focal point per state
 - `/verify`: the `Check your email` heading, then the resend button.
@@ -161,6 +162,7 @@ Voice: warm, plain, first person plural, no exclamation marks, never discloses w
 | Error: Google generic (WR-06) | `AUTH_COPY.googleFailed` = `Google sign-in didn't work. Try again, or use your email and password.` |
 | Success: resent | `Another link is on its way.` |
 | Success: password set | `Password updated. Sign in with your new password.` |
+| Success: email verified (no session) | `Your email is verified. Sign in to continue.` |
 | Destructive confirmation | none in this phase (no destructive actions) |
 
 All new strings go in `AUTH_COPY` and the new codes in `AUTH_ERROR_CODES` / `getAuthErrorMessage` in `src/lib/auth-errors.ts` (D-21). Add a `getLoginErrorMessage` (or a `fallback` argument) so `/login` defaults to `googleFailed`.

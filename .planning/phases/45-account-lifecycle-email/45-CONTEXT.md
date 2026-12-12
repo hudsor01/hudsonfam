@@ -68,6 +68,17 @@ Out of scope (other phases or backlog): inbound email handling, account deletion
   - **Real errors are shown honestly:** rate limited (existing `AUTH_COPY.rateLimited`), network/server/email-provider failure, and invalid input. None of them may reveal whether an account exists.
 - **D-21:** Every new Better Auth error code reachable in these flows gets branded copy in `src/lib/auth-errors.ts` (`AUTH_COPY` plus the code-to-copy mapper), and Google errors keep landing on `/login` via `onAPIError.errorURL`. These include unverified sign-in, unverified-account Google link, expired or invalid verification/reset tokens, and the account-linking codes. This also folds in Phase 44 review **WR-06** (a `/login` Google failure that isn't a 429 currently shows no message).
 
+### Post-research decisions (2026-12-12, after 45-RESEARCH.md)
+- **D-22 (narrows D-20):** A Resend failure on forgot-password is **not shown to the user**. Better Auth only sends when the account exists, so a "couldn't send" error would itself reveal the account. `/forgot` shows the generic sent state for every well-formed request. The provider failure is logged server-side (no email address in the log line; hash or omit it). `AUTH_COPY.sendFailed` is still used for network failures and 5xx responses from our own endpoint, and on `/verify`'s resend action. The owner said "you decide"; Claude chose the non-enumerating option.
+- **D-23:** **Per-recipient send cap** on top of Better Auth's per-IP limit. At most 3 verification or reset emails per normalized address per hour, enforced in the send helper and backed by the existing DB `rateLimit` table (key prefix e.g. `email|<hash>`; no raw address stored). Over the cap, nothing is sent and the response is the same generic reply (no enumeration). The owner chose this.
+- **D-24:** Verification links route through a new **`/verify/complete`** server route. `sendVerificationEmail` rewrites the link's `callbackURL` to it, because Better Auth sends invalid-token errors to `callbackURL`, not `errorURL`.
+  - `?error=` → `/login?error=CODE`
+  - session present → `/dashboard`
+  - no session (a scanner pre-opened the link) → `/login?verified=1`, which shows the success notice "Your email is verified. Sign in to continue." The owner chose to show this message.
+  - `callbackURL` must be same-origin only (no open redirect).
+- **D-25:** Lifetimes are set explicitly: `emailVerification.expiresIn: 86400` (Better Auth defaults to 3600) and `resetPasswordTokenExpiresIn: 3600`. `revokeSessionsOnPasswordReset: true`, so a reset signs out other sessions (Claude's call, per research).
+- **D-26:** Account linking uses Better Auth's native `requireLocalEmailVerified` default (true). No custom hook, no `trustedProviders`. A dist-parity test pins that default. `account_not_linked` maps to `AUTH_COPY.verifyFirstGoogle`.
+
 ### Claude's Discretion
 - How the send helper, template aliases and variable names are organized (`src/lib/email.ts` or similar). Whether `from` is a constant or an env var. Idempotency-key strategy.
 - Exact UI copy and layout for `/verify`, `/forgot`, `/reset` and the `/login` messages, within existing auth-page patterns. The UI-SPEC (`/gsd:ui-phase 45`) settles the copy.
