@@ -57,11 +57,16 @@ Acceptance greps: `safeParse` in collection-actions.ts = 15; `prismaErrorCode` i
 
 ## Max-length SELECT (read-only data check)
 
-NOT RUN. The Neon MCP `run_sql` tool was not exposed in this executor environment (`mcp__neon__run_sql` and `mcp__Neon__run_sql` both returned "No such tool available"). No numbers were obtained for `max(length(title))`, `max(length(description))` on "Collection" or `max(length(banReason))` on "user". TEXT_LIMITS were left as set in 44-10 (255/2000/500). The caps only gate new writes, so existing longer rows would still read fine, but the owner should run the three SELECTs and confirm values are within the caps.
+The executor environment did not expose the Neon MCP `run_sql` tool, so the orchestrator ran the check after the plan finished. It used SELECT only, on production Neon (project restless-glade-75250160):
+
+- `SELECT max(length("title")), max(length("description")) FROM "Collection"` returned title 33 and description NULL (no descriptions are stored).
+- `SELECT max(length("banReason")) FROM "user"` returned 30.
+
+All values are within TEXT_LIMITS (title 255, description 2000, banReason 500), so the caps stand.
 
 ## Deviations from Plan
 
-1. **[Environment] Max-length check not performed** (see above); flagged for follow-up rather than blocking, since the caps are validation-only and 44-10 already fixed them.
+1. **[Environment] Max-length check run by the orchestrator**, not the executor, because the executor had no Neon tool (see above). Every value is within the caps.
 2. **[Rule 1 - Bug] Existing test adjusted:** "rethrows non-FK errors" in collection-actions.test.ts used code P2025, which now maps to NOT_FOUND; changed to unmapped P1001 to keep the rethrow assertion.
 3. Tests were written together with the implementation in each task (no separate RED run); first full run was green after implementation.
 4. A BSD sed misuse mid-task briefly broke member-actions/invite-form identifiers; caught by tsc before commit and corrected.
