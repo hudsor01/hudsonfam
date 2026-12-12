@@ -1,0 +1,86 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseServerEnv, validateServerEnv, REQUIRED_SERVER_ENV } from "@/lib/env";
+
+const SENTINEL = "sentinel-secret-value-123";
+
+function fullEnv(extra: Record<string, string | undefined> = {}) {
+  return {
+    DATABASE_URL: "x",
+    BETTER_AUTH_SECRET: SENTINEL,
+    GOOGLE_CLIENT_ID: "x",
+    GOOGLE_CLIENT_SECRET: "x",
+    R2_ENDPOINT: "https://example.invalid",
+    R2_ACCESS_KEY_ID: "x",
+    R2_SECRET_ACCESS_KEY: "x",
+    R2_BUCKET: "x",
+    ...extra,
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("parseServerEnv", () => {
+  it("accepts a complete env with or without optional vars", () => {
+    expect(parseServerEnv(fullEnv())).toEqual({ ok: true });
+    expect(
+      parseServerEnv(fullEnv({ OWNER_EMAIL: "a@b.c", BETTER_AUTH_URL: "http://localhost:3000" })),
+    ).toEqual({ ok: true });
+  });
+
+  it("reports all required names for the CI shape and never DIRECT_DATABASE_URL", () => {
+    const r = parseServerEnv({
+      DIRECT_DATABASE_URL: "postgresql://user:password@localhost:5432/db",
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.invalid).toEqual([...REQUIRED_SERVER_ENV].sort());
+      expect(r.invalid).not.toContain("DIRECT_DATABASE_URL");
+    }
+  });
+
+  it("flags a malformed R2_ENDPOINT and a whitespace-only secret", () => {
+    const a = parseServerEnv(fullEnv({ R2_ENDPOINT: "not a url" }));
+    expect(a.ok === false && a.invalid).toContain("R2_ENDPOINT");
+    const b = parseServerEnv(fullEnv({ BETTER_AUTH_SECRET: "   " }));
+    expect(b.ok === false && b.invalid).toContain("BETTER_AUTH_SECRET");
+  });
+
+  it("never leaks values in the result", () => {
+    const r = parseServerEnv(fullEnv({ R2_ENDPOINT: "not a url", DATABASE_URL: undefined }));
+    expect(JSON.stringify(r)).not.toContain(SENTINEL);
+    expect(JSON.stringify(r)).not.toContain("not a url");
+  });
+});
+
+describe("validateServerEnv", () => {
+  const bad = { BETTER_AUTH_SECRET: SENTINEL };
+
+  it.each(["production", "preview"])("throws names-only on VERCEL_ENV=%s", (v) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let msg = "";
+    try {
+      validateServerEnv({ ...bad, VERCEL_ENV: v });
+    } catch (e) {
+      msg = (e as Error).message;
+    }
+    expect(msg.startsWith("Missing or invalid server env vars:")).toBe(true);
+    expect(msg).not.toContain(SENTINEL);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each(["development", undefined])("warns once without throwing on VERCEL_ENV=%s", (v) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => validateServerEnv({ ...bad, VERCEL_ENV: v })).not.toThrow();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(SENTINEL);
+  });
+
+  it("neither throws nor warns for a complete env", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(() => validateServerEnv(fullEnv({ VERCEL_ENV: "production" }))).not.toThrow();
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
