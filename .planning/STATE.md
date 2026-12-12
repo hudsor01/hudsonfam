@@ -60,12 +60,15 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | drop in a later migration |
 | perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
 | ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | optional orphan sweep later |
-| docs | CLAUDE.md "Photo Upload Pipeline" still says 400px thumbnails and `originals/{albumId}/…`; actual: 800px thumbnails, `originals/unassigned/…`, browser resize, single decode | owner edits CLAUDE.md (has uncommitted owner changes) |
 | security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
 | security | Switch prepare-image.ts to the heic-to/csp entry before CSP enforcement (HEIC conversion needs eval today) | with CSP enforcement |
 | ops | Browser copies of thumbnails cached under the pre-44 one-year immutable header expire on their own | accepted (D-12) |
-| ux | Collection form shows each server error twice (inline alert + toast) | pre-existing; quick task |
-| tech-debt | `richard-hudson-sr/page.tsx` uses deprecated next/image `priority` (Next 16) | pre-existing; quick task |
+| seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | Phase 47 (canonical host); owner picks apex vs www |
+| ux | 44 WR-03: forgot-password shows "Check Your Email" on every non-429 error while reset is unconfigured | Phase 45 (ACCT-01) |
+| bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | quick task + one-off cleanup SQL (owner runs) |
+| bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | quick task |
+| bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | quick task (pre-existing) |
+| ux | 44 WR-06: /login Google sign-in failure (non-429) shows no message | quick task |
 
 ## Key Decisions (v6.0)
 
