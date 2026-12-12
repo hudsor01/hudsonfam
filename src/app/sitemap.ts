@@ -42,11 +42,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  // Photo collections (kind:"album")
+  // Photo collections (kind:"album"). D-01/D-02: albums are indexable, but only
+  // those with at least one published photo are listed (/photos itself lists
+  // every album per D-15).
   let albumPages: MetadataRoute.Sitemap = [];
   try {
     const collections = await prisma.collection.findMany({
-      where: { kind: "album" },
+      where: { kind: "album", photos: { some: { photo: { published: true } } } },
       select: { slug: true, createdAt: true },
     });
     albumPages = collections.map((collection) => ({
