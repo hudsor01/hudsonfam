@@ -1108,7 +1108,7 @@ describe('updateCollection — surface, ownership, and cover rules', () => {
     mockRequireRole.mockResolvedValue(fakeSession);
     prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
     prismaMock.collectionPhoto.findUnique.mockResolvedValue({ collectionId: 'col1', photoId: 'p1' });
-    prismaMock.collection.update.mockRejectedValue(Object.assign(new Error('other'), { code: 'P2025' }));
+    prismaMock.collection.update.mockRejectedValue(Object.assign(new Error('other'), { code: 'P1001' }));
 
     await expect(updateCollection('col1', { coverPhotoId: 'p1' })).rejects.toThrow('other');
   });
@@ -1167,5 +1167,178 @@ describe('updateCollection — surface, ownership, and cover rules', () => {
       where: { id: 'col1' },
       data: { description: 'New' },
     });
+  });
+});
+
+// ============================================================
+// Phase 44 (AUTHZ-07): zod validation and typed Prisma errors
+// ============================================================
+
+const prismaErr = (code: string) => Object.assign(new Error(code), { code });
+const FIELD_TOO_LONG = { ok: false, error: 'FIELD_TOO_LONG' };
+
+describe('AUTHZ-07 input validation (requireRole first, no prisma on bad shape)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRequireRole.mockResolvedValue(fakeSession);
+  });
+
+  const badIds: unknown[] = [123, '', 'x'.repeat(65), {}, null, undefined];
+
+  it.each(badIds)('addPhotoToCollection rejects id %j', async (bad) => {
+    expect(await addPhotoToCollection(bad as string, 'p1')).toEqual(INVALID_INPUT);
+    expect(await addPhotoToCollection('c1', bad as string)).toEqual(INVALID_INPUT);
+    expect(mockRequireRole).toHaveBeenCalled();
+    expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+  });
+
+  it.each(badIds)('removePhotoFromCollection rejects id %j', async (bad) => {
+    expect(await removePhotoFromCollection(bad as string, 'p1')).toEqual(INVALID_INPUT);
+    expect(await removePhotoFromCollection('c1', bad as string)).toEqual(INVALID_INPUT);
+    expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('reorderCollectionPhoto rejects bad ids, non-arrays, empty and oversized lists', async () => {
+    expect(await reorderCollectionPhoto(1 as unknown as string, ['a'])).toEqual(INVALID_INPUT);
+    expect(await reorderCollectionPhoto('c1', 'a' as unknown as string[])).toEqual(INVALID_INPUT);
+    expect(await reorderCollectionPhoto('c1', [])).toEqual(INVALID_INPUT);
+    expect(await reorderCollectionPhoto('c1', [1 as unknown as string])).toEqual(INVALID_INPUT);
+    expect(
+      await reorderCollectionPhoto('c1', Array.from({ length: 2001 }, (_, i) => `p${i}`))
+    ).toEqual(INVALID_INPUT);
+    expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('setPhotoLayout rejects non-string ids', async () => {
+    expect(await setPhotoLayout(1 as unknown as string, 'p', 'wide')).toEqual(INVALID_INPUT);
+    expect(await setPhotoLayout('c', {} as unknown as string, 'wide')).toEqual(INVALID_INPUT);
+    expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('setPhotoPublished rejects bad id and non-boolean flag', async () => {
+    expect(await setPhotoPublished(1 as unknown as string, true)).toEqual(INVALID_INPUT);
+    expect(await setPhotoPublished('p1', 'true' as unknown as boolean)).toEqual(INVALID_INPUT);
+    expect(prismaMock.photo.update).not.toHaveBeenCalled();
+  });
+
+  it('createCollection rejects ill-typed input', async () => {
+    expect(await createCollection({ title: 5 } as unknown as { title: string })).toEqual(INVALID_INPUT);
+    expect(await createCollection(null as unknown as { title: string })).toEqual(INVALID_INPUT);
+    expect(prismaMock.collection.create).not.toHaveBeenCalled();
+  });
+
+  it('updateCollection rejects bad id and ill-typed input', async () => {
+    expect(await updateCollection(1 as unknown as string, { title: 'x' })).toEqual(INVALID_INPUT);
+    expect(
+      await updateCollection('c1', { coverPhotoId: 7 } as unknown as { coverPhotoId: string })
+    ).toEqual(INVALID_INPUT);
+    expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('deleteCollection rejects a bad id', async () => {
+    expect(await deleteCollection(1 as unknown as string)).toEqual(INVALID_INPUT);
+    expect(mockRequireRole).toHaveBeenCalledWith(['owner']);
+    expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('AUTHZ-07 typed Prisma errors', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRequireRole.mockResolvedValue(fakeSession);
+    useTransactionPassthrough();
+    prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+    prismaMock.collectionPhoto.count.mockResolvedValue(0);
+    prismaMock.collectionPhoto.deleteMany.mockResolvedValue({ count: 0 });
+  });
+
+  it('addPhotoToCollection: P2002 -> INVALID_INPUT', async () => {
+    prismaMock.collectionPhoto.create.mockRejectedValue(prismaErr('P2002'));
+    expect(await addPhotoToCollection('c1', 'p1')).toEqual(INVALID_INPUT);
+  });
+
+  it.each(['P2003', 'P2025'])('addPhotoToCollection: %s -> NOT_FOUND', async (code) => {
+    prismaMock.collectionPhoto.create.mockResolvedValue({});
+    prismaMock.photo.update.mockRejectedValue(prismaErr(code));
+    expect(await addPhotoToCollection('c1', 'p1')).toEqual(NOT_FOUND);
+  });
+
+  it('addPhotoToCollection rethrows unmapped errors', async () => {
+    prismaMock.collectionPhoto.create.mockRejectedValue(prismaErr('P1001'));
+    await expect(addPhotoToCollection('c1', 'p1')).rejects.toThrow('P1001');
+  });
+
+  it('removePhotoFromCollection: P2025 -> NOT_FOUND', async () => {
+    prismaMock.collectionPhoto.delete.mockRejectedValue(prismaErr('P2025'));
+    expect(await removePhotoFromCollection('c1', 'p1')).toEqual(NOT_FOUND);
+  });
+
+  it('reorderCollectionPhoto: P2025 -> NOT_FOUND', async () => {
+    prismaMock.collectionPhoto.count.mockResolvedValue(1);
+    prismaMock.$transaction.mockRejectedValue(prismaErr('P2025'));
+    expect(await reorderCollectionPhoto('c1', ['p1'])).toEqual(NOT_FOUND);
+  });
+
+  it('setPhotoLayout: P2025 -> NOT_FOUND', async () => {
+    prismaMock.collectionPhoto.update.mockRejectedValue(prismaErr('P2025'));
+    expect(await setPhotoLayout('c1', 'p1', 'wide')).toEqual(NOT_FOUND);
+  });
+
+  it('setPhotoPublished: P2025 -> NOT_FOUND', async () => {
+    prismaMock.photo.update.mockRejectedValue(prismaErr('P2025'));
+    expect(await setPhotoPublished('p1', true)).toEqual(NOT_FOUND);
+  });
+
+  it('deleteCollection: P2025 -> NOT_FOUND', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue({ id: 'c1', kind: 'album' });
+    prismaMock.collection.delete.mockRejectedValue(prismaErr('P2025'));
+    expect(await deleteCollection('c1')).toEqual(NOT_FOUND);
+  });
+
+  it('updateCollection: P2025 -> NOT_FOUND, P2002 -> SLUG_TAKEN', async () => {
+    prismaMock.collection.update.mockRejectedValueOnce(prismaErr('P2025'));
+    expect(await updateCollection('c1', { title: 'X' })).toEqual(NOT_FOUND);
+    prismaMock.collection.update.mockRejectedValueOnce(prismaErr('P2002'));
+    expect(await updateCollection('c1', { title: 'X' })).toEqual({ ok: false, error: 'SLUG_TAKEN' });
+  });
+});
+
+describe('AUTHZ-07 createCollection / updateCollection text rules', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRequireRole.mockResolvedValue(fakeSession);
+    prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+  });
+
+  it('title that slugifies to empty returns TITLE_REQUIRED', async () => {
+    expect(await createCollection({ title: '日本' })).toEqual({ ok: false, error: 'TITLE_REQUIRED' });
+    expect(prismaMock.collection.create).not.toHaveBeenCalled();
+  });
+
+  it('256-char title and 2001-char description return FIELD_TOO_LONG', async () => {
+    expect(await createCollection({ title: 'a'.repeat(256) })).toEqual(FIELD_TOO_LONG);
+    expect(await createCollection({ title: 'a', description: 'd'.repeat(2001) })).toEqual(FIELD_TOO_LONG);
+    expect(prismaMock.collection.create).not.toHaveBeenCalled();
+  });
+
+  it('255-char title is accepted', async () => {
+    prismaMock.collection.create.mockResolvedValue({});
+    expect(await createCollection({ title: 'a'.repeat(255) })).toEqual({ ok: true });
+  });
+
+  it('create P2002 -> SLUG_TAKEN', async () => {
+    prismaMock.collection.create.mockRejectedValue(prismaErr('P2002'));
+    expect(await createCollection({ title: 'Trip' })).toEqual({ ok: false, error: 'SLUG_TAKEN' });
+  });
+
+  it('create rethrows unmapped errors', async () => {
+    prismaMock.collection.create.mockRejectedValue(prismaErr('P1001'));
+    await expect(createCollection({ title: 'Trip' })).rejects.toThrow('P1001');
+  });
+
+  it('updateCollection: long title or description -> FIELD_TOO_LONG with no update', async () => {
+    expect(await updateCollection('c1', { title: 'a'.repeat(256) })).toEqual(FIELD_TOO_LONG);
+    expect(await updateCollection('c1', { description: 'd'.repeat(2001) })).toEqual(FIELD_TOO_LONG);
+    expect(prismaMock.collection.update).not.toHaveBeenCalled();
   });
 });

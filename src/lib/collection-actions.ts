@@ -12,14 +12,26 @@ import {
 } from "@/lib/permissions";
 import { actionOk, actionError } from "@/lib/action-result";
 import type { ActionResult } from "@/lib/action-result";
+import {
+  TEXT_LIMITS,
+  idSchema,
+  photoIdListSchema,
+  photoLayoutSchema,
+  publishedFlagSchema,
+  collectionInputSchema,
+  collectionUpdateSchema,
+} from "@/lib/schemas";
+import { prismaErrorCode } from "@/lib/prisma-errors";
 
 // Phase 41: every action below re-checks authorization server-side.
 // - Surface collections (memorial, featured) are owner-only (D-06).
 // - Members mutate only albums they created and photos they uploaded (D-07).
 // - Admins and the owner mutate any album and photo outside surfaces (D-09).
-// Expected failures are RETURNED as ActionResult codes (D-19) because Next.js
-// redacts thrown server-action messages in production. Unexpected failures
-// (Prisma errors, requireRole redirects) are left to throw.
+// Expected failures, including bad input and stale ids, are RETURNED as
+// ActionResult codes (D-19, AUTHZ-07) because Next.js redacts thrown
+// server-action messages in production. requireRole always runs first, then zod
+// parses the arguments. Unexpected failures (unmapped Prisma errors, requireRole
+// redirects) are left to throw.
 
 const EDIT_ROLES = ["owner", "admin", "member"];
 
@@ -57,6 +69,9 @@ export async function addPhotoToCollection(
   photoId: string
 ): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
+  const cid = idSchema.safeParse(collectionId);
+  const pid = idSchema.safeParse(photoId);
+  if (!cid.success || !pid.success) return actionError("INVALID_INPUT");
   const actor = actorFromSession(session);
 
   const target = await loadCollection(collectionId);
@@ -80,27 +95,35 @@ export async function addPhotoToCollection(
     return actionError("FEATURED_FULL");
   }
 
-  if (target.kind === "album") {
-    // COLL-01 album exclusivity: a photo's "home" is at most ONE album-kind
-    // collection. Atomically remove the photo from every OTHER album-kind
-    // collection, then create the new membership. Surface memberships
-    // (memorial/featured) are references, never touched by exclusivity.
-    await prisma.$transaction(async (tx) => {
-      await tx.collectionPhoto.deleteMany({
-        where: {
-          photoId,
-          collectionId: { not: collectionId },
-          collection: { is: { kind: "album" } },
-        },
+  try {
+    if (target.kind === "album") {
+      // COLL-01 album exclusivity: a photo's "home" is at most ONE album-kind
+      // collection. Atomically remove the photo from every OTHER album-kind
+      // collection, then create the new membership. Surface memberships
+      // (memorial/featured) are references, never touched by exclusivity.
+      await prisma.$transaction(async (tx) => {
+        await tx.collectionPhoto.deleteMany({
+          where: {
+            photoId,
+            collectionId: { not: collectionId },
+            collection: { is: { kind: "album" } },
+          },
+        });
+        await tx.collectionPhoto.create({ data: { collectionId, photoId, sortOrder } });
       });
-      await tx.collectionPhoto.create({ data: { collectionId, photoId, sortOrder } });
-    });
-  } else {
-    // Surface target (memorial/featured): add as a reference only — no removal.
-    await prisma.collectionPhoto.create({ data: { collectionId, photoId, sortOrder } });
-  }
+    } else {
+      // Surface target (memorial/featured): add as a reference only — no removal.
+      await prisma.collectionPhoto.create({ data: { collectionId, photoId, sortOrder } });
+    }
 
-  await prisma.photo.update({ where: { id: photoId }, data: { published: true } });
+    await prisma.photo.update({ where: { id: photoId }, data: { published: true } });
+  } catch (err) {
+    const code = prismaErrorCode(err);
+    // P2002: already a member. P2003/P2025: the photo or collection vanished.
+    if (code === "P2002") return actionError("INVALID_INPUT");
+    if (code === "P2003" || code === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   await revalidateSurfaces();
   return actionOk();
 }
@@ -110,15 +133,23 @@ export async function removePhotoFromCollection(
   photoId: string
 ): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
+  const cid = idSchema.safeParse(collectionId);
+  const pid = idSchema.safeParse(photoId);
+  if (!cid.success || !pid.success) return actionError("INVALID_INPUT");
   const actor = actorFromSession(session);
 
   const collection = await loadCollection(collectionId);
   if (!collection) return actionError("NOT_FOUND");
   if (!canMutateCollection(actor, collection)) return actionError("PERMISSION_DENIED");
 
-  await prisma.collectionPhoto.delete({
-    where: { collectionId_photoId: { collectionId, photoId } },
-  });
+  try {
+    await prisma.collectionPhoto.delete({
+      where: { collectionId_photoId: { collectionId, photoId } },
+    });
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   await revalidateSurfaces();
   return actionOk();
 }
@@ -128,6 +159,9 @@ export async function reorderCollectionPhoto(
   photoIds: string[]
 ): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
+  const cid = idSchema.safeParse(collectionId);
+  const ids = photoIdListSchema.safeParse(photoIds);
+  if (!cid.success || !ids.success) return actionError("INVALID_INPUT");
   const actor = actorFromSession(session);
 
   const collection = await loadCollection(collectionId);
@@ -136,40 +170,52 @@ export async function reorderCollectionPhoto(
 
   // Every supplied id must already be a member of THIS collection.
   const members = await prisma.collectionPhoto.count({
-    where: { collectionId, photoId: { in: photoIds } },
+    where: { collectionId, photoId: { in: ids.data } },
   });
-  if (members !== new Set(photoIds).size) return actionError("INVALID_INPUT");
+  if (members !== new Set(ids.data).size) return actionError("INVALID_INPUT");
 
-  await prisma.$transaction(
-    photoIds.map((photoId, sortOrder) =>
-      prisma.collectionPhoto.update({
-        where: { collectionId_photoId: { collectionId, photoId } },
-        data: { sortOrder },
-      })
-    )
-  );
+  try {
+    await prisma.$transaction(
+      ids.data.map((photoId, sortOrder) =>
+        prisma.collectionPhoto.update({
+          where: { collectionId_photoId: { collectionId, photoId } },
+          data: { sortOrder },
+        })
+      )
+    );
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   await revalidateSurfaces();
   return actionOk();
 }
 
-const LAYOUTS = ["auto", "wide", "tall", "feature"];
 export async function setPhotoLayout(
   collectionId: string,
   photoId: string,
   layout: string
 ): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
-  if (!LAYOUTS.includes(layout)) return actionError("INVALID_INPUT");
+  const cid = idSchema.safeParse(collectionId);
+  const pid = idSchema.safeParse(photoId);
+  const lay = photoLayoutSchema.safeParse(layout);
+  if (!cid.success || !pid.success || !lay.success) return actionError("INVALID_INPUT");
   const actor = actorFromSession(session);
 
   const collection = await loadCollection(collectionId);
   if (!collection) return actionError("NOT_FOUND");
   if (!canMutateCollection(actor, collection)) return actionError("PERMISSION_DENIED");
 
-  await prisma.collectionPhoto.update({
-    where: { collectionId_photoId: { collectionId, photoId } },
-    data: { layout },
-  });
+  try {
+    await prisma.collectionPhoto.update({
+      where: { collectionId_photoId: { collectionId, photoId } },
+      data: { layout: lay.data },
+    });
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   await revalidateSurfaces();
   return actionOk();
 }
@@ -179,6 +225,9 @@ export async function setPhotoPublished(
   published: boolean
 ): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
+  const pid = idSchema.safeParse(photoId);
+  const flag = publishedFlagSchema.safeParse(published);
+  if (!pid.success || !flag.success) return actionError("INVALID_INPUT");
   const actor = actorFromSession(session);
 
   if (!isAdminish(actor)) {
@@ -190,7 +239,12 @@ export async function setPhotoPublished(
     if (!canEditPhoto(actor, photo)) return actionError("PERMISSION_DENIED");
   }
 
-  await prisma.photo.update({ where: { id: photoId }, data: { published } });
+  try {
+    await prisma.photo.update({ where: { id: photoId }, data: { published: flag.data } });
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   await revalidateSurfaces();
   return actionOk();
 }
@@ -200,23 +254,34 @@ export async function createCollection(input: {
   description?: string;
 }): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
-  const title = input.title.trim();
+  const parsed = collectionInputSchema.safeParse(input);
+  if (!parsed.success) return actionError("INVALID_INPUT");
+
+  const title = parsed.data.title.trim();
   if (!title) return actionError("TITLE_REQUIRED");
-  await prisma.collection.create({
-    data: {
-      title,
-      slug: slugify(title),
-      description: input.description?.trim() || null,
-      kind: "album",
-      createdById: session.user.id,
-    },
-  });
+  const description = parsed.data.description?.trim();
+  if (title.length > TEXT_LIMITS.title || (description?.length ?? 0) > TEXT_LIMITS.description) {
+    return actionError("FIELD_TOO_LONG");
+  }
+  const slug = slugify(title);
+  if (!slug) return actionError("TITLE_REQUIRED");
+
+  try {
+    await prisma.collection.create({
+      data: {
+        title,
+        slug,
+        description: description || null,
+        kind: "album",
+        createdById: session.user.id,
+      },
+    });
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2002") return actionError("SLUG_TAKEN");
+    throw err;
+  }
   await revalidateSurfaces();
   return actionOk();
-}
-
-function isForeignKeyViolation(err: unknown): boolean {
-  return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2003";
 }
 
 export async function updateCollection(
@@ -224,19 +289,29 @@ export async function updateCollection(
   input: { title?: string; description?: string; coverPhotoId?: string | null }
 ): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
-  const actor = actorFromSession(session);
+  const cid = idSchema.safeParse(id);
+  const parsed = collectionUpdateSchema.safeParse(input);
+  if (!cid.success || !parsed.success) return actionError("INVALID_INPUT");
+  const data = parsed.data;
 
+  // A supplied title must survive trimming, matching createCollection.
+  const title = data.title?.trim();
+  if (data.title !== undefined && !title) return actionError("TITLE_REQUIRED");
+  if (
+    (title?.length ?? 0) > TEXT_LIMITS.title ||
+    (data.description?.trim().length ?? 0) > TEXT_LIMITS.description
+  ) {
+    return actionError("FIELD_TOO_LONG");
+  }
+
+  const actor = actorFromSession(session);
   const collection = await loadCollection(id);
   if (!collection) return actionError("NOT_FOUND");
   if (!canMutateCollection(actor, collection)) return actionError("PERMISSION_DENIED");
 
-  // A supplied title must survive trimming, matching createCollection.
-  const title = input.title?.trim();
-  if (input.title !== undefined && !title) return actionError("TITLE_REQUIRED");
-
-  if (typeof input.coverPhotoId === "string") {
+  if (typeof data.coverPhotoId === "string") {
     const membership = await prisma.collectionPhoto.findUnique({
-      where: { collectionId_photoId: { collectionId: id, photoId: input.coverPhotoId } },
+      where: { collectionId_photoId: { collectionId: id, photoId: data.coverPhotoId } },
     });
     if (!membership) return actionError("COVER_NOT_IN_COLLECTION");
   }
@@ -246,15 +321,19 @@ export async function updateCollection(
       where: { id },
       data: {
         ...(title ? { title } : {}),
-        ...(input.description !== undefined
-          ? { description: input.description?.trim() || null }
+        ...(data.description !== undefined
+          ? { description: data.description?.trim() || null }
           : {}),
-        ...(input.coverPhotoId !== undefined ? { coverPhotoId: input.coverPhotoId } : {}),
+        ...(data.coverPhotoId !== undefined ? { coverPhotoId: data.coverPhotoId } : {}),
       },
     });
   } catch (err) {
+    const code = prismaErrorCode(err);
     // After the Phase 43 FK, a cover photo deleted between the membership check and this write raises P2003.
-    if (isForeignKeyViolation(err)) return actionError("COVER_NOT_IN_COLLECTION");
+    if (code === "P2003") return actionError("COVER_NOT_IN_COLLECTION");
+    if (code === "P2025") return actionError("NOT_FOUND");
+    // Defensive: updateCollection never writes slug today.
+    if (code === "P2002") return actionError("SLUG_TAKEN");
     throw err;
   }
   await revalidateSurfaces();
@@ -263,11 +342,17 @@ export async function updateCollection(
 
 export async function deleteCollection(id: string): Promise<ActionResult> {
   await requireRole(["owner"]);
+  if (!idSchema.safeParse(id).success) return actionError("INVALID_INPUT");
   const c = await prisma.collection.findUnique({ where: { id } });
   if (!c) return actionError("NOT_FOUND");
   // Reserved surface collections (memorial, featured) cannot be deleted.
   if (c.kind === "surface") return actionError("INVALID_INPUT");
-  await prisma.collection.delete({ where: { id } }); // CollectionPhoto rows cascade
+  try {
+    await prisma.collection.delete({ where: { id } }); // CollectionPhoto rows cascade
+  } catch (err) {
+    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
+    throw err;
+  }
   await revalidateSurfaces();
   return actionOk();
 }
