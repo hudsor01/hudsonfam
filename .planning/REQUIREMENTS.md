@@ -30,7 +30,7 @@
 - [x] **SEC-04**: Every response carries `X-Content-Type-Options`, `X-Frame-Options: DENY` / `frame-ancestors 'none'`, `Referrer-Policy` and `Permissions-Policy`. A site-wide CSP runs in Report-Only mode with no violations on the main pages, and the dormant `src/proxy.ts` is either deleted or wired up deliberately. _(audit SEC-09)_
 - [x] **SEC-05**: The `/_next/image` optimizer is disabled (`images.unoptimized`, with no `remotePatterns` or `formats`), and every photo still renders. _(audit SEC-10)_
 - [x] **SEC-06**: The raw recipe-source photos are no longer served from `public/`, and no public asset carries EXIF or location metadata. _(audit SEC-11)_
-- [ ] **SEC-07**: Search indexing of family photo pages follows the owner's decision, and robots and sitemap reflect it. Auth and utility pages are `noindex`, and page titles don't repeat the site name. _(audit PRIV-01, QA-07)_
+- [x] **SEC-07**: Search indexing of family photo pages follows the owner's decision, and robots and sitemap reflect it. Auth and utility pages are `noindex`, and page titles don't repeat the site name. _(audit PRIV-01, QA-07)_
 
 ### Dependencies & Supply Chain — DEPS
 
@@ -138,7 +138,7 @@ Deferred — tracked, not in this milestone.
 | SEC-03 | Phase 44 | Complete |
 | SEC-04 | Phase 44 | Complete |
 | SEC-06 | Phase 44 | Complete |
-| SEC-07 | Phase 44 | Pending |
+| SEC-07 | Phase 44 | Complete |
 | AUTHZ-07 | Phase 44 | Pending |
 | AUTHZ-08 | Phase 44 | Complete |
 | ACCT-01 | Phase 45 | Pending |
