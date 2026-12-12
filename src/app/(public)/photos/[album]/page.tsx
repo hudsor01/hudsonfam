@@ -1,4 +1,4 @@
-import prisma from "@/lib/prisma";
+import { getPublicAlbumBySlug } from "@/lib/photo-queries";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import Link from "next/link";
@@ -40,31 +40,14 @@ export default async function AlbumPage({ params }: AlbumPageProps) {
   await connection();
   const { album: slug } = await params;
 
-  const collection = await prisma.collection.findUnique({
-    where: { slug },
-    include: {
-      photos: {
-        include: { photo: true },
-        orderBy: { sortOrder: "asc" },
-      },
-    },
-  });
+  const collection = await getPublicAlbumBySlug(slug);
 
   if (!collection || collection.kind !== "album") {
     notFound();
   }
 
-  // Map CollectionPhoto records to the shape AlbumPhotoGrid expects
-  const photos = collection.photos.map((cp) => ({
-    id: cp.photo.id,
-    title: cp.photo.caption ?? null,
-    caption: cp.caption ?? cp.photo.caption ?? null,
-    thumbnailPath: cp.photo.thumbnailPath,
-    originalPath: cp.photo.originalPath,
-    width: cp.photo.width,
-    height: cp.photo.height,
-    takenAt: cp.photo.takenAt,
-  }));
+  // Published photos only, ids only (SEC-03).
+  const photos = collection.photos;
 
   return (
     <div className="max-w-5xl mx-auto px-7 py-12">
@@ -84,7 +67,9 @@ export default async function AlbumPage({ params }: AlbumPageProps) {
         title={collection.title}
         subtitle={
           collection.description ||
-          `${photos.length} ${photos.length === 1 ? "photo" : "photos"}`
+          (photos.length > 0
+            ? `${photos.length} ${photos.length === 1 ? "photo" : "photos"}`
+            : undefined)
         }
       />
 

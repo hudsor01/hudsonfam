@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import prisma from "@/lib/prisma";
 import { connection } from "next/server";
 import Link from "next/link";
 import { SectionHeader } from "@/components/ui/section-header";
 import AlbumPhotoGrid from "@/components/public/album-photo-grid";
-import { getUncollectedPhotos } from "@/lib/photo-queries";
+import {
+  getPublicAlbumCards,
+  getPublicUncollectedPhotos,
+} from "@/lib/photo-queries";
 
 export const metadata: Metadata = {
   title: "Photos",
@@ -15,20 +17,10 @@ export const metadata: Metadata = {
 export default async function PhotosPage() {
   await connection();
   const [collections, allPhotos] = await Promise.all([
-    prisma.collection.findMany({
-      where: { kind: "album" },
-      include: {
-        _count: { select: { photos: true } },
-        photos: {
-          include: { photo: true },
-          orderBy: { sortOrder: "asc" },
-          take: 1,
-        },
-      },
-      orderBy: { date: "desc" },
-    }),
-    // All Photos = photos in NO album-kind collection (PHOTOS-02 / getUncollectedPhotos).
-    getUncollectedPhotos(),
+    // Every album is listed (D-15); covers and counts are published-only.
+    getPublicAlbumCards(),
+    // All Photos = published photos in NO album-kind collection.
+    getPublicUncollectedPhotos(),
   ]);
 
   return (
@@ -43,12 +35,7 @@ export default async function PhotosPage() {
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {collections.map((collection) => {
-              // Prefer explicit coverPhotoId; fall back to first photo in sortOrder
-              const coverPhotoId =
-                collection.coverPhotoId ??
-                collection.photos[0]?.photo.id ??
-                null;
-              const photoCount = collection._count.photos;
+              const { coverPhotoId, photoCount } = collection;
 
               return (
                 <Link

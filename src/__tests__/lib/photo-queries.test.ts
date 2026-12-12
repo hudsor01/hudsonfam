@@ -4,7 +4,14 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
 
-import { getUncollectedPhotos, getFeaturedPhotos } from '@/lib/photo-queries';
+import {
+  getUncollectedPhotos,
+  getFeaturedPhotos,
+  getPublicUncollectedPhotos,
+  getPublicAlbumCards,
+  getPublicAlbumBySlug,
+  getPublicMemorialPhotos,
+} from '@/lib/photo-queries';
 import { FEATURED_SLUG, FEATURED_MAX } from '@/lib/featured';
 
 describe('getFeaturedPhotos', () => {
@@ -24,18 +31,20 @@ describe('getFeaturedPhotos', () => {
     );
   });
 
-  it('includes photos ordered by sortOrder asc and capped at FEATURED_MAX', async () => {
+  it('selects published photos only, ordered by sortOrder asc, capped at FEATURED_MAX, ids only', async () => {
     prismaMock.collection.findUnique.mockResolvedValue(null);
 
     await getFeaturedPhotos();
 
     expect(prismaMock.collection.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
-        include: {
-          photos: expect.objectContaining({
+        select: {
+          photos: {
+            where: { photo: { published: true } },
             orderBy: { sortOrder: 'asc' },
             take: FEATURED_MAX,
-          }),
+            select: { photo: { select: { id: true } } },
+          },
         },
       })
     );
@@ -49,9 +58,9 @@ describe('getFeaturedPhotos', () => {
     expect(result).toEqual([]);
   });
 
-  it('maps CollectionPhoto join rows to Photo records when collection exists', async () => {
-    const photo1 = { id: 'p1', thumbnailPath: '/api/images/p1', title: null };
-    const photo2 = { id: 'p2', thumbnailPath: '/api/images/p2', title: null };
+  it('maps CollectionPhoto join rows to { id } only when collection exists', async () => {
+    const photo1 = { id: 'p1' };
+    const photo2 = { id: 'p2' };
     prismaMock.collection.findUnique.mockResolvedValue({
       id: 'col1',
       slug: FEATURED_SLUG,
@@ -143,5 +152,135 @@ describe('getUncollectedPhotos', () => {
     const result = await getUncollectedPhotos();
 
     expect(result).toEqual([]);
+  });
+});
+
+describe('getPublicUncollectedPhotos', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('filters published and album none, selecting ids only', async () => {
+    prismaMock.photo.findMany.mockResolvedValue([{ id: 'p1' }]);
+
+    const result = await getPublicUncollectedPhotos();
+
+    expect(prismaMock.photo.findMany).toHaveBeenCalledWith({
+      where: {
+        published: true,
+        collections: { none: { collection: { kind: 'album' } } },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    expect(result).toEqual([{ id: 'p1' }]);
+  });
+});
+
+describe('getPublicAlbumCards', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const base = {
+    id: 'a1',
+    slug: 's',
+    title: 'T',
+    description: null,
+    date: null,
+  };
+
+  it('filters published in photos and _count, with no filter on the album list', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([]);
+
+    await getPublicAlbumCards();
+
+    const arg = prismaMock.collection.findMany.mock.calls[0][0] as {
+      where: unknown;
+      select: {
+        photos: { where: unknown };
+        _count: { select: { photos: { where: unknown } } };
+      };
+    };
+    expect(arg.where).toEqual({ kind: 'album' });
+    expect(arg.select.photos.where).toEqual({ photo: { published: true } });
+    expect(arg.select._count.select.photos.where).toEqual({
+      photo: { published: true },
+    });
+  });
+
+  it('uses the cover when published, else first published photo, else null', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([
+      { ...base, id: 'a1', coverPhoto: { id: 'c1', published: true }, photos: [{ photo: { id: 'f1' } }], _count: { photos: 2 } },
+      { ...base, id: 'a2', coverPhoto: { id: 'c2', published: false }, photos: [{ photo: { id: 'f2' } }], _count: { photos: 1 } },
+      { ...base, id: 'a3', coverPhoto: null, photos: [], _count: { photos: 0 } },
+    ] as never);
+
+    const result = await getPublicAlbumCards();
+
+    expect(result.map((r) => r.coverPhotoId)).toEqual(['c1', 'f2', null]);
+    expect(result[2].photoCount).toBe(0);
+    expect(result).toHaveLength(3);
+    expect(Object.keys(result[0]).sort()).toEqual(
+      ['coverPhotoId', 'date', 'description', 'id', 'photoCount', 'slug', 'title']
+    );
+  });
+});
+
+describe('getPublicAlbumBySlug', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('returns null when not found', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue(null);
+    expect(await getPublicAlbumBySlug('x')).toBeNull();
+  });
+
+  it('filters published photos and returns ids only', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue({
+      title: 'T',
+      description: null,
+      kind: 'album',
+      photos: [{ photo: { id: 'p1' } }],
+    } as never);
+
+    const result = await getPublicAlbumBySlug('x');
+
+    const arg = prismaMock.collection.findUnique.mock.calls[0][0] as {
+      where: unknown;
+      select: { photos: { where: unknown } };
+    };
+    expect(arg.where).toEqual({ slug: 'x' });
+    expect(arg.select.photos.where).toEqual({ photo: { published: true } });
+    expect(result).toEqual({
+      title: 'T',
+      description: null,
+      kind: 'album',
+      photos: [{ id: 'p1' }],
+    });
+    expect(Object.keys(result!.photos[0])).toEqual(['id']);
+  });
+});
+
+describe('getPublicMemorialPhotos', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('filters memorial slug and published; caption precedence cp, photo, null', async () => {
+    prismaMock.collectionPhoto.findMany.mockResolvedValue([
+      { caption: 'cp', photo: { id: 'p1', caption: 'ph' } },
+      { caption: null, photo: { id: 'p2', caption: 'ph2' } },
+      { caption: null, photo: { id: 'p3', caption: null } },
+    ] as never);
+
+    const result = await getPublicMemorialPhotos();
+
+    const arg = prismaMock.collectionPhoto.findMany.mock.calls[0][0] as {
+      where: unknown;
+    };
+    expect(arg.where).toEqual({
+      collection: { slug: 'memorial' },
+      photo: { published: true },
+    });
+    expect(result).toEqual([
+      { id: 'p1', caption: 'cp' },
+      { id: 'p2', caption: 'ph2' },
+      { id: 'p3', caption: null },
+    ]);
+    expect(Object.keys(result[0]).sort()).toEqual(['caption', 'id']);
   });
 });

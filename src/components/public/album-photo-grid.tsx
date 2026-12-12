@@ -4,19 +4,10 @@ import Image from "next/image";
 import { useState } from "react";
 import Lightbox from "@/components/public/lightbox";
 
-interface Photo {
-  id: string;
-  title: string | null;
-  caption: string | null;
-  thumbnailPath: string;
-  originalPath: string;
-  width: number;
-  height: number;
-  takenAt: Date | null;
-}
+import type { PublicPhoto } from "@/lib/public-photo";
 
 interface AlbumPhotoGridProps {
-  photos: Photo[];
+  photos: PublicPhoto[];
 }
 
 export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {

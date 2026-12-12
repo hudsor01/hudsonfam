@@ -64,10 +64,7 @@ export default async function FeaturedPhotosPage() {
   const libraryPhotos = allPhotos.filter((p) => !featuredPhotoIds.has(p.id));
 
   // Map featured photos for the PhotoGridPreview (grid-cols-3, mirrors homepage)
-  const previewPhotos = featured.photos.map((cp) => ({
-    id: cp.photoId,
-    thumbnailPath: cp.photo.thumbnailPath ?? "",
-  }));
+  const previewPhotos = featured.photos.map((cp) => ({ id: cp.photoId }));
 
   const isFull = photoItems.length >= FEATURED_MAX;
 
