@@ -414,7 +414,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 44-02-PLAN.md — Better Auth rateLimit Prisma model + hand-authored unapplied migration + parity test
+- [x] 44-02-PLAN.md — Better Auth rateLimit Prisma model + hand-authored unapplied migration + parity test
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -566,7 +566,7 @@ Plans:
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
-| 44. HTTP Hardening & Exposure | 1/16 | In Progress|  |
+| 44. HTTP Hardening & Exposure | 2/16 | In Progress|  |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
