@@ -462,7 +462,7 @@ Plans:
 
 **Wave 14** *(blocked on Wave 13 completion)*
 
-- [ ] 44-14-PLAN.md — Preview HUMAN-UAT in the owner's Chrome (CSP console, headers, OAuth token stripping, rate limit, cleanup)
+- [x] 44-14-PLAN.md — Preview HUMAN-UAT in the owner's Chrome (CSP console, headers, OAuth token stripping, rate limit, cleanup)
 
 **Wave 15** *(blocked on Wave 14 completion)*
 
@@ -566,7 +566,7 @@ Plans:
 | 41. Auth & Access Lockdown | 9/9 | Complete    | 2026-12-08 |
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
-| 44. HTTP Hardening & Exposure | 13/16 | In Progress|  |
+| 44. HTTP Hardening & Exposure | 14/16 | In Progress|  |
 | 45. Account Lifecycle & Email | 0/TBD | Not started | - |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
