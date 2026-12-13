@@ -14,8 +14,8 @@ export const emailAndPasswordOptions = {
   resetPasswordTokenExpiresIn: 3600,
   // D-25: a reset signs the user out everywhere.
   revokeSessionsOnPasswordReset: true,
-  sendResetPassword: async ({ user, url, token }) => {
-    await sendAuthEmail("reset", { user, url, token });
+  sendResetPassword: async ({ user, url, token }, request) => {
+    await sendAuthEmail("reset", { user, url, token }, request);
   },
 } satisfies NonNullable<BetterAuthOptions["emailAndPassword"]>;
 
@@ -33,14 +33,22 @@ export const emailVerificationOptions = {
   // awaiting here would reveal that account through an error or a slower
   // response. The send runs after the response; failures are logged only
   // (sendAuthEmail already logs the reason), matching the reset path (D-22).
-  sendVerificationEmail: async ({ user, url, token }) => {
+  sendVerificationEmail: async ({ user, url, token }, request) => {
     after(() =>
-      sendAuthEmail("verify", { user, url, token }).catch(() => {
+      sendAuthEmail("verify", { user, url, token }, request).catch(() => {
         console.error("[email] verification send failed in background");
       }),
     );
   },
 } satisfies NonNullable<BetterAuthOptions["emailVerification"]>;
+
+// Better Auth hands sign-up, sign-in and reset sends to Next's after() so the
+// response returns before Resend is called (forgot-password timing does not
+// reveal account existence, D-22). Verification sends also defer through
+// after() above (D-28).
+export const advancedOptions = {
+  backgroundTasks: { handler: (promise: Promise<unknown>) => after(promise) },
+} satisfies NonNullable<BetterAuthOptions["advanced"]>;
 
 // Linking relies on Better Auth's native default (requireLocalEmailVerified is
 // true): a Google sign-in only links into an existing user whose email is

@@ -4,6 +4,8 @@ import { http, HttpResponse } from "msw";
 import { server } from "../mocks/server";
 import { prismaMock } from "../mocks/prisma";
 import {
+  OWNER_SEND_SOURCE,
+  capSourceFromRequest,
   consumeRecipientCap,
   escapeUserName,
   inviteSignupUrl,
@@ -38,7 +40,15 @@ const err = (status: number, name?: string) => () =>
   HttpResponse.json({ name, message: "x" }, { status });
 
 function input(over: Partial<Parameters<typeof sendTemplatedEmail>[0]> = {}) {
-  return { kind: "verify" as const, to: ADDR, userName: "Kid", actionUrl: URL_, token: TOKEN, ...over };
+  return {
+    kind: "verify" as const,
+    to: ADDR,
+    userName: "Kid",
+    actionUrl: URL_,
+    token: TOKEN,
+    source: "203.0.113.7",
+    ...over,
+  };
 }
 
 let errSpy: ReturnType<typeof vi.spyOn>;
@@ -196,9 +206,9 @@ describe("recipient cap", () => {
   });
 
   it("keys are normalized HMACs and never carry the raw address", async () => {
-    expect(recipientCapKey("Kid@Example.com ")).toBe(recipientCapKey(ADDR));
-    expect(recipientCapKey(ADDR)).toMatch(/^email\|[0-9a-f]{32}$/);
-    await consumeRecipientCap(ADDR);
+    expect(recipientCapKey("Kid@Example.com ", "203.0.113.7")).toBe(recipientCapKey(ADDR, "203.0.113.7"));
+    expect(recipientCapKey(ADDR, "203.0.113.7")).toMatch(/^email\|[0-9a-f]{32}$/);
+    await consumeRecipientCap(ADDR, "203.0.113.7");
     const args = prismaMock.$queryRaw.mock.calls[0];
     expect(JSON.stringify(args, (_k, v) => (typeof v === "bigint" ? v.toString() : v))).not.toContain(
       "example.com",
@@ -214,11 +224,50 @@ describe("recipient cap", () => {
 
   it("never keys with an empty secret: a missing BETTER_AUTH_SECRET throws, and the cap fails open", async () => {
     vi.stubEnv("BETTER_AUTH_SECRET", "");
-    expect(() => recipientCapKey(ADDR)).toThrow("BETTER_AUTH_SECRET is not set");
+    expect(() => recipientCapKey(ADDR, "203.0.113.7")).toThrow("BETTER_AUTH_SECRET is not set");
     respondWith(ok);
     expect((await sendTemplatedEmail(input())).ok).toBe(true);
     expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
     expect(errSpy).toHaveBeenCalledWith("[email] recipient cap unavailable");
+  });
+});
+
+describe("cap source (D-33)", () => {
+  const req = (xff?: string) =>
+    new Request("https://example.com/api/auth/request-password-reset", {
+      headers: xff === undefined ? {} : { "x-forwarded-for": xff },
+    });
+
+  it("one requester cannot use up another requester's budget for the same recipient", () => {
+    const attacker = recipientCapKey(ADDR, capSourceFromRequest(req("198.51.100.9")));
+    const member = recipientCapKey(ADDR, capSourceFromRequest(req("203.0.113.7")));
+    const owner = recipientCapKey(ADDR, OWNER_SEND_SOURCE);
+    expect(new Set([attacker, member, owner]).size).toBe(3);
+    expect(recipientCapKey(ADDR, capSourceFromRequest(req("203.0.113.7")))).toBe(member);
+  });
+
+  it("reads the first x-forwarded-for entry, unwraps IPv4-mapped IPv6 and groups IPv6 by /64", () => {
+    expect(capSourceFromRequest(req("203.0.113.7, 10.0.0.1"))).toBe("203.0.113.7");
+    expect(capSourceFromRequest(req("::ffff:203.0.113.7"))).toBe("203.0.113.7");
+    expect(capSourceFromRequest(req("2001:db8:1:2:aaaa::1"))).toBe("2001:0db8:0001:0002::/64");
+    expect(capSourceFromRequest(req("2001:db8:1:2:bbbb:cccc:dddd:eeee"))).toBe(
+      "2001:0db8:0001:0002::/64",
+    );
+  });
+
+  it.each([undefined, "", "not-an-ip"])("missing or malformed header %j shares the unknown bucket", (xff) => {
+    expect(capSourceFromRequest(xff === undefined ? undefined : req(xff))).toBe("unknown");
+  });
+
+  it("sendAuthEmail keys the cap on the requester's IP", async () => {
+    respondWith(ok);
+    await sendAuthEmail(
+      "reset",
+      { user: { email: ADDR, name: "Kid" }, url: URL_, token: TOKEN },
+      req("203.0.113.7"),
+    );
+    const sql = prismaMock.$queryRaw.mock.calls[0];
+    expect(sql).toContain(recipientCapKey(ADDR, "203.0.113.7"));
   });
 });
 
@@ -296,6 +345,12 @@ describe("invite email (D-29..D-32)", () => {
       template: { id: "invite", variables: { user_name: "there", action_url: url } },
     });
     expect(captured[0].headers.get("idempotency-key")).toMatch(/^invite\//);
+  });
+
+  it("counts invites under the owner's own cap bucket, not an anonymous requester's (D-33)", async () => {
+    respondWith(ok);
+    await sendInviteEmail(ADDR, "https://thehudsonfam.com/signup?token=x", INVITE_TOKEN);
+    expect(prismaMock.$queryRaw.mock.calls[0]).toContain(recipientCapKey(ADDR, OWNER_SEND_SOURCE));
   });
 
   it("returns false and warns without sending when the address is capped (D-32)", async () => {

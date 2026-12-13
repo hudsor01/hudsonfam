@@ -85,6 +85,7 @@ Out of scope (other phases or backlog): inbound email handling, account deletion
 - **D-30:** The emailed invite link uses the auth base URL (`resolveAuthOrigins`): `https://thehudsonfam.com/signup?token=…` in production, the preview's branch host on previews. The copy link on the page is the same URL.
 - **D-31:** The invite send is awaited and its result shown, because Members is owner-only (no enumeration surface). The invite is always created; the page says "Invite sent to {address}." or "Invite created, but the email didn't send. Copy the link below and share it." The send never throws; failures log `[email] send failed` / `[email] recipient cap reached` with `kind: invite`.
 - **D-32:** Invite emails share the per-recipient cap (3 per hour, D-23) with verify and reset.
+- **D-33 (2026-12-13, owner, from code review WR-01):** The cap key is recipient AND requester: anonymous sends (verify, reset) use the client IP read like Better Auth's limiter (first `x-forwarded-for` entry, IPv4-mapped unwrapped, IPv6 grouped by /64, anything else one shared "unknown" bucket); owner invites use a fixed "owner" source. One source therefore cannot use up a member's own reset/verify budget. Accepted trade-off: a recipient can receive more than 3 emails an hour from many different IPs; Better Auth's per-IP endpoint limits still apply.
 
 ### Claude's Discretion
 - How the send helper, template aliases and variable names are organized (`src/lib/email.ts` or similar). Whether `from` is a constant or an env var. Idempotency-key strategy.

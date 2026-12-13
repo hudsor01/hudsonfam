@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, createHmac, randomUUID } from "node:crypto";
+import { isIPv4, isIPv6 } from "node:net";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { normalizeEmail } from "@/lib/invite";
@@ -52,7 +53,36 @@ export function withVerifyCallback(url: string): string {
   return u.toString();
 }
 
-export function recipientCapKey(email: string): string {
+/** Cap source for owner-triggered sends (invites): never shares a bucket with anonymous requesters. */
+export const OWNER_SEND_SOURCE = "owner";
+const UNKNOWN_SOURCE = "unknown";
+
+function ipv6Prefix64(ip: string): string {
+  const [head = "", tail = ""] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = ip.includes("::")
+    ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right]
+    : left;
+  return groups.slice(0, 4).map((g) => g.padStart(4, "0")).join(":") + "::/64";
+}
+
+/**
+ * The requester's IP for the cap (D-33), read the way Better Auth's own limiter
+ * reads it by default: first `x-forwarded-for` entry (Vercel sets it), IPv6
+ * grouped by /64. Anything missing or malformed shares one "unknown" bucket.
+ */
+export function capSourceFromRequest(request: Request | undefined): string {
+  const forwarded = request?.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const ip = forwarded.toLowerCase().startsWith("::ffff:") && isIPv4(forwarded.slice(7))
+    ? forwarded.slice(7)
+    : forwarded;
+  if (isIPv4(ip)) return ip;
+  if (isIPv6(ip)) return ipv6Prefix64(ip);
+  return UNKNOWN_SOURCE;
+}
+
+export function recipientCapKey(email: string, source: string): string {
   // Never HMAC with an empty key: an unkeyed hash of an address is guessable.
   // A missing secret throws; consumeRecipientCap catches it and fails open.
   const secret = process.env.BETTER_AUTH_SECRET?.trim();
@@ -60,14 +90,16 @@ export function recipientCapKey(email: string): string {
   return (
     "email|" +
     createHmac("sha256", secret)
-      .update(normalizeEmail(email))
+      .update(normalizeEmail(email) + "|" + source)
       .digest("hex")
       .slice(0, 32)
   );
 }
 
 /**
- * Atomic per-recipient cap (D-23). true = allowed.
+ * Atomic per-recipient cap (D-23), keyed on recipient AND requester (D-33), so
+ * one source spamming an address cannot use up that member's own budget.
+ * true = allowed.
  * `lastRequest` holds the window END for these rows: Better Auth's DB limiter
  * prunes rows with lastRequest < now - longest window (60 s), so storing the
  * window end keeps the row alive for the full hour. Better Auth only reads
@@ -75,10 +107,11 @@ export function recipientCapKey(email: string): string {
  */
 export async function consumeRecipientCap(
   email: string,
+  source: string,
   now: number = Date.now(),
 ): Promise<boolean> {
   try {
-    const key = recipientCapKey(email);
+    const key = recipientCapKey(email, source);
     const id = randomUUID();
     const expiry = BigInt(now + RECIPIENT_CAP_WINDOW_MS);
     const nowBig = BigInt(now);
@@ -112,6 +145,8 @@ export async function sendTemplatedEmail(input: {
   userName: string | null | undefined;
   actionUrl: string;
   token: string;
+  /** Cap source: capSourceFromRequest(request) or OWNER_SEND_SOURCE (D-33). */
+  source: string;
 }): Promise<SendResult> {
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) return { ok: false, reason: "missing_key" };
@@ -124,7 +159,7 @@ export async function sendTemplatedEmail(input: {
     return { ok: false, reason: "invalid" };
   }
 
-  if (!(await consumeRecipientCap(input.to))) return { ok: false, reason: "capped" };
+  if (!(await consumeRecipientCap(input.to, input.source))) return { ok: false, reason: "capped" };
 
   const idempotencyKey = `${input.kind}/${createHash("sha256").update(input.token).digest("hex").slice(0, 40)}`;
   const body = JSON.stringify({
@@ -186,6 +221,7 @@ function logSendFailure(kind: EmailKind, reason: SendFailureReason): void {
 export async function sendAuthEmail(
   kind: Exclude<EmailKind, "invite">,
   data: { user: { email: string; name?: string | null }; url: string; token: string },
+  request?: Request,
 ): Promise<void> {
   const actionUrl = kind === "verify" ? withVerifyCallback(data.url) : data.url;
   const result = await sendTemplatedEmail({
@@ -194,6 +230,7 @@ export async function sendAuthEmail(
     userName: data.user.name,
     actionUrl,
     token: data.token,
+    source: capSourceFromRequest(request),
   });
   if (result.ok) return;
   if (result.reason === "missing_key") throw new Error("RESEND_API_KEY is not set");
@@ -226,6 +263,7 @@ export async function sendInviteEmail(to: string, url: string, token: string): P
       userName: null,
       actionUrl: url,
       token,
+      source: OWNER_SEND_SOURCE,
     });
     if (result.ok) return true;
     logSendFailure("invite", result.reason);

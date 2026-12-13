@@ -3,12 +3,12 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin, oAuthProxy } from "better-auth/plugins";
 import { createAuthMiddleware } from "better-auth/api";
-import { after } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   accountOptions,
   emailAndPasswordOptions,
   emailVerificationOptions,
+  advancedOptions,
 } from "@/lib/auth-email";
 import { resolveAuthOrigins } from "@/lib/auth-origins";
 import {
@@ -44,13 +44,8 @@ export const auth = betterAuth({
   emailAndPassword: emailAndPasswordOptions,
   emailVerification: emailVerificationOptions,
   account: accountOptions,
-  // Better Auth hands sign-up, sign-in and reset sends to Next's after() so the
-  // response returns before Resend is called (forgot-password timing does not
-  // reveal account existence, D-22). Verification sends run through after() in
-  // auth-email.ts for the same reason (D-28).
-  advanced: {
-    backgroundTasks: { handler: (promise) => after(promise) },
-  },
+  // Background sends via after() (D-22, D-28): see advancedOptions.
+  advanced: advancedOptions,
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID as string,

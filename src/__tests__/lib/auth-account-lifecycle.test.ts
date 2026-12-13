@@ -8,6 +8,7 @@ import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import {
   accountOptions,
+  advancedOptions,
   emailAndPasswordOptions,
   emailVerificationOptions,
 } from '@/lib/auth-email';
@@ -56,6 +57,8 @@ function makeAuth(db: Db) {
     emailAndPassword: emailAndPasswordOptions,
     emailVerification: emailVerificationOptions,
     account: accountOptions,
+    // Production background-task handler (D-22): reset sends defer through after().
+    advanced: advancedOptions,
     socialProviders: {
       google: {
         clientId: 'test-client',
@@ -265,15 +268,42 @@ describe('signed-out verification resend (D-28)', () => {
 });
 
 describe('password reset (ACCT-01)', () => {
+  it('does not wait for the reset send: the response returns while Resend is still pending (D-22)', async () => {
+    seedUser({ emailVerified: true });
+    await seedCredential();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post('https://api.resend.com/emails', async ({ request }) => {
+        sent.push((await request.json()) as Sent);
+        await gate;
+        return HttpResponse.json({ id: 'email-id' });
+      }),
+    );
+
+    const res = await auth.api.requestPasswordReset({ body: { email: EMAIL } });
+    expect(res).toMatchObject({ status: true });
+    expect(pendingAfter.length).toBeGreaterThan(0);
+
+    release();
+    await flushAfter();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].template.id).toBe('reset-password');
+  });
+
   it('returns the same body for known and unknown addresses and sends only for the known one', async () => {
     seedUser({ emailVerified: true });
     await seedCredential();
 
     const known = await auth.api.requestPasswordReset({ body: { email: EMAIL } });
+    await flushAfter();
     expect(sent).toHaveLength(1);
     expect(sent[0].template.id).toBe('reset-password');
 
     const unknown = await auth.api.requestPasswordReset({ body: { email: 'nobody@example.com' } });
+    await flushAfter();
     expect(unknown).toEqual(known);
     expect(sent).toHaveLength(1);
   });
@@ -282,11 +312,13 @@ describe('password reset (ACCT-01)', () => {
     seedUser({ emailVerified: true });
     await seedCredential();
     const ok = await auth.api.requestPasswordReset({ body: { email: EMAIL } });
+    await flushAfter();
 
     sent.length = 0;
     captureResend(true);
     const failed = await auth.api.requestPasswordReset({ body: { email: EMAIL } });
     expect(failed).toEqual(ok);
+    await flushAfter();
     expect(sent.length).toBeGreaterThan(0);
   });
 
@@ -311,6 +343,7 @@ describe('password reset (ACCT-01)', () => {
     });
 
     await auth.api.requestPasswordReset({ body: { email: EMAIL } });
+    await flushAfter();
     expect(sent).toHaveLength(1);
     await auth.api.resetPassword({
       body: { newPassword: 'brand-new-password-1', token: resetToken(sent[0]) },
