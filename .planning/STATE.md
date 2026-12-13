@@ -7,7 +7,7 @@ last_updated: "2026-12-13T03:09:51.330Z"
 last_activity: 2026-12-13
 progress:
   total_phases: 9
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 61
   completed_plans: 59
   percent: 44
@@ -20,13 +20,13 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 45 — account-lifecycle-email
+**Current focus:** Phase 46 — remaining-dependency-targets
 
 ## Current Position
 
-Phase: 45 (account-lifecycle-email) — VERIFIED
-Plan: 12 of 12
-Status: Phase 45 verified (14/14) and threat-secure (56/56 closed); ready for PR to main on owner go
+Phase: 46 (remaining-dependency-targets) — CONTEXT GATHERED
+Plan: 0 of TBD
+Status: Phase 45 merged (PR #34) and live; Phase 46 context captured (46-CONTEXT.md); ready to plan
 Last activity: 2026-12-13
 
 ## What's Done
@@ -37,7 +37,7 @@ Last activity: 2026-12-13
 
 ## What's Next
 
-Discuss/plan Phase 43: Upload Pipeline (`/gsd:discuss-phase 43`)
+Plan Phase 46: Remaining Dependency Targets (`/gsd-plan-phase 46`). Resume file: `.planning/phases/46-remaining-dependency-targets/46-CONTEXT.md`
 
 - Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
 - Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-up PR for the oauth-proxy errorURL re-check (07443bf) and review fixes (5ad681f) pending merge to main.
