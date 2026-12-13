@@ -79,6 +79,8 @@ Out of scope (other phases or backlog): inbound email handling, account deletion
 - **D-25:** Lifetimes are set explicitly: `emailVerification.expiresIn: 86400` (Better Auth defaults to 3600) and `resetPasswordTokenExpiresIn: 3600`. `revokeSessionsOnPasswordReset: true`, so a reset signs out other sessions (Claude's call, per research).
 - **D-26:** Account linking uses Better Auth's native `requireLocalEmailVerified` default (true). No custom hook, no `trustedProviders`. A dist-parity test pins that default. `account_not_linked` maps to `AUTH_COPY.verifyFirstGoogle`.
 
+- **D-27 [informational]:** **No `.env.example`** (owner, 2026-12-12). The project is private, so no env template is kept. `RESEND_API_KEY` is documented in the CLAUDE.md "Environment Variables" section (owner to-do) and enforced by `src/lib/env.ts`. No plan creates or updates a template file.
+
 ### Claude's Discretion
 - How the send helper, template aliases and variable names are organized (`src/lib/email.ts` or similar). Whether `from` is a constant or an env var. Idempotency-key strategy.
 - Exact UI copy and layout for `/verify`, `/forgot`, `/reset` and the `/login` messages, within existing auth-page patterns. The UI-SPEC (`/gsd:ui-phase 45`) settles the copy.

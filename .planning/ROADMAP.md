@@ -43,7 +43,7 @@
 - Redis auth: REDIS_URL with password for K8s ✅
 - Prisma connection pooling + Redis error handling ✅
 - Job Search Dashboard (/admin/jobs) — table + kanban views ✅
-- .env.example updated with all required vars ✅
+- .env.example updated with all required vars ✅ (retired in v7.0 Phase 45: private project, no env template; env var names are documented in CLAUDE.md)
 
 ## v1.4 — Admin Dashboard Production Readiness (Complete)
 

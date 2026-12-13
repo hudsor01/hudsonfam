@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: planning
-last_updated: "2026-12-12T23:25:50.084Z"
+last_updated: "2026-12-12T23:29:41.900Z"
 last_activity: 2026-12-12
 progress:
   total_phases: 9
@@ -107,6 +107,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 42-09: bun audit carry-forwards after PR B packages: happy-dom (>=17.0.0 <=21.0.3), vitest and @vitest/mocker (<4.1.11) owned by Phase 46/48; effect stays the DEP-08 residual; better-auth advisories closed
 - 42-09: page-title double suffix fixed (2b85653, owner-approved PR B scope): album, my-menu, recipes titles no longer carry the site name; page-titles.test.ts guards child route titles
 - 42-09: DEPS-03 stays Pending until the 42-10 schema step and preview sign-in verification land
+- 45 (owner, 2026-12-12): no `.env.example`. The project is private, so no env template is kept. Env var names live in CLAUDE.md "Environment Variables" and boot validation in `src/lib/env.ts`; values only in `.env.local` and Vercel. Plans must not add or update a template file.
 
 ## Blockers
 
