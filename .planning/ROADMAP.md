@@ -513,9 +513,9 @@ Plans:
 
   1. All listed minor/patch targets (react 19.3.1, radix-ui, tailwindcss 4.3.5, tanstack form, lucide, pg, and the rest) are installed and the app builds and renders correctly
   2. `@tanstack/react-table` 9.3.1 is installed with `data-table.tsx` and column definitions migrated and the members table working
-  3. vitest 5.1.2, msw 3.0.9, jest-dom 8.0.0 and happy-dom 21.0.4 are installed (one plan per major) and the full suite passes
-  4. `@types/node` 26.6.11 is installed and the Vercel Node runtime major matches
-  5. eslint 10.16.0 and TypeScript 7.0.2 are installed if peer ranges allow, otherwise the exact peer-range blocker is recorded, `package.json` keeps the current version for that entry, and a re-check note is in STATE.md; `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed and `dotenv` is declared
+  3. vitest 5.1.2, msw 3.0.10, jest-dom 8.0.0 and happy-dom 21.0.4 are installed (one plan per major) and the full suite passes
+  4. `@types/node` 26.6.12 is installed and the Vercel Node runtime major matches
+  5. eslint 10.17.0 and TypeScript 7.0.2 are installed if peer ranges allow, otherwise the exact peer-range blocker is recorded, `package.json` keeps the current version for that entry, and a re-check note is in STATE.md; `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed and `dotenv` is declared
 
 **Plans**: TBD
 **Owner decisions**: `motion` removal (already decided: remove, not upgrade).
