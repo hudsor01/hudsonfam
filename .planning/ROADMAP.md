@@ -487,9 +487,21 @@ Plans:
   3. `OWNER_EMAIL` auto-promotion only happens for a verified email
   4. A user who signed up with email/password can sign in with Google on the same account (and vice versa), and OAuth errors land on a branded page
 
-**Plans**: TBD
-**Owner decisions**: Email provider for verification and password reset (decide in discuss-phase; blocks planning).
+**Plans**: 11 plans, 8 waves (run one after another on the main tree)
+**Owner decisions**: Email provider resolved: Resend Pro via REST, sender `The Hudson Family <hello@thehudsonfam.com>` (45-CONTEXT D-01..D-03).
 **UI hint**: yes
+
+- [ ] 45-01-PLAN.md — Email template contract, template HTML sources, hex-to-globals.css pin test
+- [ ] 45-02-PLAN.md — Resend fetch helper, per-recipient cap (rateLimit table), RESEND_API_KEY required at boot
+- [ ] 45-03-PLAN.md — auth-errors copy and codes, AuthAlert success variant
+- [ ] 45-04-PLAN.md — Better Auth email config, auth-email adapter, after() background sends, dist parity, lifecycle tests
+- [ ] 45-05-PLAN.md — /verify page, resend control, /verify/complete route, signup handoff
+- [ ] 45-06-PLAN.md — /login, /forgot, /reset states (closes 44 WR-03/WR-06)
+- [ ] 45-07-PLAN.md — ACCT-03 owner-promotion tests, full gate, VALIDATION sign-off
+- [ ] 45-08-PLAN.md — Owner: Resend domain + DNS (Claude in Chrome only on go), owner creates the API key
+- [ ] 45-09-PLAN.md — Claude builds and publishes the Resend templates in Chrome; owner reviews
+- [ ] 45-10-PLAN.md — Owner pushes; preview smoke checks, DKIM/DMARC header check, full preview UAT
+- [ ] 45-11-PLAN.md — Delete UAT test accounts (owner, or Claude on go), STATE update, owner CLAUDE.md to-do
 
 ### Phase 46: Remaining Dependency Targets
 
