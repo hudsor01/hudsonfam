@@ -487,7 +487,7 @@ Plans:
   3. `OWNER_EMAIL` auto-promotion only happens for a verified email
   4. A user who signed up with email/password can sign in with Google on the same account (and vice versa), and OAuth errors land on a branded page
 
-**Plans**: 11 plans, 8 waves (run one after another on the main tree)
+**Plans**: 12 plans, 8 waves (45-12 added during UAT) (run one after another on the main tree)
 **Owner decisions**: Email provider resolved: Resend Pro via REST, sender `The Hudson Family <hello@thehudsonfam.com>` (45-CONTEXT D-01..D-03).
 **UI hint**: yes
 
@@ -500,8 +500,9 @@ Plans:
 - [x] 45-07-PLAN.md — ACCT-03 owner-promotion tests, full gate, VALIDATION sign-off
 - [x] 45-08-PLAN.md — Owner: Resend domain + DNS (Claude in Chrome only on go), owner creates the API key
 - [x] 45-09-PLAN.md — Claude builds and publishes the Resend templates in Chrome; owner reviews
-- [ ] 45-10-PLAN.md — Owner pushes; preview smoke checks, DKIM/DMARC header check, full preview UAT
+- [x] 45-10-PLAN.md — Owner pushes; preview smoke checks, DKIM/DMARC header check, full preview UAT
 - [ ] 45-11-PLAN.md — Delete UAT test accounts (owner, or Claude on go), STATE update, owner CLAUDE.md to-do
+- [x] 45-12-PLAN.md — Invite email from the Members page (added during UAT, D-29..D-32)
 
 ### Phase 46: Remaining Dependency Targets
 
@@ -579,7 +580,7 @@ Plans:
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
-| 45. Account Lifecycle & Email | 9/11 | In Progress|  |
+| 45. Account Lifecycle & Email | 11/12 | In Progress|  |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |

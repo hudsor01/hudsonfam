@@ -25,8 +25,8 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 45 (account-lifecycle-email) — EXECUTING
-Plan: 10 of 11
-Status: Ready to execute
+Plan: 11 of 12 (45-10 preview UAT and 45-12 invite email complete)
+Status: Ready to execute 45-11 (UAT account cleanup)
 Last activity: 2026-12-13
 
 ## What's Done
