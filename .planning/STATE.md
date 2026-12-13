@@ -25,8 +25,8 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 45 (account-lifecycle-email) — EXECUTING
-Plan: 11 of 12 (45-10 preview UAT and 45-12 invite email complete)
-Status: Ready to execute 45-11 (UAT account cleanup)
+Plan: 12 of 12
+Status: All plans complete; phase gates next (code review, regression, verification, secure-phase)
 Last activity: 2026-12-13
 
 ## What's Done
@@ -63,11 +63,9 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | security | Switch prepare-image.ts to the heic-to/csp entry before CSP enforcement (HEIC conversion needs eval today) | with CSP enforcement |
 | ops | Browser copies of thumbnails cached under the pre-44 one-year immutable header expire on their own | accepted (D-12) |
 | seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | Phase 47 (canonical host); owner picks apex vs www |
-| ux | 44 WR-03: forgot-password shows "Check Your Email" on every non-429 error while reset is unconfigured | Phase 45 (ACCT-01) |
 | bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | quick task + one-off cleanup SQL (owner runs) |
 | bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | quick task |
 | bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | quick task (pre-existing) |
-| ux | 44 WR-06: /login Google sign-in failure (non-429) shows no message | quick task |
 
 ## Key Decisions (v6.0)
 
@@ -98,6 +96,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 42-03: effect 3.20.0 (GHSA-7589, ReDoS) stays pinned exactly by @prisma/config 7.10.1. This is the accepted DEP-08 residual; re-check when Prisma releases a fix.
 - 42-03: prisma CLI 7.10.x was published by npm user prismabot without dist.attestations (other @prisma 7.10.1 packages have provenance). The owner approved it in 42-01 because its install scripts are equivalent to 7.8.0; re-check provenance on the next Prisma bump.
 - 42-05: resolutions trimmed to kysely 0.28.17 (temporary exact pin for the better-auth 1.6.12 kysely-adapter; remove with better-auth 1.7.29 in 42-09); postcss 8.5.34 is direct; vite/postcss/@hono/node-server/defu overrides removed
+- 45: Resend (fetch, hosted templates by alias) sends verify/reset/invite mail; RESEND_API_KEY is boot-required everywhere; per-recipient cap 3/hour in rateLimit (key email|hmac, lastRequest = window end); linking relies on Better Auth's native requireLocalEmailVerified; verify links land on /verify/complete
+- 45: Verification sends run in after() (D-28) so the signed-out resend endpoint cannot reveal account existence by timing; auth forms use noValidate with themed inline field errors (no browser bubbles)
 - Phase 42-05: full bun.lock re-resolve accepted by owner (2026-12-08); zod 4.6.7 landed in PR A
 - 42-05: bun audit carry-forwards: happy-dom (>=17.0.0 <=21.0.3) and vitest/@vitest/mocker (<4.1.11) go to Phase 46/48; effect stays the DEP-08 residual; better-auth <1.6.13 closes in PR B
 - 42-06: SEC-05 images is { unoptimized: true } (remotePatterns/formats/unsplash removed); self-hosted /_next/image 404 verified; Vercel preview probe (A1, localPatterns: [] fallback) still required in 42-08

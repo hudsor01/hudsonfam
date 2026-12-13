@@ -501,7 +501,7 @@ Plans:
 - [x] 45-08-PLAN.md — Owner: Resend domain + DNS (Claude in Chrome only on go), owner creates the API key
 - [x] 45-09-PLAN.md — Claude builds and publishes the Resend templates in Chrome; owner reviews
 - [x] 45-10-PLAN.md — Owner pushes; preview smoke checks, DKIM/DMARC header check, full preview UAT
-- [ ] 45-11-PLAN.md — Delete UAT test accounts (owner, or Claude on go), STATE update, owner CLAUDE.md to-do
+- [x] 45-11-PLAN.md — Delete UAT test accounts (owner, or Claude on go), STATE update, owner CLAUDE.md to-do
 - [x] 45-12-PLAN.md — Invite email from the Members page (added during UAT, D-29..D-32)
 
 ### Phase 46: Remaining Dependency Targets
@@ -580,7 +580,7 @@ Plans:
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
-| 45. Account Lifecycle & Email | 11/12 | In Progress|  |
+| 45. Account Lifecycle & Email | 12/12 | In Progress|  |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
