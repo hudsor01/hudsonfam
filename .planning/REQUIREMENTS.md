@@ -63,8 +63,8 @@
 
 ### Account Lifecycle — ACCT
 
-- [ ] **ACCT-01**: A user can reset a forgotten password through an emailed link. The forgot-password page shows real errors without revealing whether an account exists. _(audit SEC-06)_
-- [ ] **ACCT-02**: A new email/password account must verify its email before it can sign in. _(audit SEC-06)_
+- [x] **ACCT-01**: A user can reset a forgotten password through an emailed link. The forgot-password page shows real errors without revealing whether an account exists. _(audit SEC-06)_
+- [x] **ACCT-02**: A new email/password account must verify its email before it can sign in. _(audit SEC-06)_
 - [ ] **ACCT-03**: `OWNER_EMAIL` auto-promotion happens only for a verified email. _(audit SEC-06)_
 - [ ] **ACCT-04**: A user who signed up with email and password can sign in with Google on the same account, and vice versa. OAuth errors land on a branded page. _(audit SEC-06)_
 
@@ -141,8 +141,8 @@ Deferred — tracked, not in this milestone.
 | SEC-07 | Phase 44 | Complete |
 | AUTHZ-07 | Phase 44 | Complete |
 | AUTHZ-08 | Phase 44 | Complete |
-| ACCT-01 | Phase 45 | Pending |
-| ACCT-02 | Phase 45 | Pending |
+| ACCT-01 | Phase 45 | Complete |
+| ACCT-02 | Phase 45 | Complete |
 | ACCT-03 | Phase 45 | Pending |
 | ACCT-04 | Phase 45 | Pending |
 | DEPS-06 | Phase 46 | Pending |

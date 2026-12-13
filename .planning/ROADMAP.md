@@ -491,7 +491,7 @@ Plans:
 **Owner decisions**: Email provider resolved: Resend Pro via REST, sender `The Hudson Family <hello@thehudsonfam.com>` (45-CONTEXT D-01..D-03).
 **UI hint**: yes
 
-- [ ] 45-01-PLAN.md — Email template contract, template HTML sources, hex-to-globals.css pin test
+- [x] 45-01-PLAN.md — Email template contract, template HTML sources, hex-to-globals.css pin test
 - [ ] 45-02-PLAN.md — Resend fetch helper, per-recipient cap (rateLimit table), RESEND_API_KEY required at boot
 - [ ] 45-03-PLAN.md — auth-errors copy and codes, AuthAlert success variant
 - [ ] 45-04-PLAN.md — Better Auth email config, auth-email adapter, after() background sends, dist parity, lifecycle tests
@@ -579,7 +579,7 @@ Plans:
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
-| 45. Account Lifecycle & Email | 0/TBD | Not started | - |
+| 45. Account Lifecycle & Email | 1/11 | In Progress|  |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
