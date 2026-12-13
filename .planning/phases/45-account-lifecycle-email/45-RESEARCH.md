@@ -468,7 +468,12 @@ Client code values (`result.error.code`) are the `BASE_ERROR_CODES` keys: `EMAIL
 | A7 | Hosted templates are available on the Pro plan (no gating shown on the pricing page) | Q1 | Fallback to repo HTML (D-10) |
 | A8 | Vercel Deployment Protection state for previews | Q6 | Emailed preview links blocked for non-team users in UAT |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All three were settled with the owner after research (45-CONTEXT.md post-research decisions):
+- Q1 RESOLVED by D-22: reset provider failures are logged, never surfaced; the generic sent state shows for every well-formed request.
+- Q2 RESOLVED by D-24: `/verify/complete` sends a sessionless verified user to `/login?verified=1` with the success notice.
+- Q3 RESOLVED by D-23: per-recipient cap of 3 emails per address per hour in the `rateLimit` table.
 
 1. **Provider failure on forgot-password (D-20 vs enumeration).**
    - Known: Better Auth swallows `sendResetPassword`/`sendOnSignIn` errors (create-context.mjs:216-227), so the page gets a 200 regardless. Even if forced to error, the failure only happens for existing accounts, so surfacing it would reveal existence.
