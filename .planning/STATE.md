@@ -26,7 +26,7 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 Phase: 45 (account-lifecycle-email) — VERIFIED
 Plan: 12 of 12
-Status: Phase 45 verified (passed 14/14); secure-phase next, then PR to main on owner go
+Status: Phase 45 verified (14/14) and threat-secure (56/56 closed); ready for PR to main on owner go
 Last activity: 2026-12-13
 
 ## What's Done

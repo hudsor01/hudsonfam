@@ -60,3 +60,7 @@ No secrets recorded: `grep -cE 're_[A-Za-z0-9]{8,}'` on this file is 0.
 - Click tracking was turned off on the owner's go; open tracking was already off (D-07 satisfied).
 - RESEND_API_KEY is present locally and in Vercel Production + Preview.
 - The Templates page is available. 45-09 can build `verify-email` and `reset-password`.
+
+## Key scope check (2026-12-13, closes T-45-36)
+
+Resend > API Keys, read-only: the key the app uses (created 2026-12-13 when the owner replaced the stale one during 45-10) has permission "Sending access" and domain thehudsonfam.com. No token recorded.
