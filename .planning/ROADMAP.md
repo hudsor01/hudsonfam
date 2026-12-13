@@ -499,7 +499,7 @@ Plans:
 - [x] 45-06-PLAN.md — /login, /forgot, /reset states (closes 44 WR-03/WR-06)
 - [x] 45-07-PLAN.md — ACCT-03 owner-promotion tests, full gate, VALIDATION sign-off
 - [x] 45-08-PLAN.md — Owner: Resend domain + DNS (Claude in Chrome only on go), owner creates the API key
-- [ ] 45-09-PLAN.md — Claude builds and publishes the Resend templates in Chrome; owner reviews
+- [x] 45-09-PLAN.md — Claude builds and publishes the Resend templates in Chrome; owner reviews
 - [ ] 45-10-PLAN.md — Owner pushes; preview smoke checks, DKIM/DMARC header check, full preview UAT
 - [ ] 45-11-PLAN.md — Delete UAT test accounts (owner, or Claude on go), STATE update, owner CLAUDE.md to-do
 
@@ -579,7 +579,7 @@ Plans:
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
-| 45. Account Lifecycle & Email | 8/11 | In Progress|  |
+| 45. Account Lifecycle & Email | 9/11 | In Progress|  |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
