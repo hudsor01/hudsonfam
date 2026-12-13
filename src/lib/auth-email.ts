@@ -1,5 +1,6 @@
 import "server-only";
 import type { BetterAuthOptions } from "better-auth";
+import { after } from "next/server";
 import { sendAuthEmail } from "@/lib/email";
 
 // Shared Better Auth option objects. auth.ts and the memoryAdapter tests both
@@ -27,8 +28,17 @@ export const emailVerificationOptions = {
   // D-14: the verify link signs the user in.
   autoSignInAfterVerification: true,
   // sendAuthEmail rewrites callbackURL to /verify/complete (D-24).
+  // D-28: never awaited and never rejects. A signed-out /send-verification-email
+  // only sends for an existing unverified account and rethrows send errors, so
+  // awaiting here would reveal that account through an error or a slower
+  // response. The send runs after the response; failures are logged only
+  // (sendAuthEmail already logs the reason), matching the reset path (D-22).
   sendVerificationEmail: async ({ user, url, token }) => {
-    await sendAuthEmail("verify", { user, url, token });
+    after(() =>
+      sendAuthEmail("verify", { user, url, token }).catch(() => {
+        console.error("[email] verification send failed in background");
+      }),
+    );
   },
 } satisfies NonNullable<BetterAuthOptions["emailVerification"]>;
 

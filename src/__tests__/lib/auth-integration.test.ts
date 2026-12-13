@@ -7,6 +7,24 @@ import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
 import { server } from '../mocks/server';
 import { emailAndPasswordOptions, emailVerificationOptions } from '@/lib/auth-email';
+
+// D-28: verification sends run through next/server after(). Like the real
+// after(), the mock holds each task until the response is done; flushAfter()
+// stands in for "after the response" and runs them.
+const { pendingAfter } = vi.hoisted(() => ({
+  pendingAfter: [] as Array<Promise<unknown> | (() => unknown)>,
+}));
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (task: Promise<unknown> | (() => unknown)) => {
+    pendingAfter.push(task);
+  },
+}));
+async function flushAfter() {
+  while (pendingAfter.length) {
+    await Promise.all(pendingAfter.splice(0).map((t) => (typeof t === 'function' ? t() : t)));
+  }
+}
 import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 import { admin } from 'better-auth/plugins';
@@ -242,6 +260,7 @@ describe('ACCT-03: OWNER_EMAIL promotion for email/password accounts (D-16)', ()
     db = { user: [], session: [], account: [], verification: [] };
     auth = makeOwnerAuth(db);
     sent = [];
+    pendingAfter.length = 0;
 
     prismaMock.$queryRaw.mockReset();
     prismaMock.$queryRaw.mockResolvedValue([{ count: 1 }]);
@@ -289,6 +308,7 @@ describe('ACCT-03: OWNER_EMAIL promotion for email/password accounts (D-16)', ()
 
   it('creates an invited OWNER_EMAIL sign-up as an unverified member, never promoted', async () => {
     await auth.api.signUpEmail({ body: ownerBody, headers: cookieHeaders() });
+    await flushAfter();
     expect(db.user).toHaveLength(1);
     expect(db.user[0].role).toBe('member');
     expect(db.user[0].emailVerified).toBe(false);
@@ -297,6 +317,7 @@ describe('ACCT-03: OWNER_EMAIL promotion for email/password accounts (D-16)', ()
 
   it('refuses sign-in while unverified and does not promote or create a session', async () => {
     await auth.api.signUpEmail({ body: ownerBody, headers: cookieHeaders() });
+    await flushAfter();
     expect(
       await codeOf(auth.api.signInEmail({ body: { email: OWNER, password: PASSWORD } })),
     ).toBe('EMAIL_NOT_VERIFIED');
@@ -307,6 +328,7 @@ describe('ACCT-03: OWNER_EMAIL promotion for email/password accounts (D-16)', ()
 
   it('promotes to owner after the emailed link verifies and signs in', async () => {
     await auth.api.signUpEmail({ body: ownerBody, headers: cookieHeaders() });
+    await flushAfter();
     expect(sent.length).toBeGreaterThan(0);
     const res = await auth.api.verifyEmail({
       query: { token: verifyToken(sent[0]), callbackURL: '/verify/complete' },
@@ -322,6 +344,7 @@ describe('ACCT-03: OWNER_EMAIL promotion for email/password accounts (D-16)', ()
   it('control: an invited non-owner address verifies and stays member', async () => {
     prismaMock.inviteToken.findUnique.mockResolvedValue(inviteRow());
     await auth.api.signUpEmail({ body, headers: cookieHeaders() });
+    await flushAfter();
     const res = await auth.api.verifyEmail({
       query: { token: verifyToken(sent[0]), callbackURL: '/verify/complete' },
       asResponse: true,

@@ -46,8 +46,8 @@ export const auth = betterAuth({
   account: accountOptions,
   // Better Auth hands sign-up, sign-in and reset sends to Next's after() so the
   // response returns before Resend is called (forgot-password timing does not
-  // reveal account existence, D-22); /send-verification-email still awaits its
-  // send, so /verify's resend gets honest failures.
+  // reveal account existence, D-22). Verification sends run through after() in
+  // auth-email.ts for the same reason (D-28).
   advanced: {
     backgroundTasks: { handler: (promise) => after(promise) },
   },

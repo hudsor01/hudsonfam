@@ -12,6 +12,24 @@ import {
   emailVerificationOptions,
 } from '@/lib/auth-email';
 
+// D-28: verification sends run through next/server after(). Like the real
+// after(), the mock holds each task until the response is done; flushAfter()
+// stands in for "after the response" and runs them.
+const { pendingAfter } = vi.hoisted(() => ({
+  pendingAfter: [] as Array<Promise<unknown> | (() => unknown)>,
+}));
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (task: Promise<unknown> | (() => unknown)) => {
+    pendingAfter.push(task);
+  },
+}));
+async function flushAfter() {
+  while (pendingAfter.length) {
+    await Promise.all(pendingAfter.splice(0).map((t) => (typeof t === 'function' ? t() : t)));
+  }
+}
+
 type Row = Record<string, unknown>;
 type Db = { user: Row[]; session: Row[]; account: Row[]; verification: Row[] };
 type Sent = { to: string[]; template: { id: string; variables: { action_url: string } } };
@@ -118,6 +136,7 @@ beforeEach(() => {
   db = { user: [], session: [], account: [], verification: [] };
   auth = makeAuth(db);
   sent = [];
+  pendingAfter.length = 0;
   googleProfile = profileFor(EMAIL);
   vi.stubEnv('RESEND_API_KEY', 'test-key');
   vi.stubEnv('BETTER_AUTH_SECRET', 'test-secret-test-secret-test-secret-0123456789');
@@ -136,6 +155,7 @@ afterEach(() => {
 describe('email verification (ACCT-02)', () => {
   it('sign-up creates no session and sends exactly one verify email with the /verify/complete callback', async () => {
     const res = await auth.api.signUpEmail({ body: signUpBody });
+    await flushAfter();
     expect(res.token).toBeNull();
     expect(db.session).toHaveLength(0);
     expect(sent).toHaveLength(1);
@@ -146,6 +166,7 @@ describe('email verification (ACCT-02)', () => {
 
   it('verify token lives 86400 seconds', async () => {
     await auth.api.signUpEmail({ body: signUpBody });
+    await flushAfter();
     const payload = verifyToken(sent[0]).split('.')[1];
     const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
       exp: number;
@@ -156,22 +177,26 @@ describe('email verification (ACCT-02)', () => {
 
   it('unverified sign-in: wrong password sends nothing, right password gets EMAIL_NOT_VERIFIED and one new link', async () => {
     await auth.api.signUpEmail({ body: signUpBody });
+    await flushAfter();
     sent.length = 0;
 
     expect(
       await codeOf(auth.api.signInEmail({ body: { email: EMAIL, password: 'wrong-password-123' } })),
     ).toBe('INVALID_EMAIL_OR_PASSWORD');
+    await flushAfter();
     expect(sent).toHaveLength(0);
 
     expect(await codeOf(auth.api.signInEmail({ body: { email: EMAIL, password: PASSWORD } }))).toBe(
       'EMAIL_NOT_VERIFIED',
     );
+    await flushAfter();
     expect(sent).toHaveLength(1);
     expect(sent[0].template.id).toBe('verify-email');
   });
 
   it('verify link verifies, creates a session and redirects to /verify/complete', async () => {
     await auth.api.signUpEmail({ body: signUpBody });
+    await flushAfter();
     const res = await auth.api.verifyEmail({
       query: { token: verifyToken(sent[0]), callbackURL: '/verify/complete' },
       asResponse: true,
@@ -185,6 +210,7 @@ describe('email verification (ACCT-02)', () => {
 
   it('expired token redirects with TOKEN_EXPIRED', async () => {
     await auth.api.signUpEmail({ body: signUpBody });
+    await flushAfter();
     const token = verifyToken(sent[0]);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + 86401 * 1000);
@@ -198,6 +224,7 @@ describe('email verification (ACCT-02)', () => {
 
   it('tampered token redirects with INVALID_TOKEN', async () => {
     await auth.api.signUpEmail({ body: signUpBody });
+    await flushAfter();
     const token = verifyToken(sent[0]);
     const tampered = token.slice(0, -2) + (token.endsWith('AA') ? 'BB' : 'AA');
     const res = await auth.api.verifyEmail({
@@ -206,6 +233,34 @@ describe('email verification (ACCT-02)', () => {
     });
     expect(res.headers.get('location')).toBe('/verify/complete?error=INVALID_TOKEN');
     expect(db.user[0].emailVerified).toBe(false);
+  });
+});
+
+describe('signed-out verification resend (D-28)', () => {
+  async function resendFor(email: string) {
+    return auth.api.sendVerificationEmail({ body: { email, callbackURL: '/dashboard' } });
+  }
+
+  it('does not wait for the send: the email goes out only after the response', async () => {
+    seedUser();
+    const res = await resendFor(EMAIL);
+    expect(res).toEqual({ status: true });
+    expect(sent).toHaveLength(0);
+    await flushAfter();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].template.id).toBe('verify-email');
+  });
+
+  it('returns the same body for unknown and unverified addresses even when Resend fails', async () => {
+    seedUser();
+    captureResend(true);
+    const known = await resendFor(EMAIL);
+    const unknown = await resendFor('nobody@example.com');
+    expect(known).toEqual(unknown);
+    await flushAfter();
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.every((m) => m.to.join() === EMAIL)).toBe(true);
+    expect(console.error).toHaveBeenCalledWith('[email] verification send failed in background');
   });
 });
 

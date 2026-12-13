@@ -80,6 +80,7 @@ Out of scope (other phases or backlog): inbound email handling, account deletion
 - **D-26:** Account linking uses Better Auth's native `requireLocalEmailVerified` default (true). No custom hook, no `trustedProviders`. A dist-parity test pins that default. `account_not_linked` maps to `AUTH_COPY.verifyFirstGoogle`.
 
 - **D-27 [informational]:** **No `.env.example`** (owner, 2026-12-12). The project is private, so no env template is kept. `RESEND_API_KEY` is documented in the CLAUDE.md "Environment Variables" section (owner to-do) and enforced by `src/lib/env.ts`. No plan creates or updates a template file.
+- **D-28:** **Verification sends run in the background** (owner, 2026-12-12, after a post-push security review). A signed-out `/send-verification-email` sends only for an existing unverified account and rethrows send errors, so awaiting the send revealed that account through an error or a response slower than Better Auth's 500 ms floor. `emailVerificationOptions.sendVerificationEmail` hands the send to `next/server` `after()` and logs failures without rethrowing, matching the reset path (D-22). Trade-off accepted: /verify's "Resend" shows success even if Resend fails; the failure is logged.
 
 ### Claude's Discretion
 - How the send helper, template aliases and variable names are organized (`src/lib/email.ts` or similar). Whether `from` is a constant or an env var. Idempotency-key strategy.
