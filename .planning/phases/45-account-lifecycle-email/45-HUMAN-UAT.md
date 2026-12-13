@@ -49,5 +49,5 @@ Pass (owner, Gmail "Show original" on the +family4 verify email, 2026-12-13): Fr
 
 ## Post-review-fix send smoke (45-VERIFICATION)
 
-Pass (owner, preview at 300ebc7): invite email sent and arrived, sign-up verify email arrived and verified the account, owner reset email arrived and the reset completed. Vercel logs show no `[email]` error or cap lines. Test account `AipYZlTdpui6FGYVEJxb778T9AgT6tXb` (+family5) and invite `cmxmfhvwz000002ouyyappzjp` to delete with owner approval.
+Pass (owner, preview at 300ebc7): invite email sent and arrived, sign-up verify email arrived and verified the account, owner reset email arrived and the reset completed. Vercel logs show no `[email]` error or cap lines. Test account `AipYZlTdpui6FGYVEJxb778T9AgT6tXb` (+family5) and invite `cmxmfhvwz000002ouyyappzjp` deleted on the owner's go (1 user row, 1 invite row; post-check 0 users, sessions, accounts and invites for those ids; owner count 1).
 
