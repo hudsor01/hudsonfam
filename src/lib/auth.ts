@@ -3,7 +3,13 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin, oAuthProxy } from "better-auth/plugins";
 import { createAuthMiddleware } from "better-auth/api";
+import { after } from "next/server";
 import prisma from "@/lib/prisma";
+import {
+  accountOptions,
+  emailAndPasswordOptions,
+  emailVerificationOptions,
+} from "@/lib/auth-email";
 import { resolveAuthOrigins } from "@/lib/auth-origins";
 import {
   guardAuthPaths,
@@ -35,8 +41,15 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
-  emailAndPassword: {
-    enabled: true,
+  emailAndPassword: emailAndPasswordOptions,
+  emailVerification: emailVerificationOptions,
+  account: accountOptions,
+  // Better Auth hands sign-up, sign-in and reset sends to Next's after() so the
+  // response returns before Resend is called (forgot-password timing does not
+  // reveal account existence, D-22); /send-verification-email still awaits its
+  // send, so /verify's resend gets honest failures.
+  advanced: {
+    backgroundTasks: { handler: (promise) => after(promise) },
   },
   socialProviders: {
     google: {
