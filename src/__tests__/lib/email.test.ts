@@ -6,8 +6,10 @@ import { prismaMock } from "../mocks/prisma";
 import {
   consumeRecipientCap,
   escapeUserName,
+  inviteSignupUrl,
   recipientCapKey,
   sendAuthEmail,
+  sendInviteEmail,
   sendTemplatedEmail,
   withVerifyCallback,
 } from "@/lib/email";
@@ -256,5 +258,63 @@ describe("sendAuthEmail", () => {
     expect(new URL(v.action_url).searchParams.get("callbackURL")).toBe("/verify/complete");
     expect(v.user_name).toBe("&lt;b&gt;Kid&lt;/b&gt;");
     expect((captured[1].body as B).template.variables.action_url).toBe(URL_);
+  });
+});
+
+describe("invite email (D-29..D-32)", () => {
+  const INVITE_TOKEN = "invite-token-uuid";
+
+  it("inviteSignupUrl uses the production host in production", () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    expect(inviteSignupUrl(INVITE_TOKEN)).toBe(
+      "https://thehudsonfam.com/signup?token=invite-token-uuid",
+    );
+  });
+
+  it("inviteSignupUrl uses the preview's own host on a preview", () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("VERCEL_BRANCH_URL", "hudsonfam-git-branch-team.vercel.app");
+    expect(inviteSignupUrl(INVITE_TOKEN)).toBe(
+      "https://hudsonfam-git-branch-team.vercel.app/signup?token=invite-token-uuid",
+    );
+  });
+
+  it("inviteSignupUrl is null when no origin is known", () => {
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("BETTER_AUTH_URL", "");
+    expect(inviteSignupUrl(INVITE_TOKEN)).toBeNull();
+  });
+
+  it("sends the invite template with an empty name and returns true", async () => {
+    respondWith(ok);
+    const url = "https://thehudsonfam.com/signup?token=invite-token-uuid";
+    expect(await sendInviteEmail(ADDR, url, INVITE_TOKEN)).toBe(true);
+    expect(captured).toHaveLength(1);
+    expect(captured[0].body).toEqual({
+      from: EMAIL_FROM,
+      to: [ADDR],
+      template: { id: "invite", variables: { user_name: "there", action_url: url } },
+    });
+    expect(captured[0].headers.get("idempotency-key")).toMatch(/^invite\//);
+  });
+
+  it("returns false and warns without sending when the address is capped (D-32)", async () => {
+    respondWith(ok);
+    prismaMock.$queryRaw.mockResolvedValue([{ count: 4 }]);
+    expect(await sendInviteEmail(ADDR, "https://thehudsonfam.com/signup?token=t", "t")).toBe(false);
+    expect(captured).toHaveLength(0);
+    expect(warnSpy).toHaveBeenCalledWith("[email] recipient cap reached", { kind: "invite" });
+  });
+
+  it("returns false and logs the reason when Resend fails, never throwing", async () => {
+    respondWith(err(500));
+    expect(await sendInviteEmail(ADDR, "https://thehudsonfam.com/signup?token=t", "t")).toBe(false);
+    expect(errSpy).toHaveBeenCalledWith("[email] send failed", { kind: "invite", reason: "provider" });
+  });
+
+  it("returns false when the API key is missing", async () => {
+    vi.stubEnv("RESEND_API_KEY", "");
+    expect(await sendInviteEmail(ADDR, "https://thehudsonfam.com/signup?token=t", "t")).toBe(false);
+    expect(errSpy).toHaveBeenCalledWith("[email] send failed", { kind: "invite", reason: "missing_key" });
   });
 });

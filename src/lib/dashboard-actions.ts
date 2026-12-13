@@ -15,6 +15,7 @@ import {
   memberRoleSchema,
 } from "@/lib/schemas";
 import { prismaErrorCode } from "@/lib/prisma-errors";
+import { inviteSignupUrl, sendInviteEmail } from "@/lib/email";
 
 // --------------- Members (owner-only) ---------------
 // D-19 / AUTHZ-07: expected failures (bad input, stale ids) return a fixed code
@@ -149,7 +150,7 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
 
 export async function createInvite(
   formData: FormData
-): Promise<ActionResult<{ token: string }>> {
+): Promise<ActionResult<{ token: string; inviteUrl: string | null; emailed: boolean }>> {
   const session = await requireRole(["owner"]);
   if (!(formData instanceof FormData)) return actionError("INVALID_INPUT");
   // formData.get returns a File for file parts; only a string email is valid.
@@ -160,13 +161,14 @@ export async function createInvite(
   if (!parsed.success) return actionError("INVITE_EMAIL_INVALID");
 
   const token = crypto.randomUUID();
+  const email = parsed.data.email.toLowerCase();
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 7); // 7 day expiry
 
   await prisma.inviteToken.create({
     data: {
       token,
-      email: parsed.data.email.toLowerCase(),
+      email,
       role: "member",
       expiresAt,
       createdBy: session.user.id,
@@ -174,7 +176,10 @@ export async function createInvite(
   });
 
   revalidatePath("/dashboard/members");
-  return actionOk({ token });
+  // D-29/D-31: email the link; the invite stands whether or not the send works.
+  const inviteUrl = inviteSignupUrl(token);
+  const emailed = inviteUrl ? await sendInviteEmail(email, inviteUrl, token) : false;
+  return actionOk({ token, inviteUrl, emailed });
 }
 
 export async function deleteInvite(id: string): Promise<ActionResult> {

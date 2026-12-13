@@ -12,6 +12,8 @@ export function InviteForm() {
   const [inviteLink, setInviteLink] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  // D-31: whether the invite email went out, for the address it was sent to.
+  const [notice, setNotice] = useState<{ emailed: boolean; email: string } | null>(null);
 
   const form = useZodForm({
     defaultValues: { email: "" },
@@ -30,6 +32,7 @@ export function InviteForm() {
 
     setLoading(true);
     setInviteLink("");
+    setNotice(null);
 
     // D-10: invites always grant member; no role field is sent.
     const formData = new FormData();
@@ -41,9 +44,9 @@ export function InviteForm() {
         toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
-      setInviteLink(`${window.location.origin}/signup?token=${result.token}`);
+      setInviteLink(result.inviteUrl ?? `${window.location.origin}/signup?token=${result.token}`);
+      setNotice({ emailed: result.emailed, email: parsed.data.email });
       form.reset();
-      toast.success("Invite created");
     } catch {
       toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
@@ -106,6 +109,21 @@ export function InviteForm() {
           }}
         </form.Field>
       </form>
+
+      {notice && (
+        <p
+          role="status"
+          className={
+            notice.emailed
+              ? "mt-3 rounded-lg px-4 py-3 text-sm bg-success/10 border border-success/25 text-success"
+              : "mt-3 rounded-lg px-4 py-3 text-sm bg-warning/10 border border-warning/25 text-foreground"
+          }
+        >
+          {notice.emailed
+            ? `Invite sent to ${notice.email}.`
+            : "Invite created, but the email didn't send. Copy the link below and share it."}
+        </p>
+      )}
 
       {inviteLink && (
         <div className="mt-3 bg-background border border-accent/30 rounded-lg px-4 py-3 flex items-center gap-3">

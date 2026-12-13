@@ -3,6 +3,7 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { normalizeEmail } from "@/lib/invite";
+import { resolveAuthOrigins } from "@/lib/auth-origins";
 import { EMAIL_FROM, EMAIL_TEMPLATES, type EmailKind } from "@/lib/email-templates";
 
 /**
@@ -177,8 +178,13 @@ export async function sendTemplatedEmail(input: {
   };
 }
 
+function logSendFailure(kind: EmailKind, reason: SendFailureReason): void {
+  if (reason === "capped") console.warn("[email] recipient cap reached", { kind });
+  else console.error("[email] send failed", { kind, reason });
+}
+
 export async function sendAuthEmail(
-  kind: EmailKind,
+  kind: Exclude<EmailKind, "invite">,
   data: { user: { email: string; name?: string | null }; url: string; token: string },
 ): Promise<void> {
   const actionUrl = kind === "verify" ? withVerifyCallback(data.url) : data.url;
@@ -190,11 +196,42 @@ export async function sendAuthEmail(
     token: data.token,
   });
   if (result.ok) return;
-  if (result.reason === "capped") {
-    console.warn("[email] recipient cap reached", { kind });
-    return;
-  }
   if (result.reason === "missing_key") throw new Error("RESEND_API_KEY is not set");
-  console.error("[email] send failed", { kind, reason: result.reason });
+  logSendFailure(kind, result.reason);
+  if (result.reason === "capped") return;
   throw new Error("Email send failed: " + result.reason);
+}
+
+/**
+ * D-30: the invite link uses the same origin as the auth emails: the
+ * production host, or the preview's own host. null when no origin is known.
+ */
+export function inviteSignupUrl(token: string): string | null {
+  const base = resolveAuthOrigins(process.env).baseURL;
+  if (!base) return null;
+  const url = new URL("/signup", base);
+  url.searchParams.set("token", token);
+  return url.toString();
+}
+
+/**
+ * D-29/D-31: emails an invite link. Owner-only, so the outcome is returned
+ * (true = sent) rather than hidden. Never throws: the invite already exists.
+ */
+export async function sendInviteEmail(to: string, url: string, token: string): Promise<boolean> {
+  try {
+    const result = await sendTemplatedEmail({
+      kind: "invite",
+      to,
+      userName: null,
+      actionUrl: url,
+      token,
+    });
+    if (result.ok) return true;
+    logSendFailure("invite", result.reason);
+    return false;
+  } catch {
+    console.error("[email] send failed", { kind: "invite", reason: "unexpected" });
+    return false;
+  }
 }

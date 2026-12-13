@@ -5,7 +5,7 @@
 
 export const EMAIL_FROM = "The Hudson Family <hello@thehudsonfam.com>";
 
-export type EmailKind = "verify" | "reset";
+export type EmailKind = "verify" | "reset" | "invite";
 
 export const EMAIL_TEMPLATE_VARIABLES = ["user_name", "action_url"] as const;
 export type EmailTemplateVariable = (typeof EMAIL_TEMPLATE_VARIABLES)[number];
@@ -38,6 +38,18 @@ export const EMAIL_TEMPLATES = {
     expiryLine: "This link expires in 1 hour.",
     safetyLine:
       "If you didn't ask for this, you can ignore this email. Your password won't change.",
+  },
+  // D-29: user_name is always empty for invites, so the greeting reads "Hi there,".
+  invite: {
+    alias: "invite",
+    subject: "You're invited to The Hudson Family",
+    preheader: "Join the family's private website. This invite expires in 7 days.",
+    heading: "You're invited",
+    intro:
+      "You've been invited to join The Hudson Family, our private family website. Create your account with the button below.",
+    buttonLabel: "Accept invite",
+    expiryLine: "This invite expires in 7 days.",
+    safetyLine: "If you weren't expecting this, you can ignore this email.",
   },
 } as const satisfies Record<
   EmailKind,

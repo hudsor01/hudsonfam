@@ -30,7 +30,7 @@ const RESERVED = [
   'this',
 ];
 
-const kinds: EmailKind[] = ['verify', 'reset'];
+const kinds: EmailKind[] = ['verify', 'reset', 'invite'];
 
 function loadHtml(kind: EmailKind): string {
   return readFileSync(
