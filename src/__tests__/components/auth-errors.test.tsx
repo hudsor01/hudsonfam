@@ -23,6 +23,7 @@ const authMocks = vi.hoisted(() => ({
   signInEmail: vi.fn(),
   signUpEmail: vi.fn(),
   requestPasswordReset: vi.fn(),
+  sendVerificationEmail: vi.fn(),
 }));
 
 vi.mock('@/lib/auth-client', () => ({
@@ -30,6 +31,7 @@ vi.mock('@/lib/auth-client', () => ({
     signIn: { social: authMocks.social, email: authMocks.signInEmail },
     signUp: { email: authMocks.signUpEmail },
     requestPasswordReset: authMocks.requestPasswordReset,
+    sendVerificationEmail: authMocks.sendVerificationEmail,
   },
 }));
 
@@ -328,7 +330,10 @@ describe('SignupForm', () => {
     render(<SignupForm {...props} />);
     fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
 
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() =>
+      expect(nav.push).toHaveBeenCalledWith('/verify?email=' + encodeURIComponent('family@example.com')),
+    );
+    expect(nav.push).not.toHaveBeenCalledWith('/dashboard');
     expect(startInviteSignup).toHaveBeenCalledWith('tok/+=');
     expect(startInviteSignup.mock.invocationCallOrder[0]).toBeLessThan(
       authMocks.signUpEmail.mock.invocationCallOrder[0],

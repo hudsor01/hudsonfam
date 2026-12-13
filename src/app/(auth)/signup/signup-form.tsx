@@ -105,7 +105,8 @@ export function SignupForm({
       if (isRateLimitedError(result.error)) setAlert(AUTH_COPY.rateLimited);
       else showAuthError(result.error.code);
     } else {
-      router.push("/dashboard");
+      // requireEmailVerification leaves no session after sign-up (D-12).
+      router.push("/verify?email=" + encodeURIComponent(email));
     }
   }
 
