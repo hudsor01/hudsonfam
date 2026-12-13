@@ -11,6 +11,7 @@ const pkg = JSON.parse(
 ) as {
   packageManager?: string;
   dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
   resolutions?: Record<string, string>;
 };
 
@@ -49,5 +50,26 @@ describe('resolutions policy (DEPS-04)', () => {
     const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(pkg.dependencies?.postcss ?? '');
     expect(m).not.toBeNull();
     expect(atLeast(m!.slice(1).map(Number), [8, 5, 34])).toBe(true);
+  });
+});
+
+// DEPS-15: motion, date-fns and @tanstack/zod-form-adapter were unused and
+// were removed (D-03). dotenv is declared because prisma.config.ts and
+// src/__tests__/setup.ts import it directly.
+describe('unused dependencies removed (DEPS-15)', () => {
+  it('declares none of the removed packages', () => {
+    const declared = { ...pkg.dependencies, ...pkg.devDependencies };
+    for (const name of [
+      'motion',
+      'framer-motion',
+      'date-fns',
+      '@tanstack/zod-form-adapter',
+    ]) {
+      expect(declared).not.toHaveProperty(name);
+    }
+  });
+
+  it('declares dotenv 17.x as a devDependency', () => {
+    expect(pkg.devDependencies?.dotenv).toMatch(/^\^17\.\d+\.\d+$/);
   });
 });
