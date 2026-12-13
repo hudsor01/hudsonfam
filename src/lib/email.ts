@@ -31,7 +31,6 @@ const VERIFY_CALLBACK = "/verify/complete";
 /** Resend triple-brace variables do not HTML-escape, so escape here. */
 export function escapeUserName(name: string | null | undefined): string {
   const cleaned = (name ?? "")
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f-\u009f]/g, "")
     .trim()
     .slice(0, 80)
@@ -53,9 +52,13 @@ export function withVerifyCallback(url: string): string {
 }
 
 export function recipientCapKey(email: string): string {
+  // Never HMAC with an empty key: an unkeyed hash of an address is guessable.
+  // A missing secret throws; consumeRecipientCap catches it and fails open.
+  const secret = process.env.BETTER_AUTH_SECRET?.trim();
+  if (!secret) throw new Error("BETTER_AUTH_SECRET is not set");
   return (
     "email|" +
-    createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "")
+    createHmac("sha256", secret)
       .update(normalizeEmail(email))
       .digest("hex")
       .slice(0, 32)

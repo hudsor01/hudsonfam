@@ -209,6 +209,15 @@ describe("recipient cap", () => {
     expect((await sendTemplatedEmail(input())).ok).toBe(true);
     expect(errSpy).toHaveBeenCalledWith("[email] recipient cap unavailable");
   });
+
+  it("never keys with an empty secret: a missing BETTER_AUTH_SECRET throws, and the cap fails open", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "");
+    expect(() => recipientCapKey(ADDR)).toThrow("BETTER_AUTH_SECRET is not set");
+    respondWith(ok);
+    expect((await sendTemplatedEmail(input())).ok).toBe(true);
+    expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
+    expect(errSpy).toHaveBeenCalledWith("[email] recipient cap unavailable");
+  });
 });
 
 describe("sendAuthEmail", () => {
