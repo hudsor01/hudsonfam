@@ -11,7 +11,14 @@ import {
   isRateLimitedError,
   normalizeAuthErrorCode,
 } from "@/lib/auth-errors";
-import { AuthAlert } from "../auth-alert";
+import { AuthAlert, FieldError } from "../auth-alert";
+import {
+  fieldClass,
+  nameError,
+  newPasswordError,
+  reportFieldErrors,
+  type FieldErrors,
+} from "../field-validation";
 import { GoogleButton } from "../google-button";
 import { startInviteSignup } from "./actions";
 import { InviteRefusal } from "./invite-refusal";
@@ -38,6 +45,7 @@ export function SignupForm({
   );
   const [error, setError] = useState(initialCode && !initialIsAlert ? SIGN_UP_FAILED : "");
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<"name" | "password">>({});
   /** Set once the invite is refused after load (used/expired/revoked): retrying cannot succeed. */
   const [refusal, setRefusal] = useState<string | null>(null);
 
@@ -94,6 +102,9 @@ export function SignupForm({
     e.preventDefault();
     setAlert(null);
     setError("");
+    const invalid = { name: nameError(name), password: newPasswordError(password) };
+    setFieldErrors(invalid);
+    if (reportFieldErrors(e.currentTarget, ["name", "password"], invalid)) return;
     setLoading(true);
     if (!(await claimInviteCookie())) {
       setLoading(false);
@@ -127,10 +138,41 @@ export function SignupForm({
         <div className="flex-1 h-px bg-border" />
       </div>
 
-      <form onSubmit={handleEmailSignUp} className="space-y-3">
-        <input type="text" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} required className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-text-dim focus:outline-none focus:border-primary" />
+      <form onSubmit={handleEmailSignUp} noValidate className="space-y-3">
+        <input
+          type="text"
+          name="name"
+          placeholder="Full name"
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setFieldErrors((prev) => ({ ...prev, name: undefined }));
+          }}
+          required
+          autoComplete="name"
+          aria-invalid={fieldErrors.name ? true : undefined}
+          aria-describedby={fieldErrors.name ? "name-error" : undefined}
+          className={fieldClass(Boolean(fieldErrors.name))}
+        />
+        <FieldError id="name-error" message={fieldErrors.name} />
         <input type="email" placeholder="Email" value={email} readOnly className="w-full bg-muted border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-text-dim focus:outline-none focus:border-primary" />
-        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-text-dim focus:outline-none focus:border-primary" />
+        <input
+          type="password"
+          name="password"
+          placeholder="Password"
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            setFieldErrors((prev) => ({ ...prev, password: undefined }));
+          }}
+          required
+          minLength={8}
+          autoComplete="new-password"
+          aria-invalid={fieldErrors.password ? true : undefined}
+          aria-describedby={fieldErrors.password ? "password-error" : undefined}
+          className={fieldClass(Boolean(fieldErrors.password))}
+        />
+        <FieldError id="password-error" message={fieldErrors.password} />
         {error && <p className="text-destructive text-xs">{error}</p>}
         <button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
           {loading ? "Creating account..." : "Create Account"}

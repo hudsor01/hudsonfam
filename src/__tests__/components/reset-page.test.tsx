@@ -159,4 +159,22 @@ describe('ResetPage', () => {
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/login?reset=1'));
     expect(authMocks.resetPassword).toHaveBeenCalledWith({ newPassword: 'newpassword1', token: 'abc' });
   });
+
+  it('short password: inline themed error, no browser bubble, no request, field focused', () => {
+    renderReset('token=abc');
+    const form = screen.getByRole('button', { name: 'Set Password' }).closest('form');
+    expect(form).toHaveAttribute('novalidate');
+    submit('abc');
+    const input = screen.getByPlaceholderText('New password');
+    expect(screen.getByText(AUTH_COPY.passwordTooShort)).toHaveAttribute('id', 'password-error');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'password-error');
+    expect(input).toHaveClass('border-destructive');
+    expect(input).toHaveFocus();
+    expect(authMocks.resetPassword).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: 'abcd' } });
+    expect(screen.queryByText(AUTH_COPY.passwordTooShort)).not.toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
 });

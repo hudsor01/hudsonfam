@@ -102,6 +102,18 @@ function fillAndSubmit(fields: Record<string, string>, submitName: string) {
 // ---- /login -----------------------------------------------------------------
 
 describe('LoginPage', () => {
+
+  it('empty fields: inline themed errors, no browser bubble, no request', () => {
+    renderLogin();
+    const form = screen.getByRole('button', { name: 'Sign In' }).closest('form');
+    expect(form).toHaveAttribute('novalidate');
+    fillAndSubmit({}, 'Sign In');
+    expect(screen.getByText(AUTH_COPY.emailRequired)).toBeInTheDocument();
+    expect(screen.getByText(AUTH_COPY.passwordRequired)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Email')).toHaveFocus();
+    expect(screen.getByPlaceholderText('Password')).toHaveAttribute('aria-describedby', 'password-error');
+    expect(authMocks.signInEmail).not.toHaveBeenCalled();
+  });
   it('renders the invite-only alert for ?error=INVITE_REQUIRED', () => {
     renderLogin('error=INVITE_REQUIRED');
     expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.inviteOnly);
@@ -330,6 +342,18 @@ describe('SignupPage', () => {
 
 describe('SignupForm', () => {
   const props = { token: 'tok/+=', email: 'family@example.com', initialErrorCode: null };
+
+  it('missing name and short password: inline themed errors, no invite claim or sign-up', () => {
+    render(<SignupForm {...props} />);
+    const form = screen.getByRole('button', { name: 'Create Account' }).closest('form');
+    expect(form).toHaveAttribute('novalidate');
+    fillAndSubmit({ Password: 'short' }, 'Create Account');
+    expect(screen.getByText(AUTH_COPY.nameRequired)).toBeInTheDocument();
+    expect(screen.getByText(AUTH_COPY.passwordTooShort)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Full name')).toHaveFocus();
+    expect(startInviteSignup).not.toHaveBeenCalled();
+    expect(authMocks.signUpEmail).not.toHaveBeenCalled();
+  });
 
   it('keeps the form visible alongside an initial wrong-email alert', () => {
     render(<SignupForm {...props} initialErrorCode="INVITE_EMAIL_MISMATCH" />);

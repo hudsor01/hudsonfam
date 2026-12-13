@@ -11,7 +11,14 @@ import {
 } from "@/lib/auth-errors";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthAlert, type AuthAlertState } from "../auth-alert";
+import { AuthAlert, FieldError, type AuthAlertState } from "../auth-alert";
+import {
+  emailError,
+  fieldClass,
+  passwordError,
+  reportFieldErrors,
+  type FieldErrors,
+} from "../field-validation";
 import { GoogleButton } from "../google-button";
 import { ResendVerification } from "../resend-verification";
 
@@ -21,6 +28,7 @@ function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<"email" | "password">>({});
   const [loading, setLoading] = useState(false);
   // Branded copy only; the raw ?error= value is never rendered (D-13, D-15).
   const [alert, setAlert] = useState<AuthAlertState | null>(() => {
@@ -59,6 +67,9 @@ function LoginForm() {
     setAlert(null);
     setError("");
     setUnverifiedEmail(null);
+    const invalid = { email: emailError(email), password: passwordError(password) };
+    setFieldErrors(invalid);
+    if (reportFieldErrors(e.currentTarget, ["email", "password"], invalid)) return;
     setLoading(true);
     const result = await authClient.signIn.email({
       email,
@@ -103,9 +114,39 @@ function LoginForm() {
         <div className="flex-1 h-px bg-border" />
       </div>
 
-      <form onSubmit={handleEmailSignIn} className="space-y-3">
-        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-text-dim focus:outline-none focus:border-primary" />
-        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-text-dim focus:outline-none focus:border-primary" />
+      <form onSubmit={handleEmailSignIn} noValidate className="space-y-3">
+        <input
+          type="email"
+          name="email"
+          placeholder="Email"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setFieldErrors((prev) => ({ ...prev, email: undefined }));
+          }}
+          required
+          autoComplete="email"
+          aria-invalid={fieldErrors.email ? true : undefined}
+          aria-describedby={fieldErrors.email ? "email-error" : undefined}
+          className={fieldClass(Boolean(fieldErrors.email))}
+        />
+        <FieldError id="email-error" message={fieldErrors.email} />
+        <input
+          type="password"
+          name="password"
+          placeholder="Password"
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            setFieldErrors((prev) => ({ ...prev, password: undefined }));
+          }}
+          required
+          autoComplete="current-password"
+          aria-invalid={fieldErrors.password ? true : undefined}
+          aria-describedby={fieldErrors.password ? "password-error" : undefined}
+          className={fieldClass(Boolean(fieldErrors.password))}
+        />
+        <FieldError id="password-error" message={fieldErrors.password} />
         {error && <p className="text-destructive text-xs">{error}</p>}
         <button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
           {loading ? "Signing in..." : "Sign In"}

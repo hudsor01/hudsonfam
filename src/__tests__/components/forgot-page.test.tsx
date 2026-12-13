@@ -103,4 +103,17 @@ describe('ForgotPage', () => {
     expect(await screen.findByText('Check Your Email')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('empty or malformed email: inline themed error, no request', () => {
+    render(<ForgotPage />);
+    const form = screen.getByRole('button', { name: 'Send Reset Link' }).closest('form');
+    expect(form).toHaveAttribute('novalidate');
+    fillAndSubmit({}, 'Send Reset Link');
+    expect(screen.getByText(AUTH_COPY.emailRequired)).toBeInTheDocument();
+    fillAndSubmit({ Email: 'not-an-email' }, 'Send Reset Link');
+    expect(screen.getByText(AUTH_COPY.invalidEmail)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Email')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByPlaceholderText('Email')).toHaveFocus();
+    expect(authMocks.requestPasswordReset).not.toHaveBeenCalled();
+  });
 });

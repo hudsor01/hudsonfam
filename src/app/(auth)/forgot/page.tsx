@@ -8,13 +8,15 @@ import {
   normalizeAuthErrorCode,
 } from "@/lib/auth-errors";
 import { useEffect, useRef, useState } from "react";
-import { AuthAlert } from "../auth-alert";
+import { AuthAlert, FieldError } from "../auth-alert";
+import { emailError, fieldClass, reportFieldErrors } from "../field-validation";
 
 export default function ForgotPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState<string | null>(null);
+  const [emailInvalid, setEmailInvalid] = useState<string | undefined>();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -24,6 +26,9 @@ export default function ForgotPage() {
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setAlert(null);
+    const invalid = emailError(email);
+    setEmailInvalid(invalid);
+    if (reportFieldErrors(e.currentTarget, ["email"], { email: invalid })) return;
     setLoading(true);
     try {
       const result = await authClient.requestPasswordReset({ email, redirectTo: "/reset" });
@@ -68,8 +73,23 @@ export default function ForgotPage() {
       <h1 className="text-xl font-serif text-foreground mb-1">Reset Password</h1>
       <p className="text-sm text-muted-foreground mb-6">Enter your email and we&apos;ll send a reset link</p>
       {alert && <AuthAlert message={alert} />}
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-text-dim focus:outline-none focus:border-primary" />
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
+        <input
+          type="email"
+          name="email"
+          placeholder="Email"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setEmailInvalid(undefined);
+          }}
+          required
+          autoComplete="email"
+          aria-invalid={emailInvalid ? true : undefined}
+          aria-describedby={emailInvalid ? "email-error" : undefined}
+          className={fieldClass(Boolean(emailInvalid))}
+        />
+        <FieldError id="email-error" message={emailInvalid} />
         <button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
           {loading ? "Sending..." : "Send Reset Link"}
         </button>

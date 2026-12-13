@@ -34,3 +34,13 @@ export function AuthAlert({
     </div>
   );
 }
+
+/** Inline message under one auth form field (paired with aria-describedby). */
+export function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-destructive text-xs">
+      {message}
+    </p>
+  );
+}

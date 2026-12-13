@@ -9,7 +9,8 @@ import {
 } from "@/lib/auth-errors";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthAlert } from "../auth-alert";
+import { AuthAlert, FieldError } from "../auth-alert";
+import { fieldClass, newPasswordError, reportFieldErrors } from "../field-validation";
 
 function ResetForm() {
   const router = useRouter();
@@ -40,8 +41,10 @@ function ResetForm() {
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    setFieldError("");
     setAlert(null);
+    const invalid = newPasswordError(password);
+    setFieldError(invalid ?? "");
+    if (reportFieldErrors(e.currentTarget, ["password"], { password: invalid })) return;
     setLoading(true);
     try {
       const result = await authClient.resetPassword({ newPassword: password, token: token! });
@@ -73,9 +76,24 @@ function ResetForm() {
       <h1 className="text-xl font-serif text-foreground mb-1">New Password</h1>
       <p className="text-sm text-muted-foreground mb-6">Choose a password for your account. If you signed in with Google, this adds a password too.</p>
       {alert && <AuthAlert message={alert} />}
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <input type="password" placeholder="New password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-foreground placeholder:text-text-dim focus:outline-none focus:border-primary" />
-        {fieldError && <p className="text-destructive text-xs">{fieldError}</p>}
+      <form onSubmit={handleSubmit} noValidate className="space-y-3">
+        <input
+          type="password"
+          name="password"
+          placeholder="New password"
+          value={password}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            setFieldError("");
+          }}
+          required
+          minLength={8}
+          autoComplete="new-password"
+          aria-invalid={fieldError ? true : undefined}
+          aria-describedby={fieldError ? "password-error" : undefined}
+          className={fieldClass(Boolean(fieldError))}
+        />
+        <FieldError id="password-error" message={fieldError} />
         <p className="text-xs text-text-dim">At least 8 characters.</p>
         <button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
           {loading ? "Saving..." : "Set Password"}
