@@ -68,12 +68,16 @@ function ipv6Prefix64(ip: string): string {
 }
 
 /**
- * The requester's IP for the cap (D-33), read the way Better Auth's own limiter
- * reads it by default: first `x-forwarded-for` entry (Vercel sets it), IPv6
- * grouped by /64. Anything missing or malformed shares one "unknown" bucket.
+ * The requester's IP for the cap (D-33). Vercel overwrites `x-forwarded-for`
+ * with the real client IP (no client-supplied IPs pass through), and sets
+ * `x-vercel-forwarded-for`, which a proxy in front of Vercel cannot replace, so
+ * that one wins. IPv6 is grouped by /64 like Better Auth's limiter. Anything
+ * missing or malformed shares one "unknown" bucket.
  */
 export function capSourceFromRequest(request: Request | undefined): string {
-  const forwarded = request?.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const header =
+    request?.headers.get("x-vercel-forwarded-for") ?? request?.headers.get("x-forwarded-for");
+  const forwarded = header?.split(",")[0]?.trim() ?? "";
   const ip = forwarded.toLowerCase().startsWith("::ffff:") && isIPv4(forwarded.slice(7))
     ? forwarded.slice(7)
     : forwarded;

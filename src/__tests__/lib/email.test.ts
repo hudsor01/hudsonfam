@@ -255,6 +255,13 @@ describe("cap source (D-33)", () => {
     );
   });
 
+  it("prefers x-vercel-forwarded-for over x-forwarded-for", () => {
+    const r = new Request("https://example.com/x", {
+      headers: { "x-vercel-forwarded-for": "203.0.113.7", "x-forwarded-for": "198.51.100.9" },
+    });
+    expect(capSourceFromRequest(r)).toBe("203.0.113.7");
+  });
+
   it.each([undefined, "", "not-an-ip"])("missing or malformed header %j shares the unknown bucket", (xff) => {
     expect(capSourceFromRequest(xff === undefined ? undefined : req(xff))).toBe("unknown");
   });
