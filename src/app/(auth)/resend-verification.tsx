@@ -1,11 +1,13 @@
-"use client";
-
+// No "use client" directive on purpose: this module is only imported by client
+// pages (/verify, /login), which makes it client code already. Marking it as a
+// client entry would make Next require serializable props, and `onAlert` is a
+// plain callback from the parent client component, not a Server Action.
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { AUTH_COPY, isRateLimitedError } from "@/lib/auth-errors";
 import type { AuthAlertState } from "./auth-alert";
 
-export const RESEND_COOLDOWN_SECONDS = 60;
+const RESEND_COOLDOWN_SECONDS = 60;
 
 /**
  * Resend control with a 60 s cooldown (D-13). A link was just sent when this
