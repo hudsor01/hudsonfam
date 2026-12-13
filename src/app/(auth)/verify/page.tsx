@@ -1,11 +1,49 @@
-export default function VerifyPage() {
+"use client";
+
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { AuthAlert, type AuthAlertState } from "../auth-alert";
+import { ResendVerification } from "../resend-verification";
+
+function VerifyContent() {
+  const searchParams = useSearchParams();
+  // Display only, never trusted.
+  const email = searchParams.get("email");
+  const [alert, setAlert] = useState<AuthAlertState | null>(null);
+
   return (
     <div>
-      <h1 className="text-xl font-serif text-foreground mb-2">Check Your Email</h1>
-      <p className="text-sm text-muted-foreground">We sent a verification link to your email. Click it to activate your account.</p>
+      <h1 className="text-xl font-serif text-foreground mb-2">Check your email</h1>
+      <p className="text-sm text-muted-foreground">
+        {email
+          ? `We sent a verification link to ${email}. It expires in 24 hours.`
+          : "We sent you a verification link. It expires in 24 hours."}
+      </p>
+      <p className="text-xs text-text-dim mt-2">Can&apos;t find it? Check your spam folder.</p>
+
+      {alert && (
+        <div className="mt-4">
+          <AuthAlert message={alert.message} variant={alert.variant} />
+        </div>
+      )}
+
+      {email && (
+        <div className="mt-4">
+          <ResendVerification email={email} onAlert={setAlert} />
+        </div>
+      )}
+
       <p className="text-xs text-text-dim mt-4 text-center">
         <a href="/login" className="text-primary hover:underline">Back to sign in</a>
       </p>
     </div>
+  );
+}
+
+export default function VerifyPage() {
+  return (
+    <Suspense>
+      <VerifyContent />
+    </Suspense>
   );
 }
