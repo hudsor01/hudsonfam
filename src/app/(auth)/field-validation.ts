@@ -6,6 +6,8 @@ import { AUTH_COPY } from "@/lib/auth-errors";
  * copy rendered inline under each field instead. The server still validates.
  */
 export const PASSWORD_MIN_LENGTH = 8;
+/** Better Auth's default maxPasswordLength (PASSWORD_TOO_LONG above it). */
+export const PASSWORD_MAX_LENGTH = 128;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -27,6 +29,7 @@ export function passwordError(password: string): string | undefined {
 export function newPasswordError(password: string): string | undefined {
   if (!password) return AUTH_COPY.passwordRequired;
   if (password.length < PASSWORD_MIN_LENGTH) return AUTH_COPY.passwordTooShort;
+  if (password.length > PASSWORD_MAX_LENGTH) return AUTH_COPY.passwordTooLong;
   return undefined;
 }
 

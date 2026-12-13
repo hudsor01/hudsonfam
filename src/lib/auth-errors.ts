@@ -70,6 +70,7 @@ export const AUTH_COPY = {
   passwordTooShort: "Use at least 8 characters.",
   passwordTooLong: "That password is too long.",
   resetFailed: "Something went wrong. Try again.",
+  requestFailed: "We couldn't reach the server. Check your connection and try again.",
 } as const;
 
 /** Unverified email sign-in copy (D-13): names the address and the 24-hour link lifetime. */

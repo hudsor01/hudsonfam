@@ -50,15 +50,21 @@ function LoginForm() {
   async function handleGoogleSignIn() {
     setAlert(null);
     setUnverifiedEmail(null);
-    const result = await authClient.signIn.social({
-      provider: "google",
-      callbackURL: "/dashboard",
-      // Absolute: on a preview, Google errors are raised by production's
-      // callback leg (D-20), where a relative URL would resolve to production.
-      errorCallbackURL: window.location.origin + "/login",
-    });
-    if (isRateLimitedError(result?.error)) {
-      setAlert({ message: AUTH_COPY.rateLimited, variant: "error" });
+    try {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/dashboard",
+        // Absolute: on a preview, Google errors are raised by production's
+        // callback leg (D-20), where a relative URL would resolve to production.
+        errorCallbackURL: window.location.origin + "/login",
+      });
+      if (isRateLimitedError(result?.error)) {
+        setAlert({ message: AUTH_COPY.rateLimited, variant: "error" });
+      } else if (result?.error) {
+        setAlert({ message: AUTH_COPY.googleFailed, variant: "error" });
+      }
+    } catch {
+      setAlert({ message: AUTH_COPY.requestFailed, variant: "error" });
     }
   }
 
@@ -71,11 +77,17 @@ function LoginForm() {
     setFieldErrors(invalid);
     if (reportFieldErrors(e.currentTarget, ["email", "password"], invalid)) return;
     setLoading(true);
-    const result = await authClient.signIn.email({
-      email,
-      password,
-    });
-    setLoading(false);
+    let result: Awaited<ReturnType<typeof authClient.signIn.email>>;
+    try {
+      result = await authClient.signIn.email({ email, password });
+    } catch {
+      // The auth client throws (rather than returning { error }) when the
+      // request never completes, e.g. offline.
+      setAlert({ message: AUTH_COPY.requestFailed, variant: "error" });
+      return;
+    } finally {
+      setLoading(false);
+    }
     if (result.error) {
       const code = normalizeAuthErrorCode(result.error.code);
       if (isRateLimitedError(result.error)) {

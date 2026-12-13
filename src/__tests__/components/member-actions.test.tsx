@@ -205,6 +205,33 @@ describe('InviteForm', () => {
     expect(screen.getByText('https://thehudsonfam.com/signup?token=abc')).toBeInTheDocument();
   });
 
+  it('shows the address lower-cased, as stored and emailed', async () => {
+    actions.createInvite.mockResolvedValue({ ok: true, token: 'abc', inviteUrl: null, emailed: true });
+    render(<InviteForm />);
+    typeEmail('Kid@Example.com');
+    const button = screen.getByRole('button', { name: 'Create Invite' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    expect(await screen.findByRole('status')).toHaveTextContent('Invite sent to kid@example.com.');
+  });
+
+  it('a refused clipboard says so instead of failing silently (D-31 fallback)', async () => {
+    actions.createInvite.mockResolvedValue({ ok: true, token: 'abc', inviteUrl: null, emailed: false });
+    const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'));
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<InviteForm />);
+    typeEmail('kid@example.com');
+    const button = screen.getByRole('button', { name: 'Create Invite' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    fireEvent.click(await screen.findByRole('button', { name: /copy/i }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Couldn't copy. Select the link and copy it manually."),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it('says the email did not send and still shows the link to copy (D-31)', async () => {
     actions.createInvite.mockResolvedValue({ ok: true, token: 'abc', inviteUrl: null, emailed: false });
     render(<InviteForm />);

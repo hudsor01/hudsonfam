@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import {
   AUTH_COPY,
+  AUTH_ERROR_CODES,
   INVITE_REFUSAL_CODES,
   SIGNUP_ALERT_CODES,
   getAuthErrorMessage,
@@ -55,7 +56,11 @@ export function SignupForm({
    */
   function showAuthError(code: string | null | undefined) {
     const normalized = normalizeAuthErrorCode(code);
-    if (INVITE_REFUSAL_CODES.has(normalized)) {
+    if (normalized === AUTH_ERROR_CODES.PASSWORD_TOO_SHORT) {
+      setFieldErrors((prev) => ({ ...prev, password: AUTH_COPY.passwordTooShort }));
+    } else if (normalized === AUTH_ERROR_CODES.PASSWORD_TOO_LONG) {
+      setFieldErrors((prev) => ({ ...prev, password: AUTH_COPY.passwordTooLong }));
+    } else if (INVITE_REFUSAL_CODES.has(normalized)) {
       setRefusal(getAuthErrorMessage(normalized));
     } else if (SIGNUP_ALERT_CODES.has(normalized)) {
       setAlert(getAuthErrorMessage(normalized));
@@ -78,23 +83,29 @@ export function SignupForm({
     setAlert(null);
     setError("");
     setLoading(true);
-    if (!(await claimInviteCookie())) {
+    try {
+      if (!(await claimInviteCookie())) {
+        setLoading(false);
+        return;
+      }
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/dashboard",
+        // Absolute: on a preview, Google errors are raised by production's
+        // callback leg (D-20), where a relative URL would resolve to production.
+        errorCallbackURL:
+          window.location.origin + "/signup?token=" + encodeURIComponent(token),
+      });
+      // Success navigates away; only a failed redirect start lands here.
+      if (result?.error) {
+        setLoading(false);
+        if (isRateLimitedError(result.error)) setAlert(AUTH_COPY.rateLimited);
+        else setError(SIGN_UP_FAILED);
+      }
+    } catch {
+      // Server action or auth client rejected (network failure).
       setLoading(false);
-      return;
-    }
-    const result = await authClient.signIn.social({
-      provider: "google",
-      callbackURL: "/dashboard",
-      // Absolute: on a preview, Google errors are raised by production's
-      // callback leg (D-20), where a relative URL would resolve to production.
-      errorCallbackURL:
-        window.location.origin + "/signup?token=" + encodeURIComponent(token),
-    });
-    // Success navigates away; only a failed redirect start lands here.
-    if (result?.error) {
-      setLoading(false);
-      if (isRateLimitedError(result.error)) setAlert(AUTH_COPY.rateLimited);
-      else setError(SIGN_UP_FAILED);
+      setAlert(AUTH_COPY.requestFailed);
     }
   }
 
@@ -106,12 +117,17 @@ export function SignupForm({
     setFieldErrors(invalid);
     if (reportFieldErrors(e.currentTarget, ["name", "password"], invalid)) return;
     setLoading(true);
-    if (!(await claimInviteCookie())) {
-      setLoading(false);
+    let result: Awaited<ReturnType<typeof authClient.signUp.email>>;
+    try {
+      if (!(await claimInviteCookie())) return;
+      result = await authClient.signUp.email({ name, email, password });
+    } catch {
+      // Server action or auth client rejected (network failure).
+      setAlert(AUTH_COPY.requestFailed);
       return;
+    } finally {
+      setLoading(false);
     }
-    const result = await authClient.signUp.email({ name, email, password });
-    setLoading(false);
     if (result.error) {
       if (isRateLimitedError(result.error)) setAlert(AUTH_COPY.rateLimited);
       else showAuthError(result.error.code);

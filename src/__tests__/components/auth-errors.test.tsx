@@ -191,6 +191,29 @@ describe('LoginPage', () => {
     );
   });
 
+  it('a network failure on email sign-in shows the connection alert and re-enables the button', async () => {
+    authMocks.signInEmail.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderLogin();
+    fillAndSubmit({ Email: 'a@b.com', Password: 'password123' }, 'Sign In');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+    expect(screen.getByRole('button', { name: 'Sign In' })).toBeEnabled();
+  });
+
+  it('a non-429 failure to start Google sign-in shows the Google-failed alert', async () => {
+    authMocks.social.mockResolvedValue({ data: null, error: { status: 500, code: 'X', message: 'RAW' } });
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.googleFailed);
+  });
+
+  it('a network failure on Google sign-in shows the connection alert', async () => {
+    authMocks.social.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+  });
+
   it('shows the banned alert when email sign-in returns BANNED_USER', async () => {
     authMocks.signInEmail.mockResolvedValue({
       data: null,
@@ -405,6 +428,54 @@ describe('SignupForm', () => {
       email: 'family@example.com',
       password: 'password123',
     });
+  });
+
+  it('email: a network failure shows the connection alert and re-enables the button', async () => {
+    authMocks.signUpEmail.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeEnabled();
+  });
+
+  it('email: a rejected invite-cookie action shows the connection alert, never signs up', async () => {
+    startInviteSignup.mockRejectedValue(new Error('network'));
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+    expect(authMocks.signUpEmail).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeEnabled();
+  });
+
+  it('Google: a rejected invite-cookie action shows the connection alert and re-enables Google', async () => {
+    startInviteSignup.mockRejectedValue(new Error('network'));
+    render(<SignupForm {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+    expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeEnabled();
+  });
+
+  it('email: a password over 128 characters gets the inline too-long error, no request', () => {
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'x'.repeat(129) }, 'Create Account');
+    expect(screen.getByText(AUTH_COPY.passwordTooLong)).toBeInTheDocument();
+    expect(startInviteSignup).not.toHaveBeenCalled();
+  });
+
+  it('email: server PASSWORD_TOO_LONG maps to the inline field error, not "Sign up failed"', async () => {
+    authMocks.signUpEmail.mockResolvedValue({
+      data: null,
+      error: { code: 'PASSWORD_TOO_LONG', message: 'RAW' },
+    });
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByText(AUTH_COPY.passwordTooLong)).toBeInTheDocument();
+    expect(screen.queryByText('Sign up failed')).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Password')).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('email: refused invite shows the alert and never calls signUp.email', async () => {

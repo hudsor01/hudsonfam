@@ -45,7 +45,8 @@ export function InviteForm() {
         return;
       }
       setInviteLink(result.inviteUrl ?? `${window.location.origin}/signup?token=${result.token}`);
-      setNotice({ emailed: result.emailed, email: parsed.data.email });
+      // Shown as stored and emailed (lower-cased, trimmed), not as typed.
+      setNotice({ emailed: result.emailed, email: parsed.data.email.trim().toLowerCase() });
       form.reset();
     } catch {
       toast.error(ACTION_FALLBACK_MESSAGE);
@@ -55,7 +56,14 @@ export function InviteForm() {
   }
 
   async function handleCopy() {
-    await navigator.clipboard.writeText(inviteLink);
+    // D-31: the copy link is the fallback when the email failed, so a refused
+    // clipboard (permission, unfocused page) must say so.
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+    } catch {
+      toast.error("Couldn't copy. Select the link and copy it manually.");
+      return;
+    }
     setCopied(true);
     toast.success("Invite link copied");
     setTimeout(() => setCopied(false), 2000);
