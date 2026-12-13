@@ -25,6 +25,17 @@ vi.mock('@/lib/session', () => ({
   requireRole: (...args: unknown[]) => mockRequireRole(...args),
 }));
 
+// Mock the invite email (D-29): no Resend calls from action tests.
+const mockInviteSignupUrl = vi.fn((token: string): string | null => `https://thehudsonfam.com/signup?token=${token}`);
+const mockSendInviteEmail = vi.fn<(to: string, url: string, token: string) => Promise<boolean>>(
+  async () => true,
+);
+
+vi.mock('@/lib/email', () => ({
+  inviteSignupUrl: (token: string) => mockInviteSignupUrl(token),
+  sendInviteEmail: (to: string, url: string, token: string) => mockSendInviteEmail(to, url, token),
+}));
+
 // Mock prisma
 import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
@@ -311,6 +322,34 @@ describe('dashboard-actions', () => {
   // --------------- Invites ---------------
 
   describe('createInvite', () => {
+    it('emails the invite link to the invited address (D-29)', async () => {
+      const result = await createInvite(makeFormData({ email: ' Kid@Example.COM ' }));
+      const { token } = prismaMock.inviteToken.create.mock.calls[0][0].data as { token: string };
+
+      expect(mockSendInviteEmail).toHaveBeenCalledWith(
+        'kid@example.com',
+        `https://thehudsonfam.com/signup?token=${token}`,
+        token,
+      );
+      expect(result).toMatchObject({ ok: true, emailed: true });
+    });
+
+    it('keeps the invite and reports emailed: false when the send fails (D-31)', async () => {
+      mockSendInviteEmail.mockResolvedValueOnce(false);
+      const result = await createInvite(makeFormData({ email: 'friend@example.com' }));
+
+      expect(prismaMock.inviteToken.create).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({ ok: true, emailed: false });
+    });
+
+    it('skips the email when no origin is known and returns a null link', async () => {
+      mockInviteSignupUrl.mockReturnValueOnce(null);
+      const result = await createInvite(makeFormData({ email: 'friend@example.com' }));
+
+      expect(mockSendInviteEmail).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ ok: true, inviteUrl: null, emailed: false });
+    });
+
     it('creates a member invite with 7-day expiry', async () => {
       const result = await createInvite(makeFormData({ email: 'friend@example.com' }));
 
@@ -325,7 +364,12 @@ describe('dashboard-actions', () => {
 
       const callArgs = prismaMock.inviteToken.create.mock.calls[0][0].data;
       expect(typeof callArgs.token).toBe('string');
-      expect(result).toEqual({ ok: true, token: callArgs.token });
+      expect(result).toEqual({
+        ok: true,
+        token: callArgs.token,
+        inviteUrl: `https://thehudsonfam.com/signup?token=${callArgs.token}`,
+        emailed: true,
+      });
 
       // Expiry should be ~7 days from now
       const expiresAt = callArgs.expiresAt as Date;

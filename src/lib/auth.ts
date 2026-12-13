@@ -4,6 +4,12 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin, oAuthProxy } from "better-auth/plugins";
 import { createAuthMiddleware } from "better-auth/api";
 import prisma from "@/lib/prisma";
+import {
+  accountOptions,
+  emailAndPasswordOptions,
+  emailVerificationOptions,
+  advancedOptions,
+} from "@/lib/auth-email";
 import { resolveAuthOrigins } from "@/lib/auth-origins";
 import {
   guardAuthPaths,
@@ -35,9 +41,11 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
-  emailAndPassword: {
-    enabled: true,
-  },
+  emailAndPassword: emailAndPasswordOptions,
+  emailVerification: emailVerificationOptions,
+  account: accountOptions,
+  // Background sends via after() (D-22, D-28): see advancedOptions.
+  advanced: advancedOptions,
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID as string,

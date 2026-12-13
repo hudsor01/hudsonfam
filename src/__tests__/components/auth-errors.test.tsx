@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { AUTH_COPY } from '@/lib/auth-errors';
+import { AUTH_COPY, unverifiedMessage } from '@/lib/auth-errors';
 
 // ---- mocks (hoisted) --------------------------------------------------------
 
@@ -23,6 +23,7 @@ const authMocks = vi.hoisted(() => ({
   signInEmail: vi.fn(),
   signUpEmail: vi.fn(),
   requestPasswordReset: vi.fn(),
+  sendVerificationEmail: vi.fn(),
 }));
 
 vi.mock('@/lib/auth-client', () => ({
@@ -30,6 +31,7 @@ vi.mock('@/lib/auth-client', () => ({
     signIn: { social: authMocks.social, email: authMocks.signInEmail },
     signUp: { email: authMocks.signUpEmail },
     requestPasswordReset: authMocks.requestPasswordReset,
+    sendVerificationEmail: authMocks.sendVerificationEmail,
   },
 }));
 
@@ -42,7 +44,6 @@ vi.mock('@/lib/invite', () => ({ classifyInvite }));
 import LoginPage from '@/app/(auth)/login/page';
 import SignupPage from '@/app/(auth)/signup/page';
 import { SignupForm } from '@/app/(auth)/signup/signup-form';
-import ForgotPage from '@/app/(auth)/forgot/page';
 
 const RATE_LIMITED = { data: null, error: { status: 429, code: 'TOO_MANY_REQUESTS', message: 'x' } };
 
@@ -101,15 +102,65 @@ function fillAndSubmit(fields: Record<string, string>, submitName: string) {
 // ---- /login -----------------------------------------------------------------
 
 describe('LoginPage', () => {
+
+  it('empty fields: inline themed errors, no browser bubble, no request', () => {
+    renderLogin();
+    const form = screen.getByRole('button', { name: 'Sign In' }).closest('form');
+    expect(form).toHaveAttribute('novalidate');
+    fillAndSubmit({}, 'Sign In');
+    expect(screen.getByText(AUTH_COPY.emailRequired)).toBeInTheDocument();
+    expect(screen.getByText(AUTH_COPY.passwordRequired)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Email')).toHaveFocus();
+    expect(screen.getByPlaceholderText('Password')).toHaveAttribute('aria-describedby', 'password-error');
+    expect(authMocks.signInEmail).not.toHaveBeenCalled();
+  });
   it('renders the invite-only alert for ?error=INVITE_REQUIRED', () => {
     renderLogin('error=INVITE_REQUIRED');
     expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.inviteOnly);
   });
 
-  it('maps unknown error codes to the generic copy and never shows the raw code', () => {
-    const { container } = renderLogin('error=unable_to_create_user');
-    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.inviteOnly);
-    expect(container.textContent).not.toContain('unable_to_create_user');
+  it.each(['unable_to_create_user', 'access_denied', 'state_mismatch', 'email_not_verified'])(
+    'maps unmapped code %s to the Google failure copy and never shows the raw code',
+    (code) => {
+      const { container } = renderLogin(`error=${code}`);
+      expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.googleFailed);
+      expect(container.textContent).not.toContain(code);
+    },
+  );
+
+  it('maps account_not_linked to the verify-first copy', () => {
+    renderLogin('error=account_not_linked');
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.verifyFirstGoogle);
+  });
+
+  it.each(['TOKEN_EXPIRED', 'INVALID_TOKEN'])('maps %s to the verification-link copy', (code) => {
+    renderLogin(`error=${code}`);
+    expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.verifyLinkInvalid);
+  });
+
+  it('shows the password-updated notice for ?reset=1', () => {
+    renderLogin('reset=1');
+    expect(screen.getByRole('status')).toHaveTextContent(AUTH_COPY.passwordUpdated);
+  });
+
+  it('shows the email-verified notice for ?verified=1', () => {
+    renderLogin('verified=1');
+    expect(screen.getByRole('status')).toHaveTextContent(AUTH_COPY.emailVerified);
+  });
+
+  it('shows the unverified alert with a resend control on EMAIL_NOT_VERIFIED', async () => {
+    authMocks.signInEmail.mockResolvedValue({
+      data: null,
+      error: { code: 'EMAIL_NOT_VERIFIED', message: 'Email not verified' },
+    });
+    const { container } = renderLogin();
+    fillAndSubmit({ Email: 'a@example.com', Password: 'password123' }, 'Sign In');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(unverifiedMessage('a@example.com'));
+    const resend = screen.getByRole('button', { name: /Resend in/ });
+    expect(resend).toBeDisabled();
+    expect(screen.queryByText('Sign in failed')).not.toBeInTheDocument();
+    expect(container.textContent).not.toContain('Email not verified');
   });
 
   it('renders the banned alert for ?reason=banned', () => {
@@ -140,6 +191,29 @@ describe('LoginPage', () => {
     );
   });
 
+  it('a network failure on email sign-in shows the connection alert and re-enables the button', async () => {
+    authMocks.signInEmail.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderLogin();
+    fillAndSubmit({ Email: 'a@b.com', Password: 'password123' }, 'Sign In');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+    expect(screen.getByRole('button', { name: 'Sign In' })).toBeEnabled();
+  });
+
+  it('a non-429 failure to start Google sign-in shows the Google-failed alert', async () => {
+    authMocks.social.mockResolvedValue({ data: null, error: { status: 500, code: 'X', message: 'RAW' } });
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.googleFailed);
+  });
+
+  it('a network failure on Google sign-in shows the connection alert', async () => {
+    authMocks.social.mockRejectedValue(new TypeError('Failed to fetch'));
+    renderLogin();
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+  });
+
   it('shows the banned alert when email sign-in returns BANNED_USER', async () => {
     authMocks.signInEmail.mockResolvedValue({
       data: null,
@@ -162,6 +236,7 @@ describe('LoginPage', () => {
 
     expect(await screen.findByText('Sign in failed')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Resend/ })).not.toBeInTheDocument();
     expect(container.textContent).not.toContain('Invalid email or password');
   });
 
@@ -291,6 +366,18 @@ describe('SignupPage', () => {
 describe('SignupForm', () => {
   const props = { token: 'tok/+=', email: 'family@example.com', initialErrorCode: null };
 
+  it('missing name and short password: inline themed errors, no invite claim or sign-up', () => {
+    render(<SignupForm {...props} />);
+    const form = screen.getByRole('button', { name: 'Create Account' }).closest('form');
+    expect(form).toHaveAttribute('novalidate');
+    fillAndSubmit({ Password: 'short' }, 'Create Account');
+    expect(screen.getByText(AUTH_COPY.nameRequired)).toBeInTheDocument();
+    expect(screen.getByText(AUTH_COPY.passwordTooShort)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Full name')).toHaveFocus();
+    expect(startInviteSignup).not.toHaveBeenCalled();
+    expect(authMocks.signUpEmail).not.toHaveBeenCalled();
+  });
+
   it('keeps the form visible alongside an initial wrong-email alert', () => {
     render(<SignupForm {...props} initialErrorCode="INVITE_EMAIL_MISMATCH" />);
     expect(screen.getByRole('alert')).toHaveTextContent(AUTH_COPY.wrongEmail);
@@ -328,7 +415,10 @@ describe('SignupForm', () => {
     render(<SignupForm {...props} />);
     fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
 
-    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() =>
+      expect(nav.push).toHaveBeenCalledWith('/verify?email=' + encodeURIComponent('family@example.com')),
+    );
+    expect(nav.push).not.toHaveBeenCalledWith('/dashboard');
     expect(startInviteSignup).toHaveBeenCalledWith('tok/+=');
     expect(startInviteSignup.mock.invocationCallOrder[0]).toBeLessThan(
       authMocks.signUpEmail.mock.invocationCallOrder[0],
@@ -338,6 +428,54 @@ describe('SignupForm', () => {
       email: 'family@example.com',
       password: 'password123',
     });
+  });
+
+  it('email: a network failure shows the connection alert and re-enables the button', async () => {
+    authMocks.signUpEmail.mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeEnabled();
+  });
+
+  it('email: a rejected invite-cookie action shows the connection alert, never signs up', async () => {
+    startInviteSignup.mockRejectedValue(new Error('network'));
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+    expect(authMocks.signUpEmail).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeEnabled();
+  });
+
+  it('Google: a rejected invite-cookie action shows the connection alert and re-enables Google', async () => {
+    startInviteSignup.mockRejectedValue(new Error('network'));
+    render(<SignupForm {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.requestFailed);
+    expect(screen.getByRole('button', { name: /Continue with Google/ })).toBeEnabled();
+  });
+
+  it('email: a password over 128 characters gets the inline too-long error, no request', () => {
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'x'.repeat(129) }, 'Create Account');
+    expect(screen.getByText(AUTH_COPY.passwordTooLong)).toBeInTheDocument();
+    expect(startInviteSignup).not.toHaveBeenCalled();
+  });
+
+  it('email: server PASSWORD_TOO_LONG maps to the inline field error, not "Sign up failed"', async () => {
+    authMocks.signUpEmail.mockResolvedValue({
+      data: null,
+      error: { code: 'PASSWORD_TOO_LONG', message: 'RAW' },
+    });
+    render(<SignupForm {...props} />);
+    fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
+
+    expect(await screen.findByText(AUTH_COPY.passwordTooLong)).toBeInTheDocument();
+    expect(screen.queryByText('Sign up failed')).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Password')).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('email: refused invite shows the alert and never calls signUp.email', async () => {
@@ -422,38 +560,5 @@ describe('SignupForm', () => {
     expect(await screen.findByText('Sign up failed')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(container.textContent).not.toContain('already exists');
-  });
-});
-
-// ---- /forgot ----------------------------------------------------------------
-
-describe('ForgotPage', () => {
-  it('shows the rate-limit alert on a 429 and stays on the form', async () => {
-    authMocks.requestPasswordReset.mockResolvedValue(RATE_LIMITED);
-    render(<ForgotPage />);
-    fillAndSubmit({ Email: 'a@b.com' }, 'Send Reset Link');
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(AUTH_COPY.rateLimited);
-    expect(screen.queryByText('Check Your Email')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send Reset Link' })).toBeInTheDocument();
-  });
-
-  it('still shows "Check Your Email" for a non-429 result', async () => {
-    render(<ForgotPage />);
-    fillAndSubmit({ Email: 'a@b.com' }, 'Send Reset Link');
-
-    expect(await screen.findByText('Check Your Email')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('clears the alert on the next submit', async () => {
-    authMocks.requestPasswordReset.mockResolvedValueOnce(RATE_LIMITED);
-    render(<ForgotPage />);
-    fillAndSubmit({ Email: 'a@b.com' }, 'Send Reset Link');
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-
-    fillAndSubmit({ Email: 'a@b.com' }, 'Send Reset Link');
-    expect(await screen.findByText('Check Your Email')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

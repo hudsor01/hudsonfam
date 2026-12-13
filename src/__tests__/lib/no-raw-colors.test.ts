@@ -15,6 +15,8 @@ const LITERAL_COLOR_ALLOWLIST: Record<string, string> = {
   'app/icon.tsx': 'Satori favicon',
   // Standalone SVG response, rendered without page CSS; mirrors --muted / --text-dim.
   'app/api/images/placeholder/[id]/route.ts': 'standalone SVG',
+  'lib/email-templates.ts':
+    'email clients cannot resolve CSS variables; values pinned to globals.css by email-template-colors.test.ts',
 };
 
 const PALETTE =

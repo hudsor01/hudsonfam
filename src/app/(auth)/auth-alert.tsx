@@ -1,7 +1,29 @@
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck } from "lucide-react";
 
-/** Shared refusal/banned alert for /signup and /login (no hooks: server- and client-safe). */
-export function AuthAlert({ message }: { message: string }) {
+export type AuthAlertState = { message: string; variant: "error" | "success" };
+
+/**
+ * Shared alert for all auth pages, error (default) and success variants
+ * (no hooks: server- and client-safe).
+ */
+export function AuthAlert({
+  message,
+  variant = "error",
+}: {
+  message: string;
+  variant?: AuthAlertState["variant"];
+}) {
+  if (variant === "success") {
+    return (
+      <div
+        role="status"
+        className="bg-success/10 border border-success/25 text-success rounded-lg px-4 py-4 text-sm mb-4 flex gap-2"
+      >
+        <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
+        <p>{message}</p>
+      </div>
+    );
+  }
   return (
     <div
       role="alert"
@@ -10,5 +32,15 @@ export function AuthAlert({ message }: { message: string }) {
       <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
       <p>{message}</p>
     </div>
+  );
+}
+
+/** Inline message under one auth form field (paired with aria-describedby). */
+export function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-destructive text-xs">
+      {message}
+    </p>
   );
 }

@@ -16,7 +16,12 @@ export const REQUIRED_SERVER_ENV = [
   "R2_ACCESS_KEY_ID",
   "R2_SECRET_ACCESS_KEY",
   "R2_BUCKET",
+  "RESEND_API_KEY",
 ] as const;
+
+// D-05: required in every environment, local dev included. A missing key must
+// stop the dev server at boot rather than silently skipping email.
+export const ALWAYS_ENFORCED_SERVER_ENV = ["RESEND_API_KEY"] as const;
 
 const required = z.string().trim().min(1);
 
@@ -29,6 +34,7 @@ export const SERVER_ENV_SCHEMA = z.object({
   R2_ACCESS_KEY_ID: required,
   R2_SECRET_ACCESS_KEY: required,
   R2_BUCKET: required,
+  RESEND_API_KEY: required,
   OWNER_EMAIL: z.string().optional(),
   BETTER_AUTH_URL: z.string().optional(),
 });
@@ -50,7 +56,10 @@ export function validateServerEnv(env: EnvRecord): void {
   const result = parseServerEnv(env);
   if (result.ok) return;
   const msg = `Missing or invalid server env vars: ${result.invalid.join(", ")}`;
-  if (env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview") {
+  const alwaysEnforced = result.invalid.some((n) =>
+    (ALWAYS_ENFORCED_SERVER_ENV as readonly string[]).includes(n),
+  );
+  if (env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview" || alwaysEnforced) {
     throw new Error(msg);
   }
   console.warn("[env] " + msg);

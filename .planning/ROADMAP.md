@@ -43,7 +43,7 @@
 - Redis auth: REDIS_URL with password for K8s ✅
 - Prisma connection pooling + Redis error handling ✅
 - Job Search Dashboard (/admin/jobs) — table + kanban views ✅
-- .env.example updated with all required vars ✅
+- .env.example updated with all required vars ✅ (retired in v7.0 Phase 45: private project, no env template; env var names are documented in CLAUDE.md)
 
 ## v1.4 — Admin Dashboard Production Readiness (Complete)
 
@@ -255,7 +255,7 @@
 - [x] **Phase 42: Security Dependency Upgrades & Package Hygiene** - bun-only re-baseline, next/sharp/better-auth/zod/prisma/aws-sdk security upgrades, vulnerable overrides removed, image optimizer disabled (completed 2026-12-10)
 - [x] **Phase 43: Upload Pipeline** - Phone/HEIC uploads work via browser resize, magic-byte validation, rate limits, EXIF date, atomic upload/delete (completed 2026-12-11)
 - [x] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation (completed 2026-12-12)
-- [ ] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking
+- [x] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking (completed 2026-12-13)
 - [ ] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed
 - [ ] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + backup runbook, canonical host, caching, script cleanup
 - [ ] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Renovate, bun audit gate and final zero-reachable-high audit
@@ -487,9 +487,22 @@ Plans:
   3. `OWNER_EMAIL` auto-promotion only happens for a verified email
   4. A user who signed up with email/password can sign in with Google on the same account (and vice versa), and OAuth errors land on a branded page
 
-**Plans**: TBD
-**Owner decisions**: Email provider for verification and password reset (decide in discuss-phase; blocks planning).
+**Plans**: 12 plans, 8 waves (45-12 added during UAT) (run one after another on the main tree)
+**Owner decisions**: Email provider resolved: Resend Pro via REST, sender `The Hudson Family <hello@thehudsonfam.com>` (45-CONTEXT D-01..D-03).
 **UI hint**: yes
+
+- [x] 45-01-PLAN.md — Email template contract, template HTML sources, hex-to-globals.css pin test
+- [x] 45-02-PLAN.md — Resend fetch helper, per-recipient cap (rateLimit table), RESEND_API_KEY required at boot
+- [x] 45-03-PLAN.md — auth-errors copy and codes, AuthAlert success variant
+- [x] 45-04-PLAN.md — Better Auth email config, auth-email adapter, after() background sends, dist parity, lifecycle tests
+- [x] 45-05-PLAN.md — /verify page, resend control, /verify/complete route, signup handoff
+- [x] 45-06-PLAN.md — /login, /forgot, /reset states (closes 44 WR-03/WR-06)
+- [x] 45-07-PLAN.md — ACCT-03 owner-promotion tests, full gate, VALIDATION sign-off
+- [x] 45-08-PLAN.md — Owner: Resend domain + DNS (Claude in Chrome only on go), owner creates the API key
+- [x] 45-09-PLAN.md — Claude builds and publishes the Resend templates in Chrome; owner reviews
+- [x] 45-10-PLAN.md — Owner pushes; preview smoke checks, DKIM/DMARC header check, full preview UAT
+- [x] 45-11-PLAN.md — Delete UAT test accounts (owner, or Claude on go), STATE update, owner CLAUDE.md to-do
+- [x] 45-12-PLAN.md — Invite email from the Members page (added during UAT, D-29..D-32)
 
 ### Phase 46: Remaining Dependency Targets
 
@@ -567,7 +580,7 @@ Plans:
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
-| 45. Account Lifecycle & Email | 0/TBD | Not started | - |
+| 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
