@@ -496,7 +496,7 @@ Plans:
 - [x] 45-03-PLAN.md — auth-errors copy and codes, AuthAlert success variant
 - [x] 45-04-PLAN.md — Better Auth email config, auth-email adapter, after() background sends, dist parity, lifecycle tests
 - [x] 45-05-PLAN.md — /verify page, resend control, /verify/complete route, signup handoff
-- [ ] 45-06-PLAN.md — /login, /forgot, /reset states (closes 44 WR-03/WR-06)
+- [x] 45-06-PLAN.md — /login, /forgot, /reset states (closes 44 WR-03/WR-06)
 - [ ] 45-07-PLAN.md — ACCT-03 owner-promotion tests, full gate, VALIDATION sign-off
 - [ ] 45-08-PLAN.md — Owner: Resend domain + DNS (Claude in Chrome only on go), owner creates the API key
 - [ ] 45-09-PLAN.md — Claude builds and publishes the Resend templates in Chrome; owner reviews
@@ -579,7 +579,7 @@ Plans:
 | 42. Security Dependency Upgrades & Package Hygiene | 12/12 | Complete    | 2026-12-10 |
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
-| 45. Account Lifecycle & Email | 5/11 | In Progress|  |
+| 45. Account Lifecycle & Email | 6/11 | In Progress|  |
 | 46. Remaining Dependency Targets | 0/TBD | Not started | - |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
