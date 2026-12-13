@@ -87,6 +87,18 @@ src/
 - Postgres-backed sessions (Redis removed in Phase 30)
 - `callbackURL: "/dashboard"` on all OAuth sign-in calls
 - Roles: `owner`, `admin`, `member`
+- **Rate limiting:** Better Auth `rateLimit: { storage: "database" }` — counters live in the `rateLimit` table (keyed `ip|path`); `/get-session` is exempt
+- **No stored OAuth tokens:** `databaseHooks.account.create/update.before` → `stripOAuthTokens` (`src/lib/auth-hooks.ts`) nulls Google access/refresh/ID tokens and expiries; sign-in only needs the profile
+- **Email verification:** email/password accounts must verify before signing in (`requireEmailVerification`); a correct password on an unverified account sends a fresh link. Verify links last 24 h and land on `/verify/complete`; reset links last 1 h and revoke all sessions. Google sign-in links only into an already-verified account (Better Auth default `requireLocalEmailVerified`). Owner promotion requires a verified email.
+- **Email sending:** `src/lib/email.ts` → Resend REST with hosted templates by alias (`verify-email`, `reset-password`, `invite`; HTML sources in `docs/email-templates/`), sender `The Hudson Family <hello@thehudsonfam.com>`. Sends run in `after()` so responses never reveal whether an account exists. Per-recipient cap: 3 emails/hour per requester IP (owner invites have their own bucket), stored in the `rateLimit` table under `email|` keys. Invites are emailed from the Members page; the copy link is the fallback.
+
+### Server-only + env validation
+- `src/lib/{prisma,images,auth,session,auth-hooks,env,email,auth-email}.ts` start with `import "server-only"` — importing them from a client component fails the build. Vitest aliases `server-only` to `src/__tests__/mocks/server-only.ts`; Bun scripts get an empty stub via `bunfig.toml` → `preload = ["./scripts/bun-server-only-stub.ts"]`
+- `src/instrumentation.ts` `register()` validates required server env (`src/lib/env.ts`, names only, never values) once per Node instance: **throws** on Vercel production/preview, warns locally, skipped during `next build`
+
+### Security headers
+- Site-wide headers live in `next.config.ts` `headers()`: nosniff, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, enforced CSP `frame-ancestors 'none'`, plus a **Report-Only** CSP (enforcement is a later step; HEIC conversion needs the `heic-to/csp` entry first)
+- Every dashboard page calls `requireRole` itself (never rely on the layout alone); server actions run `requireRole` → zod `safeParse` → typed `ActionResult` error codes
 
 ## Color System — globals.css Is The Single Source
 
@@ -108,6 +120,7 @@ src/
 2. Create semantic alias with `var(--color-<palette>)`
 3. Use the semantic token in components: `text-success`, `bg-warning/10`, etc.
 4. **Never** use raw Tailwind colors like `text-green-400`
+5. **No gradients anywhere** — flat theme colors only (no `bg-gradient-*`, `bg-linear-*`, `bg-radial*`, `bg-conic*`, `from-/via-/to-` stops, or CSS `*-gradient()`). Enforced by `src/__tests__/lib/no-gradients.test.ts`.
 
 ## Component Patterns
 
@@ -148,6 +161,8 @@ vercel --prod
 
 ## Environment Variables
 
+This section is the only list of env var names; there is no `.env.example`. The project is private, so no env template is kept. Values live only in `.env.local` (local) and Vercel (Production + Preview). When a new env var is added, record it here and in `src/lib/env.ts`.
+
 ```
 DATABASE_URL          # Neon PostgreSQL (pooled, @prisma/adapter-pg)
 DIRECT_DATABASE_URL   # Neon PostgreSQL direct (migrations only)
@@ -156,6 +171,7 @@ BETTER_AUTH_URL
 GOOGLE_CLIENT_ID
 GOOGLE_CLIENT_SECRET
 OWNER_EMAIL           # Email auto-promoted to owner role on signup
+RESEND_API_KEY        # Resend sending-only key (required in every environment; boot fails without it)
 
 # Cloudflare R2 — photo object storage (replaces NAS/PVC)
 R2_ACCOUNT_ID
@@ -170,15 +186,17 @@ R2_PUBLIC_URL         # optional — public bucket URL; omit to proxy through /a
 > entirely in Phase 30 (route group, `/api/dashboard`, and `src/lib/dashboard/*`
 > deleted; homelab offline indefinitely). `/admin` 404s. SONARR_API_KEY /
 > RADARR_API_KEY / JELLYFIN_API_KEY are no longer referenced — app boots without
-> them. The `src/proxy.ts` CSP middleware (scoped to `/admin/*`) is kept as
-> dormant security infrastructure for when the admin returns. Re-add under FUTURE-02.
+> them. Re-add under FUTURE-02.
 
 ## Photo Upload Pipeline
 
 ```
-Upload → sharp resize (2400px max, WebP q85) → PutObject to R2: originals/{albumId}/{id}.webp
-       → generate thumbnail (400px, WebP q80) → PutObject to R2: derived/{id}-thumbnail.webp
-       → generate medium (1200px, WebP q85)  → PutObject to R2: derived/{id}-medium.webp
+Browser (prepare-image.ts): HEIC → heic-to; resize to 2400px long edge; JPEG ≤ 3.8 MB (Vercel 4.5 MB body limit)
+       → POST /api/photos → zod field check → magic-byte sniff (JPEG/PNG/WebP/GIF only)
+       → sharp single decode (EXIF-rotated, pixel-capped) → raw pixels reused for all outputs:
+       → original (2400px long edge, WebP q85) → R2: originals/unassigned/{id}.webp
+       → thumbnail (800px wide, WebP q80)      → R2: derived/{id}-thumbnail.webp
+       → medium (1200px wide, WebP q85)        → R2: derived/{id}-medium.webp
        → store R2 object keys in Photo.originalPath / thumbnailPath
        → /api/images/[id]?size=... → GetObject from R2 → stream to browser
        → NoSuchKey → 307 redirect to /api/images/placeholder/{id} (SVG fallback)
@@ -186,6 +204,14 @@ Upload → sharp resize (2400px max, WebP q85) → PutObject to R2: originals/{a
 
 Originals are always `.webp` regardless of upload format. Photo reads are proxied
 through `/api/images/[...path]/route.ts` (never a direct public bucket URL).
+
+**Photo cache policy** (`src/lib/image-cache.ts`):
+- Published: `Cache-Control: public, max-age=300` (5 min browser) + `Vercel-CDN-Cache-Control: public, max-age=3300` (55 min CDN). Never `immutable`.
+- Unpublished (session required): `private, no-store` + `X-Robots-Tag: noindex`.
+- Errors and 307 redirects: `no-store`.
+- Public queries (`src/lib/photo-queries.ts`) always filter `published: true`, and public components receive `{ id }` only (no user IDs or R2 keys).
+
+**Recipe source photos:** the raw recipe inbox lives in the gitignored `recipes-inbox/` at the repo root — never under `public/` (a test fails on EXIF/GPS in any `public/` image).
 
 ## Testing
 
