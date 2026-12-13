@@ -1,4 +1,4 @@
-// Pure module (no imports, no server-only): the Resend-hosted template contract (D-08).
+// Pure client-safe module (no imports): the Resend-hosted template contract (D-08).
 // docs/email-templates/<alias>.html is the source rebuilt in the Resend editor (D-09).
 // EMAIL_COLORS mirrors the globals.css :root tokens because email clients cannot
 // resolve CSS variables or OKLCH; email-template-colors.test.ts pins both sides.

@@ -14,6 +14,7 @@ function fullEnv(extra: Record<string, string | undefined> = {}) {
     R2_ACCESS_KEY_ID: "x",
     R2_SECRET_ACCESS_KEY: "x",
     R2_BUCKET: "x",
+    RESEND_API_KEY: "x",
     ...extra,
   };
 }
@@ -46,6 +47,8 @@ describe("parseServerEnv", () => {
     expect(a.ok === false && a.invalid).toContain("R2_ENDPOINT");
     const b = parseServerEnv(fullEnv({ BETTER_AUTH_SECRET: "   " }));
     expect(b.ok === false && b.invalid).toContain("BETTER_AUTH_SECRET");
+    const c = parseServerEnv(fullEnv({ RESEND_API_KEY: "   " }));
+    expect(c.ok === false && c.invalid).toContain("RESEND_API_KEY");
   });
 
   it("never leaks values in the result", () => {
@@ -73,10 +76,29 @@ describe("validateServerEnv", () => {
 
   it.each(["development", undefined])("warns once without throwing on VERCEL_ENV=%s", (v) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(() => validateServerEnv({ ...bad, VERCEL_ENV: v })).not.toThrow();
+    expect(() =>
+      validateServerEnv({ ...bad, RESEND_API_KEY: "x", VERCEL_ENV: v }),
+    ).not.toThrow();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(warn.mock.calls)).not.toContain(SENTINEL);
   });
+
+  it.each(["development", undefined])(
+    "throws on VERCEL_ENV=%s when RESEND_API_KEY is missing",
+    (v) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      let msg = "";
+      try {
+        validateServerEnv({ ...bad, VERCEL_ENV: v });
+      } catch (e) {
+        msg = (e as Error).message;
+      }
+      expect(msg.startsWith("Missing or invalid server env vars:")).toBe(true);
+      expect(msg).toContain("RESEND_API_KEY");
+      expect(msg).not.toContain(SENTINEL);
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
 
   it("neither throws nor warns for a complete env", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});

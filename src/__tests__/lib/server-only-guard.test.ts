@@ -15,6 +15,7 @@ const SERVER_MODULES = [
   'src/lib/auth.ts',
   'src/lib/session.ts',
   'src/lib/auth-hooks.ts',
+  'src/lib/email.ts',
 ];
 
 const CLIENT_SAFE_MODULES = [
@@ -24,6 +25,7 @@ const CLIENT_SAFE_MODULES = [
   'src/lib/upload-constants.ts',
   'src/lib/permissions.ts',
   'src/lib/auth-errors.ts',
+  'src/lib/email-templates.ts',
 ];
 
 function read(rel: string): string {
@@ -52,7 +54,7 @@ describe('server-only guards (AUTHZ-08)', () => {
 
   it('no "use client" file imports a server module', () => {
     const serverImport =
-      /from\s+["']@\/lib\/(prisma|images|auth|session|auth-hooks)["']/;
+      /from\s+["']@\/lib\/(prisma|images|auth|session|auth-hooks|email)["']/;
     const offenders = sourceFiles(SRC_DIR).filter((file) => {
       const src = fs.readFileSync(file, 'utf8').trimStart();
       const isClient = /^(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*["']use client["']/.test(src);
