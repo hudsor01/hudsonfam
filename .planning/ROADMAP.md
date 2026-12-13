@@ -521,7 +521,7 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 46-01-PLAN.md — Save owner target manifest; minor/patch batch (React 19.3.1, Next 16.5.1, better-auth 1.7.30 and the rest), remove motion/date-fns/zod-form-adapter, declare dotenv; bun audit baseline
+- [x] 46-01-PLAN.md — Save owner target manifest; minor/patch batch (React 19.3.1, Next 16.5.1, better-auth 1.7.30 and the rest), remove motion/date-fns/zod-form-adapter, declare dotenv; bun audit baseline
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -618,7 +618,7 @@ Plans:
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
-| 46. Remaining Dependency Targets | 0/TBD | Not started | - |
+| 46. Remaining Dependency Targets | 1/9 | In Progress|  |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |

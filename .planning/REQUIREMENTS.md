@@ -39,7 +39,7 @@
 - [x] **DEPS-03**: `better-auth` 1.7.29 and `zod` 4.6.7 are landed. Any schema changes from `@better-auth/cli generate` are migrated, Google and email sign-in are verified on a Vercel preview, and the `kysely` resolution is removed. _(audit DEP-01, DEP-02)_
 - [x] **DEPS-04**: `resolutions` no longer force vulnerable versions: the `vite`, `postcss`, `@hono/node-server` and `defu` overrides are removed, and `postcss` 8.5.34 is a direct dependency. Any override that remains is a floor with a removal note. _(audit DEP-02)_
 - [x] **DEPS-05**: `prisma`, `@prisma/client` and `@prisma/adapter-pg` 7.10.1 and `@aws-sdk/client-s3` 3.1185.0 are landed, and the client is regenerated. _(audit DEP-03)_
-- [ ] **DEPS-06**: Every minor and patch target is landed: `react`/`react-dom` 19.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `radix-ui` 1.8.4, `tailwindcss` and `@tailwindcss/postcss` 4.3.5, `@tanstack/react-form` 1.33.6, `lucide-react` 1.91.0, `pg` 8.23.1, `@types/pg` 8.23.1, `react-day-picker` 10.0.3, `react-resizable-panels` 4.27.3, `sonner` 2.0.8, `tailwind-merge` 3.7.3, `@vitejs/plugin-react` 6.3.1, `@testing-library/dom` 10.4.2, `@testing-library/react` 16.3.3, `better-auth` 1.7.30, `next` and `eslint-config-next` 16.5.1, `@aws-sdk/client-s3` 3.1189.0 and `postcss` 8.5.35; `packageManager` is bun 1.4.5. _(audit DEP-03; versions per the owner's package.json, Phase 46 D-01)_
+- [x] **DEPS-06**: Every minor and patch target is landed: `react`/`react-dom` 19.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `radix-ui` 1.8.4, `tailwindcss` and `@tailwindcss/postcss` 4.3.5, `@tanstack/react-form` 1.33.6, `lucide-react` 1.91.0, `pg` 8.23.1, `@types/pg` 8.23.1, `react-day-picker` 10.0.3, `react-resizable-panels` 4.27.3, `sonner` 2.0.8, `tailwind-merge` 3.7.3, `@vitejs/plugin-react` 6.3.1, `@testing-library/dom` 10.4.2, `@testing-library/react` 16.3.3, `better-auth` 1.7.30, `next` and `eslint-config-next` 16.5.1, `@aws-sdk/client-s3` 3.1189.0 and `postcss` 8.5.35; `packageManager` is bun 1.4.5. _(audit DEP-03; versions per the owner's package.json, Phase 46 D-01)_
 - [ ] **DEPS-07**: `@tanstack/react-table` 9.3.1 is landed, with `data-table.tsx` and its column definitions migrated and the members table working. _(audit DEP-04)_
 - [ ] **DEPS-08**: `vitest` 5.1.2 is landed and the full suite passes. _(audit DEP-04)_
 - [ ] **DEPS-09**: `msw` 3.0.10 is landed and the handlers are migrated. _(audit DEP-04)_
@@ -48,7 +48,7 @@
 - [ ] **DEPS-12**: `@types/node` 26.6.12 is landed, and the Vercel project's Node runtime major matches it. _(audit DEP-04)_
 - [ ] **DEPS-13**: `eslint` 10.17.0 is landed if every plugin `eslint-config-next` depends on supports it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 9.39.4 for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_
 - [ ] **DEPS-14**: `typescript` 7.0.2 is landed if `eslint-config-next` and `typescript-eslint` peer ranges allow it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 6.0.x for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_
-- [ ] **DEPS-15**: The unused `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed (removing `motion` stands in for its 15.0.1 target, by owner decision), and the phantom `dotenv` import is declared. _(audit DEP-05)_
+- [x] **DEPS-15**: The unused `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed (removing `motion` stands in for its 15.0.1 target, by owner decision), and the phantom `dotenv` import is declared. _(audit DEP-05)_
 - [ ] **DEPS-16**: Security update automation actually runs. The owner installs or authorizes Renovate for the repo, `renovate.json` uses the `security:only-security-updates` preset with a 48h minimum age and passes `renovate-config-validator`, and the Dependency Dashboard issue exists. _(audit DEP-07)_
 - [ ] **DEPS-17**: CI fails on new high or critical advisories (a `bun audit` gate). At milestone close, `bun audit` shows zero reachable high or critical advisories, and any remaining risk (e.g. `effect` pinned by `@prisma/config`) is recorded in STATE.md. _(audit DEP-07, DEP-08)_
 
@@ -145,7 +145,7 @@ Deferred — tracked, not in this milestone.
 | ACCT-02 | Phase 45 | Complete |
 | ACCT-03 | Phase 45 | Complete |
 | ACCT-04 | Phase 45 | Complete |
-| DEPS-06 | Phase 46 | Pending |
+| DEPS-06 | Phase 46 | Complete |
 | DEPS-07 | Phase 46 | Pending |
 | DEPS-08 | Phase 46 | Pending |
 | DEPS-09 | Phase 46 | Pending |
@@ -154,7 +154,7 @@ Deferred — tracked, not in this milestone.
 | DEPS-12 | Phase 46 | Pending |
 | DEPS-13 | Phase 46 | Pending |
 | DEPS-14 | Phase 46 | Pending |
-| DEPS-15 | Phase 46 | Pending |
+| DEPS-15 | Phase 46 | Complete |
 | DATA-01 | Phase 47 | Pending |
 | DATA-02 | Phase 47 | Pending |
 | DATA-03 | Phase 47 | Pending |
