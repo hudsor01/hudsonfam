@@ -517,7 +517,44 @@ Plans:
   4. `@types/node` 26.6.12 is installed and the Vercel Node runtime major matches
   5. eslint 10.17.0 and TypeScript 7.0.2 are installed if peer ranges allow, otherwise the exact peer-range blocker is recorded, `package.json` keeps the current version for that entry, and a re-check note is in STATE.md; `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed and `dotenv` is declared
 
-**Plans**: TBD
+**Plans**: 9 plans
+Plans:
+**Wave 1**
+
+- [ ] 46-01-PLAN.md — Save owner target manifest; minor/patch batch (React 19.3.1, Next 16.5.1, better-auth 1.7.30 and the rest), remove motion/date-fns/zod-form-adapter, declare dotenv; bun audit baseline
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 46-02-PLAN.md — bun 1.4.5: verified local binary, packageManager, CI setup-bun pin, lockfile regen, hygiene floor
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 46-03-PLAN.md — Members data table test (green on v8), owner legitimacy gate, @tanstack/react-table 9.3.1 migration (useTable + tableFeatures)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 46-04-PLAN.md — vitest 5.1.2 + @testing-library/jest-dom 8.0.0 in one atomic commit; happy-dom 21.0.4 verified
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 46-05-PLAN.md — MSW harness guard test, then msw 3.0.10 (onUnhandledFrame)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 46-06-PLAN.md — @types/node 26.6.12 + engines.node 26.x + parity test; branch push, Vercel preview (Node 26, Vercel Bun), owner members-table UAT
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 46-07-PLAN.md — eslint 10 / TypeScript 7 peer re-check at execution; record blockers + STATE.md re-check notes (or land if unblocked)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 46-08-PLAN.md — Age-gate catch-up: lucide-react 1.91.0, react-resizable-panels 4.27.3, react-day-picker 10.0.3 (hold and record if still under 48h)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 46-09-PLAN.md — Manifest reconciliation vs target, bun audit after, final preview, REQUIREMENTS/ROADMAP/STATE sync (no PR)
+
 **Owner decisions**: `motion` removal (already decided: remove, not upgrade).
 **Notes**: eslint 10 and TypeScript 7 are conditional on peer support at execution time. One plan per major.
 
