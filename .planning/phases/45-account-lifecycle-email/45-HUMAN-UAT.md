@@ -46,3 +46,8 @@ Pass (owner, Gmail "Show original" on the +family4 verify email, 2026-12-13): Fr
 **Outcome:** steps 0-9 pass, step 10 n/a. Two issues found and fixed during UAT: the stale preview RESEND_API_KEY (owner replaced it) and the browser's native validation bubble on the auth forms (replaced by themed inline field errors, 2dfd5b1 and a26ce27). Sends from invite, sign-up, sign-in, resend and reset all arrived, so the after() background handler works on Vercel (RESEARCH A5).
 
 **For 45-11 cleanup (ids only):** UAT members `d6CpUru2vsdy4V8hoGG8t9vctQ61GTgv`, `GLy6HjxNRhv9J16PLFv2iRmIpOnY9Zxa`; invite accounts `C6nLN8LNgWAme0MbhmpSXjNewokBveG8` (+family4) and `uk0hUMbB1JcULT6dmV0lzEsrhI9m2ILD` (+family3); pending unused invites for the +family and +family2 aliases. The owner keeps the password added in step 8 unless they choose to remove it.
+
+## Post-review-fix send smoke (45-VERIFICATION)
+
+Pass (owner, preview at 300ebc7): invite email sent and arrived, sign-up verify email arrived and verified the account, owner reset email arrived and the reset completed. Vercel logs show no `[email]` error or cap lines. Test account `AipYZlTdpui6FGYVEJxb778T9AgT6tXb` (+family5) and invite `cmxmfhvwz000002ouyyappzjp` to delete with owner approval.
+

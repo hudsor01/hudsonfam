@@ -1,7 +1,7 @@
 ---
 phase: 45-account-lifecycle-email
 verified: 2026-12-13T22:29:16Z
-status: human_needed
+status: passed
 score: 14/14 must-haves verified
 overrides_applied: 0
 deferred:
@@ -12,6 +12,7 @@ human_verification:
   - test: "Post-review-fix send smoke on the preview built from the branch head (after be2db55/c416c91): request a password reset for a real account on /forgot, and trigger one verification send (unverified sign-in or /verify Resend)"
     expected: "Both emails arrive; Vercel function logs show no '[email] send failed' or '[email] recipient cap unavailable' lines for those requests"
     why_human: "The 45-10 preview UAT ran on a26ce27/86d1dbb. The review fixes (WR-01/D-33 cap key now HMACs recipient plus requester IP read from Better Auth's request; WR-04 moved the after() handler into auth-email.ts) changed the live send path afterwards. Unit tests cover it with real Request objects, but no real send has gone through the changed code on Vercel."
+    result: "passed (owner, 2026-12-13, preview at 300ebc7): invite sent ('Invite sent to …' notice), sign-up verify email arrived and its link verified the account, owner /forgot reset email arrived and the reset completed. Vercel logs for the window show no '[email]' error or cap lines."
 ---
 
 # Phase 45: Account Lifecycle & Email Verification Report
@@ -140,3 +141,7 @@ No gaps. All four roadmap success criteria and every plan must-have hold in the 
 
 _Verified: 2026-12-13T22:29:16Z_
 _Verifier: Claude (gsd-verifier)_
+
+## Post-fix send smoke (2026-12-13)
+
+Passed. The owner ran invite -> sign-up -> verify and an owner password reset on the preview built at 300ebc7 (all review fixes). Vercel logs: `POST /dashboard/members` (invite, notice "Invite sent to …"), `POST /api/auth/sign-up/email` 200, `GET /api/auth/verify-email` 302, `POST /api/auth/request-password-reset` 200, `POST /api/auth/reset-password` 200; no `[email] send failed` / `recipient cap` lines. DB (SELECT): the invite was consumed by a verified member account. Status set to passed.
