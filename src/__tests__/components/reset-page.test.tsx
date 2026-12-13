@@ -171,10 +171,12 @@ describe('ResetPage', () => {
     expect(input).toHaveAttribute('aria-describedby', 'password-error');
     expect(input).toHaveClass('border-destructive');
     expect(input).toHaveFocus();
+    expect(screen.queryByText('At least 8 characters.')).not.toBeInTheDocument();
     expect(authMocks.resetPassword).not.toHaveBeenCalled();
 
     fireEvent.change(input, { target: { value: 'abcd' } });
     expect(screen.queryByText(AUTH_COPY.passwordTooShort)).not.toBeInTheDocument();
     expect(input).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByText('At least 8 characters.')).toBeInTheDocument();
   });
 });

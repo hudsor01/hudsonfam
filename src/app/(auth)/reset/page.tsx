@@ -94,7 +94,7 @@ function ResetForm() {
           className={fieldClass(Boolean(fieldError))}
         />
         <FieldError id="password-error" message={fieldError} />
-        <p className="text-xs text-text-dim">At least 8 characters.</p>
+        {!fieldError && <p className="text-xs text-text-dim">At least 8 characters.</p>}
         <button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
           {loading ? "Saving..." : "Set Password"}
         </button>
