@@ -1,9 +1,9 @@
 ---
 phase: 45
 slug: account-lifecycle-email
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: approved
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-12-12
 ---
 
@@ -36,25 +36,25 @@ created: 2026-12-12
 
 ## Per-Task Verification Map
 
-Filled by the planner per task. The planner maps each requirement to the automated commands below.
+Each row maps to the plan/task that covers it; all green at the 45-07 gate.
 
-| Requirement | Behavior | Test Type | Automated Command | File Exists |
-|-------------|----------|-----------|-------------------|-------------|
-| ACCT-01 | Reset sends one email for existing user, none for unknown, same 200 body; Resend failure still 2xx (D-22) | integration (memoryAdapter) | `npx vitest run src/__tests__/lib/auth-account-lifecycle.test.ts` | ❌ W0 |
-| ACCT-01 | Forgot page: success only on 2xx; 429/5xx/network alerts; invalid email; no success on error | component | `npx vitest run src/__tests__/components/forgot-page.test.tsx` | ❌ W0 |
-| ACCT-01 | Reset sets password for Google-only user; revokes other sessions (D-25) | integration | lifecycle file | ❌ W0 |
-| ACCT-01 | `/reset` invalid on missing token or `error`; maps `INVALID_TOKEN`, `PASSWORD_TOO_SHORT` | component | `npx vitest run src/__tests__/components/reset-page.test.tsx` | ❌ W0 |
-| ACCT-02 | Sign-up: no session, one verification email | integration | lifecycle file | ❌ W0 |
-| ACCT-02 | Wrong password on unverified → generic failure, zero sends; right password → `EMAIL_NOT_VERIFIED` + one send | integration | lifecycle file | ❌ W0 |
-| ACCT-02 | Verify link sets verified + session → `/verify/complete`; expired/invalid → `?error=`; `expiresIn` 86400 | integration + config | lifecycle file + `src/__tests__/lib/auth-config.test.ts` | ❌ W0 / extend |
-| ACCT-02 | `/verify/complete`: error → `/login?error=`, session → `/dashboard`, none → `/login?verified=1`; rejects cross-origin | unit | `npx vitest run src/__tests__/lib/verify-complete.test.ts` | ❌ W0 |
-| ACCT-02 / D-23 | Per-recipient cap: 4th send to an address within an hour is skipped, response unchanged | unit | `npx vitest run src/__tests__/lib/email.test.ts` | ❌ W0 |
-| ACCT-03 | OWNER_EMAIL email/password: invite required; unverified never promoted; verified promoted on next session | integration | `npx vitest run src/__tests__/lib/auth-integration.test.ts` | extend |
-| ACCT-04 | `requireLocalEmailVerified ?? true` in dist; linking enabled; no `trustedProviders` | config/parity | `npx vitest run src/__tests__/lib/auth-config.test.ts` | extend |
-| ACCT-04 | Error codes → branded copy; `/login` default `googleFailed`; `/signup` keeps invite fallback | unit | `npx vitest run src/__tests__/lib/auth-errors.test.ts` | extend |
-| D-05/D-08 | Resend payload pin, errors, idempotency key, escaping, missing key throws | unit (MSW) | `npx vitest run src/__tests__/lib/email.test.ts` | ❌ W0 |
-| D-05 | `RESEND_API_KEY` in boot env validation | unit | `npx vitest run src/__tests__/lib/env.test.ts` | extend |
-| UI-SPEC | Email hex values pinned to globals.css | unit | `npx vitest run src/__tests__/lib/email-template-colors.test.ts` | ❌ W0 |
+| Requirement | Behavior | Plan/Task | Test Type | Automated Command | File Exists |
+|-------------|----------|-----------|-----------|-------------------|-------------|
+| ACCT-01 | Reset sends one email for existing user, none for unknown, same 200 body; Resend failure still 2xx (D-22) | 45-04 T2 | integration (memoryAdapter) | `npx vitest run src/__tests__/lib/auth-account-lifecycle.test.ts` | ✅ green |
+| ACCT-01 | Forgot page: success only on 2xx; 429/5xx/network alerts; invalid email; no success on error | 45-06 T2 | component | `npx vitest run src/__tests__/components/forgot-page.test.tsx` | ✅ green |
+| ACCT-01 | Reset sets password for Google-only user; revokes other sessions (D-25) | 45-04 T2 | integration | lifecycle file | ✅ green |
+| ACCT-01 | `/reset` invalid on missing token or `error`; maps `INVALID_TOKEN`, `PASSWORD_TOO_SHORT` | 45-06 T2 | component | `npx vitest run src/__tests__/components/reset-page.test.tsx` | ✅ green |
+| ACCT-02 | Sign-up: no session, one verification email | 45-04 T2 | integration | lifecycle file | ✅ green |
+| ACCT-02 | Wrong password on unverified → generic failure, zero sends; right password → `EMAIL_NOT_VERIFIED` + one send | 45-04 T2 | integration | lifecycle file | ✅ green |
+| ACCT-02 | Verify link sets verified + session → `/verify/complete`; expired/invalid → `?error=`; `expiresIn` 86400 | 45-04 T2 | integration + config | lifecycle file + `src/__tests__/lib/auth-config.test.ts` | ✅ green |
+| ACCT-02 | `/verify/complete`: error → `/login?error=`, session → `/dashboard`, none → `/login?verified=1`; rejects cross-origin | 45-05 T2 | unit | `npx vitest run src/__tests__/lib/verify-complete.test.ts` | ✅ green |
+| ACCT-02 / D-23 | Per-recipient cap: 4th send to an address within an hour is skipped, response unchanged | 45-02 T2 | unit | `npx vitest run src/__tests__/lib/email.test.ts` | ✅ green |
+| ACCT-03 | OWNER_EMAIL email/password: invite required; unverified never promoted; verified promoted on next session | 45-07 T1 | integration | `npx vitest run src/__tests__/lib/auth-integration.test.ts` | ✅ green |
+| ACCT-04 | `requireLocalEmailVerified ?? true` in dist; linking enabled; no `trustedProviders` | 45-04 T1 | config/parity | `npx vitest run src/__tests__/lib/auth-config.test.ts` | ✅ green |
+| ACCT-04 | Error codes → branded copy; `/login` default `googleFailed`; `/signup` keeps invite fallback | 45-03 T1 | unit | `npx vitest run src/__tests__/lib/auth-errors.test.ts` | ✅ green |
+| D-05/D-08 | Resend payload pin, errors, idempotency key, escaping, missing key throws | 45-02 T2 | unit (MSW) | `npx vitest run src/__tests__/lib/email.test.ts` | ✅ green |
+| D-05 | `RESEND_API_KEY` in boot env validation | 45-02 T1 | unit | `npx vitest run src/__tests__/lib/env.test.ts` | ✅ green |
+| UI-SPEC | Email hex values pinned to globals.css | 45-01 T2 | unit | `npx vitest run src/__tests__/lib/email-template-colors.test.ts` | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -62,12 +62,12 @@ Filled by the planner per task. The planner maps each requirement to the automat
 
 ## Wave 0 Requirements
 
-- [ ] `src/__tests__/lib/email.test.ts` — send helper, cap, escaping, errors
-- [ ] `src/__tests__/lib/email-template-colors.test.ts` — hex ↔ globals.css
-- [ ] `src/__tests__/lib/auth-account-lifecycle.test.ts` — real Better Auth with memoryAdapter
-- [ ] `src/__tests__/lib/verify-complete.test.ts` — redirect routing
-- [ ] Component tests for forgot / reset / verify / login alert states (mock `@/lib/auth-client`)
-- [ ] Extend `env.test.ts`, `auth-config.test.ts`, `auth-errors.test.ts`, `auth-integration.test.ts`
+- [x] `src/__tests__/lib/email.test.ts` — send helper, cap, escaping, errors
+- [x] `src/__tests__/lib/email-template-colors.test.ts` — hex ↔ globals.css
+- [x] `src/__tests__/lib/auth-account-lifecycle.test.ts` — real Better Auth with memoryAdapter
+- [x] `src/__tests__/lib/verify-complete.test.ts` — redirect routing
+- [x] Component tests for forgot / reset / verify / login alert states (mock `@/lib/auth-client`)
+- [x] Extend `env.test.ts`, `auth-config.test.ts`, `auth-errors.test.ts`, `auth-integration.test.ts`
 
 Framework install: none.
 
@@ -87,11 +87,11 @@ Framework install: none.
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 60s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 60s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved 2026-12-12 (45-07 gate)
