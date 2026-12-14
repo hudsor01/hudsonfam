@@ -1,7 +1,7 @@
 ---
 phase: 46-remaining-dependency-targets
 verified: 2026-12-14T15:47:18Z
-status: human_needed
+status: passed
 score: 7/7 must-haves verified (5/5 roadmap success criteria; the MSW Resend invariant gap was closed by b5f4938)
 gap_closed: 2026-12-14 b5f4938
 overrides_applied: 0
@@ -157,3 +157,10 @@ _Verifier: Claude (gsd-verifier)_
 - The optional `@/lib/email` mock in production-bugs.test.ts was not applied: with the guard closed, that test exercises the real send path against the mocked 500, which is the intended harness behavior.
 
 Remaining: the two human_verification items above (first CI run on the PR; members-table re-check on a preview).
+
+## Human Verification Results (2026-12-14)
+
+1. **First CI run (PR #36):** passed. Set up Node resolved 26.13.1 via the SHA-pinned `actions/setup-node` v7.2.0; `lint · typecheck · test` passed in 56s (80 files passed, 1 DB-gated file skipped as expected without DATABASE_URL). Vercel check passed.
+2. **Members table on the PR #36 preview (7bfedb1):** owner replied verbatim "approved" at 2026-12-14T16:10:28Z.
+
+Remaining before merge: re-check react-day-picker 10.0.3 (deprecation, unpublish, advisory) after its 48h window closes at 2026-12-15T11:48:41Z (46-SECURITY.md AR-46-03).
