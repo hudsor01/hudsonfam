@@ -10,14 +10,14 @@ export default defineConfig({
     setupFiles: ['./src/__tests__/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      'server-only': path.resolve(__dirname, './src/__tests__/mocks/server-only.ts'),
+      '@': path.resolve(import.meta.dirname, './src'),
+      'server-only': path.resolve(import.meta.dirname, './src/__tests__/mocks/server-only.ts'),
     },
   },
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
-      'server-only': path.resolve(__dirname, './src/__tests__/mocks/server-only.ts'),
+      '@': path.resolve(import.meta.dirname, './src'),
+      'server-only': path.resolve(import.meta.dirname, './src/__tests__/mocks/server-only.ts'),
     },
   },
 });
