@@ -2,10 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock next/cache and next/navigation
 const mockRevalidatePath = vi.fn();
+const mockUpdateTag = vi.fn();
+const mockRevalidateTag = vi.fn();
 const mockRedirect = vi.fn();
 
 vi.mock('next/cache', () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
+  updateTag: (...args: unknown[]) => mockUpdateTag(...args),
+  revalidateTag: (...args: unknown[]) => mockRevalidateTag(...args),
 }));
 
 vi.mock('next/navigation', () => ({

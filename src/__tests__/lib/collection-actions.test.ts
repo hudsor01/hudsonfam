@@ -5,9 +5,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // ============================================================
 
 const mockRevalidatePath = vi.fn();
+const mockUpdateTag = vi.fn();
+const mockRevalidateTag = vi.fn();
 
 vi.mock('next/cache', () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
+  updateTag: (...args: unknown[]) => mockUpdateTag(...args),
+  revalidateTag: (...args: unknown[]) => mockRevalidateTag(...args),
   cacheLife: () => {},
   cacheTag: () => {},
   unstable_cacheLife: () => {},

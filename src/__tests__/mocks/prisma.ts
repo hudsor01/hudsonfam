@@ -9,6 +9,9 @@ export const prismaMock = {
     update: vi.fn(),
     delete: vi.fn(),
     count: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
+    aggregate: vi.fn(),
   },
   inviteToken: {
     findUnique: vi.fn(),
@@ -47,6 +50,7 @@ export const prismaMock = {
     delete: vi.fn(),
     deleteMany: vi.fn(),
     count: vi.fn(),
+    aggregate: vi.fn(),
   },
   session: {
     deleteMany: vi.fn(),
@@ -55,6 +59,20 @@ export const prismaMock = {
   $queryRaw: vi.fn(),
   $disconnect: vi.fn(),
 };
+
+/**
+ * Opt-in `$transaction` behaviour for tests that need it: the callback form runs
+ * against `prismaMock` itself (so assertions on `prismaMock.*` inside the
+ * transaction stay valid) and the array form resolves every operation. The
+ * default stays a bare `vi.fn()` so existing tests keep their own setups.
+ */
+export function passthroughTransaction(): void {
+  prismaMock.$transaction.mockImplementation(async (arg: unknown) =>
+    typeof arg === 'function'
+      ? (arg as (tx: typeof prismaMock) => unknown)(prismaMock)
+      : Promise.all(arg as unknown[]),
+  );
+}
 
 vi.mock('@/lib/prisma', () => ({
   default: prismaMock,
