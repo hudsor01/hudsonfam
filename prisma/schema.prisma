@@ -82,17 +82,18 @@ model CollectionPhoto {
 }
 
 model InviteToken {
-  id        String     @id @default(cuid())
-  token     String     @unique
-  email     String?
-  role      InviteRole @default(member)
-  usedAt    DateTime?
-  usedById  String?
-  usedBy    User?      @relation("InviteUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
-  expiresAt DateTime
-  createdBy String?
-  creator   User?      @relation("InviteCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  createdAt DateTime   @default(now())
+  id         String     @id @default(cuid())
+  token      String     @unique
+  email      String?
+  role       InviteRole @default(member)
+  usedAt     DateTime? // claim/reservation time; a reservation is reclaimable only while consumedAt is null
+  usedById   String?
+  consumedAt DateTime? // set at finalize; marks consumption (usedById null never means unconsumed: SetNull clears it on user delete)
+  usedBy     User?      @relation("InviteUsedBy", fields: [usedById], references: [id], onDelete: SetNull)
+  expiresAt  DateTime
+  createdBy  String?
+  creator    User?      @relation("InviteCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt  DateTime   @default(now())
 }
 
 model User {

@@ -87,6 +87,10 @@ describe('DATA-04 schema: user foreign keys', () => {
     expect(block('model', 'InviteToken')).toMatch(/\bcreatedBy\s+String\?\s/);
   });
 
+  it('InviteToken has an explicit consumedAt marker, so SetNull on usedById never re-arms an invite', () => {
+    expect(block('model', 'InviteToken')).toMatch(/\bconsumedAt\s+DateTime\?/);
+  });
+
   it('User declares the five back-relations', () => {
     const user = block('model', 'User');
     expect(user).toMatch(/uploadedPhotos\s+Photo\[\]\s+@relation\("PhotoUploadedBy"\)/);
@@ -172,8 +176,22 @@ describe('DATA-04 migration M2: enums and redundant indexes', () => {
 });
 
 describe('DATA-04 migration M3: D-20 data fixes and user FKs', () => {
-  it('sets orphan InviteToken.usedById values to NULL', () => {
-    expect(sql.m3).toMatch(/UPDATE "InviteToken" i SET "usedById" = NULL/);
+  const addConsumed = 'ALTER TABLE "InviteToken" ADD COLUMN "consumedAt" TIMESTAMP(3);';
+  const backfill =
+    'UPDATE "InviteToken" SET "consumedAt" = COALESCE("usedAt", CURRENT_TIMESTAMP) WHERE "usedById" IS NOT NULL;';
+  const orphanFix = 'UPDATE "InviteToken" i SET "usedById" = NULL, "expiresAt" = LEAST(i."expiresAt", CURRENT_TIMESTAMP)';
+
+  it('adds InviteToken.consumedAt and backfills it from every finalized invite before any usedById is cleared', () => {
+    expect(sql.m3).toContain(addConsumed);
+    expect(sql.m3).toContain(backfill);
+    expect(sql.m3.indexOf(addConsumed)).toBeLessThan(sql.m3.indexOf(backfill));
+    expect(sql.m3.indexOf(backfill)).toBeLessThan(sql.m3.indexOf(orphanFix));
+    // Nothing else nulls usedById ahead of the backfill.
+    expect(sql.m3.indexOf('"usedById" = NULL')).toBeGreaterThan(sql.m3.indexOf(backfill));
+  });
+
+  it('sets orphan InviteToken.usedById values to NULL and expires those invites', () => {
+    expect(sql.m3).toContain(orphanFix);
     expect(sql.m3).toMatch(/NOT EXISTS \(SELECT 1 FROM "user" u WHERE u\."id" = i\."usedById"\)/);
   });
 
@@ -184,7 +202,7 @@ describe('DATA-04 migration M3: D-20 data fixes and user FKs', () => {
   });
 
   it('runs data fixes before guards and guards before constraints', () => {
-    const fix = sql.m3.indexOf('UPDATE "InviteToken"');
+    const fix = sql.m3.indexOf('UPDATE "InviteToken" i SET "usedById" = NULL');
     const guard = sql.m3.indexOf('RAISE EXCEPTION');
     const fk = sql.m3.indexOf('ADD CONSTRAINT');
     expect(fix).toBeGreaterThanOrEqual(0);
