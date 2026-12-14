@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T14:54:12.584Z"
+last_updated: "2026-12-14T15:29:10.032Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 9
   completed_phases: 5
   total_plans: 71
-  completed_plans: 69
+  completed_plans: 70
   percent: 56
 ---
 
@@ -25,8 +25,8 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 46 (remaining-dependency-targets) — EXECUTING
-Plan: 8 of 9
-Status: 46-08 partial (lucide-react 1.91.0 + react-resizable-panels 4.27.3 landed; react-day-picker 10.0.3 held by the 48h age gate until 2026-12-15T11:48:41Z; re-run 46-08 after that, then 46-09)
+Plan: 9 of 9
+Status: Ready to execute (46-08 complete; 46-09 next)
 Last activity: 2026-12-14
 
 ## What's Done
@@ -69,7 +69,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | quick task (pre-existing) |
 | deps | Re-check eslint 10.17.0 when eslint-plugin-react, eslint-plugin-import and eslint-plugin-jsx-a11y (via eslint-config-next) declare eslint ^10 peer support; blocked 2026-12-14 by eslint-plugin-react@7.37.5 `eslint ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7 \|\| ^8 \|\| ^9.7`, eslint-plugin-import@2.32.0 `eslint ^2 \|\| ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7.2.0 \|\| ^8 \|\| ^9`, eslint-plugin-jsx-a11y@6.10.2 `eslint ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7 \|\| ^8 \|\| ^9` (46-07; eslint stays 9.39.4) | re-check before Phase 48 close (DEPS-17) or next milestone |
 | deps | Re-check typescript 7.0.2 when eslint-config-next and typescript-eslint peer ranges allow >=7; blocked 2026-12-14 by eslint-config-next 16.5.1 `typescript >=4.8.4 <6.1.0` and typescript-eslint 8.75.0 `typescript >=4.8.4 <6.1.0` (installed 8.74.0 same range; canary 16.6.0-canary.18 / 8.75.1-alpha.19 unchanged) (46-07; typescript stays ^6.0.3) | re-check before Phase 48 close (DEPS-17) or next milestone |
-| deps | react-day-picker 10.0.3 held by the 48h minimum age on 2026-12-14T14:52:55Z; installed 10.0.2; clears 2026-12-15T11:48:41Z; land with a package.json edit + bun install + full gate | re-run 46-08 after clears-at |
+| deps | react-day-picker 10.0.3 held by the 48h minimum age on 2026-12-14T14:52:55Z (installed 10.0.2; would clear 2026-12-15T11:48:41Z) | RESOLVED 2026-12-14: landed ^10.0.3 (3ea9d08) via a one-time Safe-Chain minimum-age bypass the owner approved for react-day-picker@10.0.3 only ("yes", 2026-12-14T15:26:21Z); lockfile touched react-day-picker only, full gate green |
 
 ## Key Decisions (v6.0)
 
@@ -117,7 +117,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 46-07: eslint 10.17.0 BLOCKED (registry 2026-12-14T01:35Z: eslint-plugin-react 7.37.5 / -import 2.32.0 / -jsx-a11y 6.10.2 cap eslint at ^9); eslint stays 9.39.4, re-check row in Deferred Items
 - 46-07: typescript 7.0.2 BLOCKED (eslint-config-next 16.5.1 and typescript-eslint 8.75.0 peer typescript >=4.8.4 <6.1.0); typescript stays ^6.0.3, re-check row in Deferred Items
 - 46-08: lucide-react 1.91.0 (56.6h) and react-resizable-panels 4.27.3 (50.5h) LANDED after the 48h age gate (b64bf52); lockfile version bumps only, no new names, 0 untrusted
-- 46-08: react-day-picker 10.0.3 HELD (27.1h at 2026-12-14T14:52:55Z); stays ^10.0.2 (installed 10.0.2); clears 2026-12-15T11:48:41Z; 46-08 is partial, re-run after clears-at (hold row in Deferred Items)
+- 46-08: react-day-picker 10.0.3 HELD (27.1h at 2026-12-14T14:52:55Z); stays ^10.0.2 (installed 10.0.2); clears 2026-12-15T11:48:41Z; 46-08 is partial, re-run after clears-at (hold row in Deferred Items). Superseded by the next entry
+- 46-08: react-day-picker 10.0.3 LANDED (3ea9d08) at ~27.6h via a ONE-TIME Safe-Chain minimum-age bypass (`bun install --safe-chain-skip-minimum-package-age`, single invocation, no env var or config change); the owner approved it for react-day-picker@10.0.3 only ("yes", 2026-12-14T15:26:21Z). Registry pre-checks: dist-tags.latest, not deprecated, same GitHub OIDC trusted publisher as 10.0.2, provenance present, no install scripts, no new dependency names. Not a precedent: every other package still waits the full 48h unless the owner approves that package@version
 
 ## Blockers
 

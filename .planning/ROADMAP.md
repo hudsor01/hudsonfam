@@ -549,7 +549,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 46-08-PLAN.md — Age-gate catch-up: lucide-react 1.91.0, react-resizable-panels 4.27.3, react-day-picker 10.0.3 (hold and record if still under 48h) — PARTIAL 2026-12-14: lucide-react + react-resizable-panels landed (b64bf52); react-day-picker 10.0.3 held until 2026-12-15T11:48:41Z, re-run to finish
+- [x] 46-08-PLAN.md — Age-gate catch-up: lucide-react 1.91.0, react-resizable-panels 4.27.3, react-day-picker 10.0.3 (hold and record if still under 48h) — COMPLETE 2026-12-14: lucide-react + react-resizable-panels landed after the 48h gate (b64bf52); react-day-picker 10.0.3 landed via a one-time owner-approved age-gate bypass (3ea9d08)
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
@@ -618,7 +618,7 @@ Plans:
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
-| 46. Remaining Dependency Targets | 7/9 | In Progress|  |
+| 46. Remaining Dependency Targets | 8/9 | In Progress|  |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
