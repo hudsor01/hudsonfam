@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 import { MembersDataTable } from '@/app/(dashboard)/dashboard/members/members-data-table';
 import type { MemberRow } from '@/app/(dashboard)/dashboard/members/columns';
 
@@ -95,6 +95,32 @@ describe('MembersDataTable', () => {
     fireEvent.change(input, { target: { value: 'zzz' } });
     expect(screen.getByText('No results.')).toBeTruthy();
     expect(footerText()).toContain('0 of 12 rows');
+  });
+
+  // v9 resets pageIndex in a queued microtask after a filter or sort change,
+  // so these start on page 2 and wait for the reset to land.
+  it('returns to page 1 when filtering from page 2', async () => {
+    renderTable();
+    fireEvent.click(pagerButtons().next);
+    expect(footerText()).toContain('Page 2 of 2');
+    fireEvent.change(screen.getByPlaceholderText('Filter members...'), {
+      target: { value: 'ali' },
+    });
+    await waitFor(() => expect(rowName(bodyRows()[0])).toBe('Alice'));
+    expect(bodyRows()).toHaveLength(1);
+    expect(screen.queryByText('No results.')).toBeNull();
+    expect(footerText()).toContain('1 of 12 rows');
+  });
+
+  it('returns to page 1 when sorting from page 2', async () => {
+    renderTable();
+    fireEvent.click(pagerButtons().next);
+    expect(footerText()).toContain('Page 2 of 2');
+    fireEvent.click(screen.getByRole('button', { name: 'User' }));
+    await waitFor(() => expect(footerText()).toContain('Page 1 of 2'));
+    const rows = bodyRows();
+    expect(rows).toHaveLength(10);
+    expect(rowName(rows[0])).toBe('Alice');
   });
 
   it('keeps the actions column unsortable', () => {
