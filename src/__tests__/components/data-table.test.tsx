@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MembersDataTable } from '@/app/(dashboard)/dashboard/members/members-data-table';
 import type { MemberRow } from '@/app/(dashboard)/dashboard/members/columns';
 import { dataTableFeatures } from '@/components/dashboard/data-table-features';
@@ -48,8 +48,6 @@ function pagerButtons() {
 }
 
 describe('MembersDataTable', () => {
-  afterEach(() => cleanup());
-
   it('renders the first page in data order with the footer', () => {
     renderTable();
     const rows = bodyRows();
