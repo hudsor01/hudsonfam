@@ -42,7 +42,7 @@
 - [x] **DEPS-06**: Every minor and patch target is landed: `react`/`react-dom` 19.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `radix-ui` 1.8.4, `tailwindcss` and `@tailwindcss/postcss` 4.3.5, `@tanstack/react-form` 1.33.6, `lucide-react` 1.91.0, `pg` 8.23.1, `@types/pg` 8.23.1, `react-day-picker` 10.0.3, `react-resizable-panels` 4.27.3, `sonner` 2.0.8, `tailwind-merge` 3.7.3, `@vitejs/plugin-react` 6.3.1, `@testing-library/dom` 10.4.2, `@testing-library/react` 16.3.3, `better-auth` 1.7.30, `next` and `eslint-config-next` 16.5.1, `@aws-sdk/client-s3` 3.1189.0 and `postcss` 8.5.35; `packageManager` is bun 1.4.5. _(audit DEP-03; versions per the owner's package.json, Phase 46 D-01)_
 - [x] **DEPS-07**: `@tanstack/react-table` 9.3.1 is landed, with `data-table.tsx` and its column definitions migrated and the members table working. _(audit DEP-04)_
 - [x] **DEPS-08**: `vitest` 5.1.2 is landed and the full suite passes. _(audit DEP-04)_
-- [ ] **DEPS-09**: `msw` 3.0.10 is landed and the handlers are migrated. _(audit DEP-04)_
+- [x] **DEPS-09**: `msw` 3.0.10 is landed and the handlers are migrated. _(audit DEP-04)_
 - [x] **DEPS-10**: `@testing-library/jest-dom` 8.0.0 is landed and the test setup is migrated. _(audit DEP-04)_
 - [x] **DEPS-11**: `happy-dom` 21.0.4 is landed. _(audit DEP-04)_
 - [ ] **DEPS-12**: `@types/node` 26.6.12 is landed, and the Vercel project's Node runtime major matches it. _(audit DEP-04)_
@@ -148,7 +148,7 @@ Deferred — tracked, not in this milestone.
 | DEPS-06 | Phase 46 | Complete |
 | DEPS-07 | Phase 46 | Complete |
 | DEPS-08 | Phase 46 | Complete |
-| DEPS-09 | Phase 46 | Pending |
+| DEPS-09 | Phase 46 | Complete |
 | DEPS-10 | Phase 46 | Complete |
 | DEPS-11 | Phase 46 | Complete |
 | DEPS-12 | Phase 46 | Pending |
