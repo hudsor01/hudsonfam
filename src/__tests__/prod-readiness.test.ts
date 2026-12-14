@@ -12,6 +12,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
+import { SITE_URL } from '@/lib/site';
 
 // ============================================================
 // Mock setup (must be before imports of modules under test)
@@ -148,7 +149,10 @@ describe('SEO -- Memorial Page', () => {
       path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
       'utf-8'
     );
-    expect(page).toContain('canonical: "https://thehudsonfam.com/richard-hudson-sr"');
+    // DATA-07 / D-01: the canonical is built from the www SITE_URL constant.
+    expect(page).toContain('import { SITE_URL } from "@/lib/site";');
+    expect(page).toContain('canonical: `${SITE_URL}/richard-hudson-sr`');
+    expect(SITE_URL).toBe('https://www.thehudsonfam.com');
   });
 
   it('memorial page has Open Graph profile type', async () => {

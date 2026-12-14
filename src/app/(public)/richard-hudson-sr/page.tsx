@@ -4,8 +4,7 @@ import { getPublicMemorialPhotos } from "@/lib/photo-queries";
 import { connection } from "next/server";
 import { Metadata } from "next";
 import Link from "next/link";
-
-const SITE_URL = "https://thehudsonfam.com";
+import { SITE_URL } from "@/lib/site";
 
 // Social/SEO image URLs must be absolute. DB photos may be stored as a
 // relative /api/images/... path or as an absolute URL — normalize both.
@@ -57,14 +56,14 @@ export async function generateMetadata(): Promise<Metadata> {
       "Richard Hudson Sr tribute",
     ],
     alternates: {
-      canonical: "https://thehudsonfam.com/richard-hudson-sr",
+      canonical: `${SITE_URL}/richard-hudson-sr`,
     },
     openGraph: {
       title: "Richard Hudson Sr. — In Loving Memory",
       description:
         "A tribute to Richard Wayne Hudson Sr. — devoted father, grandfather, and family man. Celebrating his life and legacy.",
       type: "profile",
-      url: "https://thehudsonfam.com/richard-hudson-sr",
+      url: `${SITE_URL}/richard-hudson-sr`,
       siteName: "The Hudson Family",
       locale: "en_US",
       ...(ogImage && { images: [{ ...ogImage }] }),
@@ -104,7 +103,7 @@ function MemorialJsonLd() {
     alternateName: ["Richard Hudson", "Richard Wayne Hudson Sr.", "Richard Hudson Senior"],
     description:
       "Richard Wayne Hudson Sr. — a devoted father, grandfather, and family man whose life was defined by strength, perseverance, and deep love for his family.",
-    url: "https://thehudsonfam.com/richard-hudson-sr",
+    url: `${SITE_URL}/richard-hudson-sr`,
     sameAs: [],
     familyName: "Hudson",
     givenName: "Richard",
@@ -120,19 +119,19 @@ function MemorialJsonLd() {
     name: "Richard Hudson Sr. — In Loving Memory",
     description:
       "Memorial tribute page celebrating the life of Richard Hudson Sr.",
-    url: "https://thehudsonfam.com/richard-hudson-sr",
+    url: `${SITE_URL}/richard-hudson-sr`,
     isPartOf: {
       "@type": "WebSite",
       name: "The Hudson Family",
-      url: "https://thehudsonfam.com",
+      url: SITE_URL,
     },
     about: { "@type": "Person", name: "Richard Hudson Sr." },
     mainEntity: { "@type": "Person", name: "Richard Hudson Sr." },
     breadcrumb: {
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://thehudsonfam.com" },
-        { "@type": "ListItem", position: 2, name: "Richard Hudson Sr.", item: "https://thehudsonfam.com/richard-hudson-sr" },
+        { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "Richard Hudson Sr.", item: `${SITE_URL}/richard-hudson-sr` },
       ],
     },
   };
