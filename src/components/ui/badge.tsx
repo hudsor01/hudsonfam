@@ -1,7 +1,7 @@
 import { type HTMLAttributes, forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
-type BadgeVariant = "default" | "primary" | "accent" | "outline";
+type BadgeVariant = "default" | "primary" | "accent" | "outline" | "destructive";
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: BadgeVariant;
@@ -12,6 +12,7 @@ const variantStyles: Record<BadgeVariant, string> = {
   primary: "bg-primary/15 text-primary border border-primary/25",
   accent: "bg-accent/15 text-accent border border-accent/25",
   outline: "bg-transparent text-muted-foreground border border-border",
+  destructive: "bg-destructive/10 text-destructive border border-destructive/25",
 };
 
 const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
