@@ -8,6 +8,7 @@ provides:
   - "Photo.deletedAt / deletedById soft-delete columns and Photo_deletedAt_idx (M1)"
   - "UserRole / CollectionKind / InviteRole Postgres enums; redundant Photo_uploadedById_idx and InviteToken_token_idx dropped (M2)"
   - "Five user FKs (Photo.uploadedById RESTRICT; Photo.deletedById, Collection.createdById, InviteToken.createdBy, InviteToken.usedById SET NULL) plus the D-20 data fixes (M3)"
+  - "InviteToken.consumedAt: explicit invite-consumption marker, backfilled in M3 before any usedById is cleared; app code treats consumedAt (or a non-null usedById) as consumed"
   - "Idempotent memorial/featured surface seed (M4)"
   - "schema.prisma with enums, User back-relations and the soft-delete fields; regenerated client"
 affects: [47-03, 47-04, 47-05, 47-06, 47-09, 47-14, 47-15, 47-16, 47-17, 47-19]
@@ -26,14 +27,22 @@ key-files:
   modified:
     - prisma/schema.prisma
     - src/__tests__/lib/cover-photo-fk.test.ts
+    - src/lib/invite.ts
+    - src/lib/auth-hooks.ts
+    - src/lib/auth.ts
+    - src/__tests__/lib/invite.test.ts
+    - src/__tests__/lib/auth-hooks.test.ts
+    - src/__tests__/lib/auth-integration.test.ts
+    - src/__tests__/lib/auth-oauth-proxy.test.ts
 decisions:
   - "Native Postgres enums kept for user.role / Collection.kind / InviteToken.role: the pre-change Prisma client passed all 18 read/write probe ops against the enum columns, so the CHECK-constraint fallback is not needed"
   - "Photo.deletedById gets a SET NULL FK in M3 (audit column; D-03 rule)"
+  - "Invite consumption is InviteToken.consumedAt (orchestrator security deviation); usedById null never means unconsumed because the SET NULL FK clears it on user delete. A non-null usedById also still counts as consumed, covering invites finalized by pre-merge production code"
 metrics:
-  duration: 5min
+  duration: 25min
   completed: 2026-12-14
   tasks: 3
-  files: 7
+  files: 14
 ---
 
 # Phase 47 Plan 01: Schema FKs, enums, soft-delete column and surface seed migrations Summary
@@ -47,6 +56,8 @@ Four hand-authored migrations (soft-delete columns, in-place enum conversion plu
 | 1 | (none, by plan) | Local PG18 baseline + fixtures (gitignored scratch) |
 | 2 | (folded into Task 3 commit, by plan) | Four migrations authored and rehearsed |
 | 3 | 870d0db | `feat(47-01): schema FKs, enums, soft-delete column and surface seed migrations` |
+| dev | f976997 | `fix(47-01): record invite consumption in consumedAt before clearing usedById` (M3, schema, static test) |
+| dev | 6a26632 | `fix(47-01): treat invites as consumed by consumedAt, never by a missing usedById` (invite.ts, auth-hooks.ts, auth.ts comment, 4 test files) |
 
 ## Rehearsal environment
 
@@ -70,6 +81,8 @@ Four hand-authored migrations (soft-delete columns, in-place enum conversion plu
 | orphan Photo.uploadedById | 0 | 1 |
 
 ## Rehearsal results
+
+The results below are from the first rehearsal, before the consumedAt deviation. The second rehearsal, after the deviation, is recorded under Deviation 5. It reproduced every result below, plus the consumedAt checks.
 
 ### Upgrade path (`rehearsal_upgrade`): PASS
 `DIRECT_DATABASE_URL=<local>/rehearsal_upgrade bunx prisma migrate deploy` applied M1..M4 (exit 0). Post-checks:
@@ -154,6 +167,7 @@ Every read returned role/kind as a plain string. The STOP rule did not trigger; 
 | `bun run typecheck` | exit 0 |
 | `bun run lint` | exit 0 |
 | `bun run test` | 82 files, 1388 tests passed (pre-plan baseline 81 files / 1365; +23 in schema-integrity) |
+| After Deviation 5: typecheck, lint, test | exit 0, exit 0, 82 files / 1395 tests passed (+7: invite +4, auth-hooks +1, schema-integrity +2) |
 
 No source-code enum fallout: tsc was clean against the regenerated client without changes to `src/` beyond the two tests.
 
@@ -184,6 +198,52 @@ No source-code enum fallout: tsc was clean against the regenerated client withou
 
 DATA-04/05/06 are not marked complete in REQUIREMENTS.md. The migrations are unapplied until 47-14..47-17.
 
+**5. [Orchestrator deviation - Security] Explicit `InviteToken.consumedAt` so clearing usedById never re-arms a consumed invite**
+- **Found by:** the orchestrator during 47-01 (confirmed). `classifyInvite`, `pendingInviteWhere` and the claim/reclaim `updateMany` all treated `usedById IS NULL` as "not consumed". Two paths therefore re-armed consumed invites:
+  - M3's orphan fix `SET "usedById" = NULL`. The 2 production orphans are still unexpired.
+  - The new `InviteToken_usedById_fkey ON DELETE SET NULL`, whenever an invite's user is deleted.
+- **Fix (M3, commit f976997):**
+  - `ALTER TABLE "InviteToken" ADD COLUMN "consumedAt" TIMESTAMP(3)`, then `UPDATE ... SET "consumedAt" = COALESCE("usedAt", CURRENT_TIMESTAMP) WHERE "usedById" IS NOT NULL`. Both run before the orphan UPDATE.
+  - The orphan UPDATE now also sets `"expiresAt" = LEAST("expiresAt", CURRENT_TIMESTAMP)`.
+  - The FK stays SET NULL (D-03).
+  - schema.prisma gains `consumedAt DateTime?`.
+  - schema-integrity.test.ts asserts the column, the backfill-before-orphan-UPDATE order, and the orphan expiry.
+- **Fix (code, commit 6a26632):**
+  - `inviteFinalizeAfter` writes `{ usedById, consumedAt: new Date() }` with where `{ token, consumedAt: null }`.
+  - The `inviteGateBefore` claim requires `consumedAt: null` beside the OR, so it applies to both the fresh and the stale-reservation branch.
+  - `classifyInvite` returns `used` when `consumedAt` is set.
+  - `pendingInviteWhere` adds `consumedAt: null`.
+  - The "Only usedById marks an invite as consumed" comment is rewritten, and the auth.ts hook comment is updated.
+- **Refinement to the orchestrator's spec (please review):** `usedById: null` is kept beside `consumedAt: null` in the claim where-clause and `pendingInviteWhere`, and `classifyInvite` also returns `used` for a non-null usedById.
+  - Production runs the old finalize (usedById only, no consumedAt) from the moment M3 is applied until the merge deploys.
+  - Without the extra condition, an invite finalized in that window would have `consumedAt` null and would become reclaimable by the new code once its reservation went stale.
+  - Rehearsal proof: it-4 was finalized by the old client and has `consumedAt` NULL. Its `claimable_by_new_code` count is 0.
+  - This keeps the rule that a missing usedById never means unconsumed. A present usedById is only an additional consumed signal.
+- **Tests:**
+  - invite.test.ts: consumedAt set with usedById null (user deleted) classifies as `used`; usedById set without consumedAt classifies as `used`; an orphan-fixed invite (consumed and expired) classifies as `used`, not `expired`; `pendingInviteWhere` excludes consumed invites.
+  - auth-hooks.test.ts: the exact claim where-clause; a consumed invite with a deleted user is not reclaimable (INVITE_USED); finalize sets consumedAt.
+  - auth-integration and auth-oauth-proxy: finalize call shape updated.
+  - RED check: the 8 new or changed assertions fail against the HEAD implementations, and 72/72 pass with the fix.
+- **Re-rehearsal (fresh `hf47-pg`, PG 18.7):**
+  - The baseline was built with a temporary config pointing at a copy of only the 12 pre-phase migrations, because `prisma/migrations` already held M1-M4.
+  - The "old client" was generated from the pre-phase schema (commit 052d126) into a scratch output.
+  - Fixture it-5 was added: usedById set, usedAt NULL.
+  - Every Prisma call was host-checked at `127.0.0.1:55432`.
+  - Upgrade results by row:
+    - it-1: `u-member`, consumedAt = usedAt, not expired.
+    - it-2 and it-3 (orphans): usedById NULL, consumedAt = usedAt, **expired**.
+    - it-4: untouched (consumedAt NULL).
+    - it-5: consumedAt set to the migration timestamp (COALESCE).
+  - The other upgrade checks were unchanged: enums, FKs r/n/n/n/n, both indexes dropped, renumbering 0-3 / 0-1 / 5, UUID surfaces kept. The M4 re-run printed `INSERT 0 0`.
+  - Fresh: `surface-featured` and `surface-memorial` only; the M4 re-run printed `INSERT 0 0`.
+  - Guard: the same P3018/P0001 "Photo.uploadedById references missing users; reassign those photos first". After the failure, the `consumedAt` column does **not** exist, it-2 is still `ghost-1` and unexpired, the duplicates are intact, there is no FK, and M3 is unfinished.
+  - `prisma migrate diff --exit-code`: exit 0 ("No difference detected") on upgrade and on fresh.
+  - Old-client probe: **19/19 PASS**. It adds `inviteToken.update usedById (old finalize, no consumedAt)`. The old client ignores the additive nullable column.
+  - New-client probe: **10/10 PASS**. It adds two ops:
+    - Deleting the user of a consumed invite leaves usedById NULL and consumedAt kept, and the invite is not pending.
+    - The finalize-shaped `updateMany` (where consumedAt null) matches 1 row, then 0 rows on a second call.
+  - Teardown: container and volume removed, `generated/rehearsal` moved to the scratchpad, `prisma generate` re-run.
+
 ## Known Stubs
 
 None.
@@ -195,5 +255,5 @@ None. The plan adds no endpoints or auth paths. The committed SQL and tests cont
 ## Self-Check: PASSED
 
 - FOUND: the four `prisma/migrations/2026121412*/migration.sql` files, `src/__tests__/lib/schema-integrity.test.ts`
-- FOUND: commit 870d0db
+- FOUND: commits 870d0db, f976997, 6a26632
 - No production contact: every Prisma CLI call carried an inline `127.0.0.1:55432` URL (host-checked); no Neon MCP call was made
