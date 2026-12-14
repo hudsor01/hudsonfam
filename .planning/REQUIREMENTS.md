@@ -46,8 +46,8 @@
 - [x] **DEPS-10**: `@testing-library/jest-dom` 8.0.0 is landed and the test setup is migrated. _(audit DEP-04)_
 - [x] **DEPS-11**: `happy-dom` 21.0.4 is landed. _(audit DEP-04)_
 - [x] **DEPS-12**: `@types/node` 26.6.12 is landed, and the Vercel project's Node runtime major matches it. _(audit DEP-04)_
-- [ ] **DEPS-13**: `eslint` 10.17.0 is landed if every plugin `eslint-config-next` depends on supports it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 9.39.4 for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_
-- [ ] **DEPS-14**: `typescript` 7.0.2 is landed if `eslint-config-next` and `typescript-eslint` peer ranges allow it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 6.0.x for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_
+- [x] **DEPS-13**: `eslint` 10.17.0 is landed if every plugin `eslint-config-next` depends on supports it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 9.39.4 for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_
+- [x] **DEPS-14**: `typescript` 7.0.2 is landed if `eslint-config-next` and `typescript-eslint` peer ranges allow it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 6.0.x for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_
 - [x] **DEPS-15**: The unused `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed (removing `motion` stands in for its 15.0.1 target, by owner decision), and the phantom `dotenv` import is declared. _(audit DEP-05)_
 - [ ] **DEPS-16**: Security update automation actually runs. The owner installs or authorizes Renovate for the repo, `renovate.json` uses the `security:only-security-updates` preset with a 48h minimum age and passes `renovate-config-validator`, and the Dependency Dashboard issue exists. _(audit DEP-07)_
 - [ ] **DEPS-17**: CI fails on new high or critical advisories (a `bun audit` gate). At milestone close, `bun audit` shows zero reachable high or critical advisories, and any remaining risk (e.g. `effect` pinned by `@prisma/config`) is recorded in STATE.md. _(audit DEP-07, DEP-08)_
@@ -152,8 +152,8 @@ Deferred — tracked, not in this milestone.
 | DEPS-10 | Phase 46 | Complete |
 | DEPS-11 | Phase 46 | Complete |
 | DEPS-12 | Phase 46 | Complete |
-| DEPS-13 | Phase 46 | Pending |
-| DEPS-14 | Phase 46 | Pending |
+| DEPS-13 | Phase 46 | Complete |
+| DEPS-14 | Phase 46 | Complete |
 | DEPS-15 | Phase 46 | Complete |
 | DATA-01 | Phase 47 | Pending |
 | DATA-02 | Phase 47 | Pending |

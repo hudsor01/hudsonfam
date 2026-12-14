@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T01:34:40.388Z"
+last_updated: "2026-12-14T01:36:59.929Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 9
   completed_phases: 5
   total_plans: 71
-  completed_plans: 68
+  completed_plans: 69
   percent: 56
 ---
 
@@ -25,7 +25,7 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 46 (remaining-dependency-targets) — EXECUTING
-Plan: 7 of 9
+Plan: 8 of 9
 Status: Ready to execute
 Last activity: 2026-12-14
 
@@ -113,6 +113,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 45 (owner, 2026-12-12): no `.env.example`. The project is private, so no env template is kept. Env var names live in CLAUDE.md "Environment Variables" and boot validation in `src/lib/env.ts`; values only in `.env.local` and Vercel. Plans must not add or update a template file.
 - 46-06: engines.node 26.x overrides the Vercel project Node setting (still 24.x); preview 7d44682 built on Node 26. Claude changed nothing on Vercel; the owner may set the project to 26.x to drop the build warning
 - 46-06: Vercel installs with its own bun 1.3.14 and accepts the bun 1.4.5 lockfile (892 packages, no errors); no vercel.json installCommand needed
+- 46-07: eslint 10.17.0 BLOCKED (registry 2026-12-14T01:35Z: eslint-plugin-react 7.37.5 / -import 2.32.0 / -jsx-a11y 6.10.2 cap eslint at ^9); eslint stays 9.39.4, re-check row in Deferred Items
+- 46-07: typescript 7.0.2 BLOCKED (eslint-config-next 16.5.1 and typescript-eslint 8.75.0 peer typescript >=4.8.4 <6.1.0); typescript stays ^6.0.3, re-check row in Deferred Items
 
 ## Blockers
 

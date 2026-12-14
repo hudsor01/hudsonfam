@@ -545,7 +545,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 46-07-PLAN.md — eslint 10 / TypeScript 7 peer re-check at execution; record blockers + STATE.md re-check notes (or land if unblocked)
+- [x] 46-07-PLAN.md — eslint 10 / TypeScript 7 peer re-check at execution; record blockers + STATE.md re-check notes (or land if unblocked)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
@@ -618,7 +618,7 @@ Plans:
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
-| 46. Remaining Dependency Targets | 6/9 | In Progress|  |
+| 46. Remaining Dependency Targets | 7/9 | In Progress|  |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
