@@ -41,10 +41,10 @@ function footerText() {
 }
 
 function pagerButtons() {
-  const label = screen.getByText(/Page \d+ of \d+/);
-  const buttons = label.nextElementSibling?.querySelectorAll('button');
-  if (!buttons || buttons.length !== 2) throw new Error('pager buttons not found');
-  return { prev: buttons[0] as HTMLButtonElement, next: buttons[1] as HTMLButtonElement };
+  return {
+    prev: screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement,
+    next: screen.getByRole('button', { name: 'Next page' }) as HTMLButtonElement,
+  };
 }
 
 describe('MembersDataTable', () => {

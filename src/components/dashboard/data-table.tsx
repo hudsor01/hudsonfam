@@ -158,6 +158,7 @@ export function DataTable<TData extends RowData>({
               <Button
                 variant="outline"
                 size="icon-xs"
+                aria-label="Previous page"
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
               >
@@ -166,6 +167,7 @@ export function DataTable<TData extends RowData>({
               <Button
                 variant="outline"
                 size="icon-xs"
+                aria-label="Next page"
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
               >
