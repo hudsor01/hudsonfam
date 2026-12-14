@@ -47,7 +47,7 @@ No new user-facing capabilities beyond what the requirements name. The Trash vie
   - The DB row, its album memberships (with sortOrder, caption and layout) and its R2 objects all stay.
 - **D-07:** Recovery window: **30 days**.
 - **D-08:** **Owner-only** Trash view in the dashboard. It lists deleted photos with the deletion date and days left, plus **Restore**. Restore brings the photo back into its albums, in its original order.
-  - Members can still delete their own photos as today; their deletes land in your Trash.
+  - Delete rights are unchanged: only owner/admin can delete photos (`canDeletePhoto`), so the Trash only ever holds owner/admin deletes (owner-confirmed 2026-12-14, correcting the earlier assumption).
 - **D-09:** Purge, in two ways:
   - a **daily Vercel cron** permanently deletes items past 30 days (DB row and R2 objects, through the existing `images.ts` DeleteObjects helper)
   - an owner **Empty Trash** action, plus a per-item **Delete permanently**, purge immediately
@@ -73,6 +73,14 @@ No new user-facing capabilities beyond what the requirements name. The Trash vie
   - verify row counts and a sample of objects
   - tear down
   - Never against production data in place.
+
+### Post-research owner decisions (2026-12-14)
+- **D-18:** The image proxy serves a trashed photo **only to an owner session** (private, no-store, noindex), so the Trash can show thumbnails; everyone else, members included, gets not-found. Never cached publicly.
+- **D-19:** Backup copies of purged photos are **kept forever** in the backup bucket (the backup job only adds; `rclone copy`, never `sync`).
+- **D-20:** Two production data fixes go inside the migrations, applied only on the owner's go:
+  - set the 2 orphan `InviteToken.usedById` values to NULL before the FK
+  - renumber `sortOrder` in the 2 collections with duplicate positions, keeping their current visual order (sortOrder, then id)
+- **D-21:** The Featured cap counts only non-trashed members.
 
 ### Carried forward
 - **D-16:** Every migration (FKs, enums, surface-collection seed, soft-delete column) is a step you confirm; none is applied automatically. Claude never runs `prisma migrate`/`db push` against production without your explicit go for that migration.
