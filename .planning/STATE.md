@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T19:40:00.000Z"
-last_activity: 2026-12-14 -- Completed 47-09 (Trash server side: owner-only restore/purge actions, CRON_SECRET daily purge cron, owner-only trashed image proxy)
+last_updated: "2026-12-14T19:50:00.000Z"
+last_activity: 2026-12-14 -- Completed 47-10 (owner-only Trash view: /dashboard/photos/trash grid with Restore, Delete permanently, Empty Trash; Trash link on the Photos page)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 80
+  completed_plans: 81
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-09 complete (9/21); next 47-10
+Plan: 47-10 complete (10/21); next 47-11
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-09 (server-only `src/lib/trash.ts`: `purgePhotos` takes 100 trashed candidates oldest first, guarded `deleteMany` on deletedAt first, `deleteImageFiles` only on count 1, R2 failures counted and logged by id; `purgeExpiredTrash` uses the 30-day cutoff. `trash-actions.ts`: `restorePhoto`/`purgePhoto`/`emptyTrash`, owner only. `GET /api/cron/purge-trash`: Bearer CRON_SECRET via timingSafeEqual over SHA-256, fail closed, no-store, counts only; `vercel.json` cron `17 6 * * *`; `CRON_SECRET` optional in env.ts (min 16). Image proxy: trashed -> owner-only private/no-store/noindex, else no-store 404. Local CLAUDE.md absent, so the CRON_SECRET line was not added (owner). Owner sets CRON_SECRET in Vercel Production in 47-18). Resume file: `.planning/phases/47-correctness-data-integrity/47-09-SUMMARY.md`
+Last activity: 2026-12-14 -- Completed 47-10 (Badge `destructive` variant; pure client-safe `src/lib/trash-copy.ts` (days-left label, Delete permanently / Empty Trash bodies, partial Empty Trash toast, America/Chicago date). `/dashboard/photos/trash`: `connection()` then `requireRole(["owner"])`, TRASHED count, out-of-range redirect, `deletedAt desc, id desc` at 48 per page, breadcrumbs Photos > Trash, no header action. `TrashGrid` client: Restore (`Restoring...`, name `Restoring {name}`, card aria-busy), Delete permanently and Empty Trash AlertDialogs that stay open while pending, fixed toasts, `router.refresh()` inside the transition (no optimistic removal), focus to the same index / previous card / `Back to Photos`. Photos page: owner-only `Trash` / `Trash (n)` link after Manage Featured, TRASHED count only for the owner, empty-library `{n} photos in Trash.` + `Open Trash`. Visual check on the preview in 47-19). Resume file: `.planning/phases/47-correctness-data-integrity/47-10-SUMMARY.md`
 
 ## What's Done
 
@@ -134,6 +134,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-07: album slugs come only from `slugify(title)` in client-safe `src/lib/slug.ts` (no server-only); reserved surface slugs return `SLUG_RESERVED` (inline under Title, no toast); collisions get the lowest free `-N`; an empty slug is `album`; createCollection re-reads `slug startsWith base` each attempt plus the slugs it lost, 10 attempts then `SLUG_TAKEN`. Forms: `useZodForm` takes optional `onSubmit`/`onSubmitInvalid`; render field errors with `fieldErrorMessage(field.state.meta.errors)` (never `errors.join`), shown when `isBlurred || submissionAttempts > 0`; `Input error` sets aria-invalid + aria-describedby `{id}-error` (368407f, c13232f, ffc08ca)
 - 47-08: dashboard photo lists page with `?page=` through `src/lib/pagination.ts` (48 per page, fixed server-side) and `<DashboardPagination basePath page totalPages />`; the page counts first, redirects `page > totalPages` (when total > 0) to `pageHref(base, totalPages)`, then runs `findMany` with skip/take, so no query sees an out-of-range offset. `PaginationLink` is next/link; omit `href` for a disabled boundary (`role="link"` `aria-disabled` span). Counts in copy go through `plural(n, noun)` (fe727d9, 0b247d4)
 - 47-09: permanent photo deletion goes only through `purgePhotos` in server-only `src/lib/trash.ts` (guarded `deleteMany` on `deletedAt: { not: null }` first, R2 `deleteImageFiles` only when count === 1, failures logged by id and counted, batch of 100, `remaining` returned). Trash actions (`restorePhoto`, `purgePhoto`, `emptyTrash`) are owner only. The cron route `GET /api/cron/purge-trash` authenticates `Bearer CRON_SECRET` with timingSafeEqual over SHA-256 digests and fails closed; `CRON_SECRET` is optional in env.ts. The image proxy serves a trashed photo only to an owner session with AUTH_IMAGE_HEADERS; everyone else gets a no-store 404 (45e4537, ae03fe1, d771842)
+- 47-10: the Trash UI (`/dashboard/photos/trash`, owner only, no sidebar entry) imports `restorePhoto`/`purgePhoto`/`emptyTrash` from `@/lib/trash-actions` directly and never removes a card optimistically: each card action runs in its own `useTransition` and calls `router.refresh()` inside it, so the pending state lasts until the refreshed list drops the card. Focus after removal goes from an index ref applied in `useEffect([items])`. Trash copy lives in pure `src/lib/trash-copy.ts`; the urgent days-left badge is `Badge variant="destructive"` (3 days or fewer). The Photos page queries the TRASHED count only for the owner (12a8aee, 7cdd0e9, 75f88cd)
 
 ## Blockers
 
