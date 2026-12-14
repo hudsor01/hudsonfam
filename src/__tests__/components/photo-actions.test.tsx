@@ -132,7 +132,7 @@ describe('PhotoActions', () => {
     openMenu(screen.getByRole('button', { name: 'Photo actions' }));
     expect(await screen.findByText('View Full Size')).toBeInTheDocument();
     expect(screen.queryByText('Add to collection')).not.toBeInTheDocument();
-    expect(screen.queryByText('Delete')).not.toBeInTheDocument();
+    expect(screen.queryByText('Move to Trash')).not.toBeInTheDocument();
     expect(screen.queryByRole('separator')).not.toBeInTheDocument();
   });
 
@@ -174,13 +174,76 @@ describe('PhotoActions', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  async function confirmDelete() {
-    openMenu(screen.getByRole('button', { name: 'Photo actions' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+  // ---- Move to Trash (DATA-06, UI-SPEC Surface 2) ------------------------------
+
+  const OWNER_BODY =
+    "It disappears from the site and every album right away. You can restore it from Trash for 30 days, then it's deleted for good.";
+  const ADMIN_BODY =
+    "It disappears from the site and every album right away. The site owner can restore it from Trash for 30 days, then it's deleted for good.";
+
+  function renderAdmin(deleteAction = vi.fn()) {
+    render(
+      <PhotoActions
+        photoId="p-1"
+        role="admin"
+        isPhotoOwner={false}
+        collections={[albumA]}
+        memberCollectionIds={[]}
+        deleteAction={deleteAction}
+      />
+    );
+    return deleteAction;
   }
 
-  it('toasts the NOT_FOUND copy and no success when delete returns NOT_FOUND', async () => {
+  async function openTrashDialog() {
+    openMenu(screen.getByRole('button', { name: 'Photo actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to Trash' }));
+    return screen.findByRole('alertdialog');
+  }
+
+  async function confirmDelete() {
+    await openTrashDialog();
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to Trash' }));
+  }
+
+  it('shows the owner the Move to Trash dialog with the 30-day restore copy', async () => {
+    renderOwner();
+    const dialog = await openTrashDialog();
+    expect(dialog).toHaveTextContent('Move this photo to Trash?');
+    expect(dialog).toHaveTextContent(OWNER_BODY);
+    expect(dialog).not.toHaveTextContent('The site owner can restore');
+    expect(dialog).not.toHaveTextContent(/permanently delete/i);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Move to Trash' })).toBeInTheDocument();
+  });
+
+  it('shows an admin the copy that names the site owner', async () => {
+    renderAdmin();
+    const dialog = await openTrashDialog();
+    expect(dialog).toHaveTextContent('Move this photo to Trash?');
+    expect(dialog).toHaveTextContent(ADMIN_BODY);
+    expect(dialog).not.toHaveTextContent('You can restore');
+  });
+
+  it('keeps the dialog open with "Moving..." while the action is pending, then closes', async () => {
+    let settle!: (value: { ok: true }) => void;
+    const pending = new Promise<{ ok: true }>((resolve) => {
+      settle = resolve;
+    });
+    renderOwner(vi.fn().mockReturnValue(pending));
+    await confirmDelete();
+
+    const moving = await screen.findByRole('button', { name: 'Moving...' });
+    expect(moving).toBeDisabled();
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+
+    settle({ ok: true });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(toast.success).toHaveBeenCalledWith('Photo moved to Trash');
+  });
+
+  it('toasts the NOT_FOUND copy and no success when the move returns NOT_FOUND', async () => {
     const deleteAction = renderOwner(vi.fn().mockResolvedValue({ ok: false, error: 'NOT_FOUND' }));
     await confirmDelete();
     await waitFor(() =>
@@ -189,13 +252,22 @@ describe('PhotoActions', () => {
       ),
     );
     expect(deleteAction).toHaveBeenCalledTimes(1);
-    expect(toast.success).not.toHaveBeenCalledWith('Photo deleted');
+    expect(toast.success).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
   });
 
-  it('toasts "Photo deleted" when delete succeeds', async () => {
+  it('toasts fixed fallback copy (never the thrown message) when the move rejects', async () => {
+    renderOwner(vi.fn().mockRejectedValue(new Error('secret server detail')));
+    await confirmDelete();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
+    expect(toast.error).not.toHaveBeenCalledWith('secret server detail');
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('toasts "Photo moved to Trash" when the move succeeds', async () => {
     renderOwner(vi.fn().mockResolvedValue({ ok: true }));
     await confirmDelete();
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Photo deleted'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Photo moved to Trash'));
     expect(toast.error).not.toHaveBeenCalled();
   });
 });

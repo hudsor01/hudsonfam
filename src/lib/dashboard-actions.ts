@@ -2,8 +2,6 @@
 
 import { requireRole } from "@/lib/session";
 import prisma from "@/lib/prisma";
-import { deleteImageFiles } from "@/lib/images";
-import { errorSummary } from "@/lib/error-summary";
 import { revalidatePath } from "next/cache";
 import { actionOk, actionError } from "@/lib/action-result";
 import type { ActionResult, ActionErrorCode } from "@/lib/action-result";
@@ -108,40 +106,29 @@ export async function unbanUser(userId: string): Promise<ActionResult> {
   return actionOk();
 }
 
+/**
+ * DATA-06 / D-06: deleting a photo moves it to the Trash (soft delete). Only
+ * `deletedAt` and `deletedById` change; the row, its album memberships
+ * (sortOrder, caption, layout) and its R2 objects all stay, so a restore puts it
+ * back exactly where it was. Permanent deletion (row + R2) is the Trash purge in
+ * src/lib/trash.ts (plan 47-09). Delete rights are unchanged: owner/admin
+ * (canDeletePhoto, D-08).
+ *
+ * The conditional `deletedAt: null` makes a repeat or concurrent delete return
+ * NOT_FOUND instead of overwriting the original deletion time.
+ */
 export async function deletePhoto(id: string): Promise<ActionResult> {
-  await requireRole(["owner", "admin"]);
+  const session = await requireRole(["owner", "admin"]);
   if (!idSchema.safeParse(id).success) return actionError("INVALID_INPUT");
 
-  // Read paths before deletion so we can clean R2 objects
-  const photo = await prisma.photo.findUnique({
-    where: { id },
-    select: { originalPath: true, thumbnailPath: true },
+  const { count } = await prisma.photo.updateMany({
+    where: { id, deletedAt: null },
+    data: { deletedAt: new Date(), deletedById: session.user.id },
   });
-  if (!photo) return actionError("NOT_FOUND");
-
-  try {
-    await prisma.photo.delete({ where: { id } });
-  } catch (err) {
-    // A concurrent delete removed the row between findUnique and delete (P2025).
-    // That request owns the R2 cleanup, so report NOT_FOUND and touch nothing.
-    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
-    throw err;
-  }
-
-  // UPL-05: the DB row is the commit point (CollectionPhoto rows cascade; Collection.coverPhotoId is nulled by the FK from migration 20261211120000 once applied). R2 objects are removed best-effort; orphans are logged, never a dangling row.
-  if (photo.originalPath) {
-    try {
-      await deleteImageFiles(id, photo.originalPath);
-    } catch (err) {
-      console.error(
-        "deletePhoto: R2 cleanup failed (orphans)",
-        { id, originalPath: photo.originalPath },
-        errorSummary(err)
-      );
-    }
-  }
+  if (count === 0) return actionError("NOT_FOUND");
 
   revalidatePath("/dashboard/photos");
+  revalidatePath("/dashboard/photos/trash");
   revalidatePath("/photos");
   return actionOk();
 }

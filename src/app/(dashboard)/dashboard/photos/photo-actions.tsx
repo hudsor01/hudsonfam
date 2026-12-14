@@ -39,7 +39,7 @@ interface PhotoActionsProps {
   isPhotoOwner: boolean;
   collections: MenuCollection[];
   memberCollectionIds: string[];
-  /** Passed only when the viewer may delete (owner/admin); omitted hides Delete. */
+  /** Passed only when the viewer may delete (owner/admin); omitted hides Move to Trash. */
   deleteAction?: () => Promise<ActionResult>;
 }
 
@@ -62,7 +62,8 @@ export function PhotoActions({
   });
 
   // D-19: read the returned result; thrown server-action messages are redacted
-  // in production, so failures always show fixed copy.
+  // in production, so failures always show fixed copy. DATA-06: this is a soft
+  // delete (Move to Trash); the owner can restore it for 30 days.
   async function handleDelete() {
     if (!deleteAction) return;
     setLoading(true);
@@ -72,7 +73,7 @@ export function PhotoActions({
         toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
-      toast.success("Photo deleted");
+      toast.success("Photo moved to Trash");
     } catch {
       toast.error(ACTION_FALLBACK_MESSAGE);
     } finally {
@@ -155,7 +156,7 @@ export function PhotoActions({
                 onClick={() => setConfirmOpen(true)}
               >
                 <Trash2 className="size-4" />
-                Delete
+                Move to Trash
               </DropdownMenuItem>
             </>
           )}
@@ -166,15 +167,25 @@ export function PhotoActions({
         <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete photo?</AlertDialogTitle>
+              <AlertDialogTitle>Move this photo to Trash?</AlertDialogTitle>
               <AlertDialogDescription>
-                This will permanently delete this photo. This action cannot be undone.
+                {role === "owner"
+                  ? "It disappears from the site and every album right away. You can restore it from Trash for 30 days, then it's deleted for good."
+                  : "It disappears from the site and every album right away. The site owner can restore it from Trash for 30 days, then it's deleted for good."}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleDelete} disabled={loading}>
-                {loading ? "Deleting..." : "Delete"}
+              {/* Keep the dialog open while the action runs so the pending label
+                  is visible; handleDelete closes it once the action settles. */}
+              <AlertDialogAction
+                onClick={(e) => {
+                  e.preventDefault();
+                  void handleDelete();
+                }}
+                disabled={loading}
+              >
+                {loading ? "Moving..." : "Move to Trash"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
