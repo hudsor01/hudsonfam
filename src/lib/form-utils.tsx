@@ -1,5 +1,3 @@
-"use client";
-
 import { useForm } from "@tanstack/react-form";
 import type { ZodObject, ZodRawShape } from "zod";
 
