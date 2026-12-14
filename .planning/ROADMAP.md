@@ -575,7 +575,7 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 47-01-PLAN.md — Hand-authored migrations M1-M4 + schema.prisma, rehearsed on local Docker Postgres 18 (upgrade/fresh/guard paths, old/new client probes)
+- [x] 47-01-PLAN.md — Hand-authored migrations M1-M4 + schema.prisma, rehearsed on local Docker Postgres 18 (upgrade/fresh/guard paths, old/new client probes)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -703,6 +703,6 @@ Plans:
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
-| 47. Correctness & Data Integrity | 0/TBD | Not started | - |
+| 47. Correctness & Data Integrity | 1/21 | In Progress|  |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |

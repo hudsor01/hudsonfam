@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: ready_to_execute
-last_updated: "2026-12-14T18:38:37.990Z"
-last_activity: 2026-12-14 -- Phase 47 planning complete
+status: executing
+last_updated: "2026-12-14T18:47:12.689Z"
+last_activity: 2026-12-14 -- Completed 47-01 (schema migrations M1-M4 rehearsed on local PG18)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 71
+  completed_plans: 72
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-14 -- Phase 47 planning complete
+Plan: 47-01 complete (1/21); next 47-02
+Status: Executing
+Last activity: 2026-12-14 -- Completed 47-01 (schema migrations M1-M4 rehearsed on local PG18; none applied to production). Resume file: `.planning/phases/47-correctness-data-integrity/47-01-SUMMARY.md`
 
 ## What's Done
 
@@ -124,6 +124,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 46-09: runtimes: bun 1.4.5 locally, in `packageManager` and in the CI setup-bun pin; Vercel installs with its own bun 1.3.14 and accepts the 1.4.5 lockfile (observed 46-06); deployed Node major is 26 (engines.node 26.x). CI Node parity is already fixed in this phase by the review fix WR-01 (e88b837): SHA-pinned `actions/setup-node` v7.2.0 with `node-version: 26.x` before `bun install`, and the DEPS-12 hygiene test requires it to match engines.node. Nothing on this is deferred to Phase 48
 - 46-09: final gate on 6dbe11b: frozen install (no changes), typecheck, lint, 80 files / 1364 tests, build (1031/1031 static pages) all green
 - 46-09: final head 5f18118 pushed on its own owner go ("yes", 2026-12-14T15:38:25Z; branch only, no --force, origin/main unchanged at 503a574). Vercel status success; preview https://hudsonfam-li498yq25-hudson-dev.vercel.app built on Node 26 (engines override of the 24.x project setting), Vercel bun 1.3.14 accepted the 1.4.5 lockfile, Next 16.5.1, 1031/1031 pages. No PR opened
+- 47-01: native Postgres enums kept for user.role / Collection.kind / InviteToken.role: the pre-change Prisma client passed 18/18 read/write probe ops against the enum columns on the local PG18 rehearsal, so the CHECK-constraint fallback is not needed. Migrations M1-M4 (870d0db) are committed but UNAPPLIED; each goes to production only on its own owner go in 47-14..47-17
 
 ## Blockers
 
