@@ -45,6 +45,14 @@ jobs:
         with:
           bun-version: 1.4.5
 
+      # eslint, tsc and vitest run through `#!/usr/bin/env node` shebangs, so
+      # pin Node to the production major (package.json engines.node) instead of
+      # whatever the runner image ships. DEPS-12 keeps the two in sync.
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.x
+
       # `--frozen-lockfile` fails if bun.lock is out of sync with package.json.
       # postinstall runs `prisma generate` → ./generated/prisma, which lint,
       # typecheck, and tests all import. No database connection is needed to

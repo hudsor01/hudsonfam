@@ -89,4 +89,17 @@ describe('Node runtime parity (DEPS-12)', () => {
     expect(engines).not.toBeNull();
     expect(types![1]).toBe(engines![1]);
   });
+
+  // CI runs eslint, tsc and vitest on the Node that setup-node installs, so it
+  // must be the same version range the production runtime uses.
+  it('runs CI on the engines.node version via a SHA-pinned setup-node', () => {
+    const ci = fs.readFileSync(
+      path.resolve(ROOT, '.github/workflows/ci.yml'),
+      'utf8',
+    );
+    expect(ci).toMatch(/uses: actions\/setup-node@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+    const nodeVersion = /^\s+node-version:\s*['"]?([^'"\s#]+)/m.exec(ci);
+    expect(nodeVersion).not.toBeNull();
+    expect(nodeVersion![1]).toBe(pkg.engines?.node);
+  });
 });
