@@ -525,7 +525,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 46-02-PLAN.md — bun 1.4.5: verified local binary, packageManager, CI setup-bun pin, lockfile regen, hygiene floor
+- [x] 46-02-PLAN.md — bun 1.4.5: verified local binary, packageManager, CI setup-bun pin, lockfile regen, hygiene floor
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -618,7 +618,7 @@ Plans:
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
-| 46. Remaining Dependency Targets | 1/9 | In Progress|  |
+| 46. Remaining Dependency Targets | 2/9 | In Progress|  |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
