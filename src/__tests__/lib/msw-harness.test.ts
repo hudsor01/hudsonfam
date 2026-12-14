@@ -20,8 +20,8 @@ describe("MSW harness guard", () => {
 
   it("warns on an unhandled request, naming its URL", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    await fetch("http://127.0.0.1:9/msw-harness-unhandled").catch(() => {});
+    await fetch("http://msw-harness-unhandled.invalid/path").catch(() => {});
     const text = warn.mock.calls.map((c) => c.join(" ")).join("\n");
-    expect(text).toContain("127.0.0.1:9/msw-harness-unhandled");
+    expect(text).toContain("msw-harness-unhandled.invalid/path");
   });
 });
