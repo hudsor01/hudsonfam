@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T20:15:00.000Z"
-last_activity: 2026-12-14 -- Completed 47-12 (@vercel/functions 3.13.0 owner-verified; pg Pool registered with attachDatabasePool, min 0 / idle 5 s; DATA-08 complete in code)
+last_updated: "2026-12-14T20:25:00.000Z"
+last_activity: 2026-12-14 -- Completed 47-13 (nightly backup workflow: PGDG PG18 pg_dump -Fc + pg_restore --list to backup db/, newest 30; add-only rclone copy of R2 to backup r2/; backup/restore runbook)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 83
+  completed_plans: 84
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-12 complete (12/21); next 47-13
+Plan: 47-13 complete (13/21); next 47-14
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-12 (`@vercel/functions` 3.13.0 exact, installed after the owner's "approved" at 2026-12-14T20:06:14Z on the Task 1 registry evidence; 16 new lockfile names, all >= 48h, repository present, no install scripts, no advisories; `bun pm untrusted` 0. `src/lib/prisma.ts` builds its own pg Pool (max 10, min 0, idle 5 s, other options unchanged), calls `attachDatabasePool(pool)` and passes the Pool to PrismaPg; `prisma-pool.test.ts` guards it. Frozen install, typecheck, lint, 100 files / 1783 tests, hermetic `next build` green (7a51e9a)). Resume file: `.planning/phases/47-correctness-data-integrity/47-12-SUMMARY.md`
+Last activity: 2026-12-14 -- Completed 47-13 (`.github/workflows/backup.yml`: schedule 23 7 * * * UTC + workflow_dispatch only, contents: read, no actions, no artifacts; PGDG postgresql-client-18 after the key fingerprint check, rclone v1.76.1 after the SHA256 check (both re-verified at execution); pg_dump -Fc --no-owner --no-privileges with session/verification/rateLimit data excluded, pg_restore --list, upload to backup db/, prune to newest 30 only after a verified upload; add-only `rclone copy` of the main bucket to backup r2/ that runs even when the dump fails. `docs/backup-restore-runbook.md` (9 sections, placeholders only, Restore test record for 47-18). `backup-workflow.test.ts` 15 tests. typecheck, lint, 101 files / 1798 tests green; actionlint not installed (361a818, e99498d)). Resume file: `.planning/phases/47-correctness-data-integrity/47-13-SUMMARY.md`
 
 ## What's Done
 
@@ -137,6 +137,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-10: the Trash UI (`/dashboard/photos/trash`, owner only, no sidebar entry) imports `restorePhoto`/`purgePhoto`/`emptyTrash` from `@/lib/trash-actions` directly and never removes a card optimistically: each card action runs in its own `useTransition` and calls `router.refresh()` inside it, so the pending state lasts until the refreshed list drops the card. Focus after removal goes from an index ref applied in `useEffect([items])`. Trash copy lives in pure `src/lib/trash-copy.ts`; the urgent days-left badge is `Badge variant="destructive"` (3 days or fewer). The Photos page queries the TRASHED count only for the owner (12a8aee, 7cdd0e9, 75f88cd)
 - 47-11: public photo readers are cached with `'use cache: remote'` + `cacheTag(PUBLIC_PHOTOS_TAG)` + `cacheLife("hours")` (one coarse tag `public-photos`, `src/lib/cache-tags.ts`); server actions invalidate with `updateTag` (only in `"use server"` modules), route handlers with `revalidateTag(tag, { expire: 0 })`, never the single-arg form. A generateMetadata that reads a cached reader on a dynamic page awaits `connection()` first (otherwise prerender runs the DB query at build time). `cache-tags.test.ts` enumerates every mutation and the Photo/Collection/CollectionPhoto writer modules; a new writer must be added there with its invalidation. Local `next build` runs in an APFS clone without `.env*` (87d5222, a64099c, 213b2b7)
 - 47-12: `@vercel/functions` is pinned exactly at 3.13.0 (not latest 4.0.0: Node >= 22, @vercel/oidc 6). Its real tree is 16 new names (@vercel/oidc 5.1.0 pulls @vercel/cli-exec -> execa 5 and @vercel/cli-config -> xdg-app-paths), all owner-approved ("approved", 2026-12-14T20:06:14Z). prisma.ts owns the pg Pool: `attachDatabasePool(pool)` then `new PrismaPg(pool, callbacks)`; min 0 and idleTimeoutMillis 5_000 so waitUntil does not pin functions. attachDatabasePool is a no-op without VERCEL_URL + VERCEL_REGION (7a51e9a)
+- 47-13: backups only add. The workflow's only removal is `rclone deletefile` of dumps under `db/` beyond the newest 30, after a verified upload; photos go through `rclone copy` (never sync/move/delete), so purged photos stay in the backup bucket. Secrets reach run scripts only via env (no `${{ }}` in any run body), every run body starts with `set -euo pipefail`, and `backup-workflow.test.ts` enforces it. The eight repo secrets: BACKUP_DATABASE_URL, R2_ACCOUNT_ID, R2_SRC_ACCESS_KEY_ID, R2_SRC_SECRET_ACCESS_KEY, R2_SRC_BUCKET, R2_DST_ACCESS_KEY_ID, R2_DST_SECRET_ACCESS_KEY, R2_DST_BUCKET (owner creates in 47-18). The runbook names buckets only as `<main-bucket>`/`<backup-bucket>` (361a818, e99498d)
 
 ## Blockers
 
