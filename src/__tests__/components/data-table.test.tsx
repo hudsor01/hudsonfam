@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 import { MembersDataTable } from '@/app/(dashboard)/dashboard/members/members-data-table';
 import type { MemberRow } from '@/app/(dashboard)/dashboard/members/columns';
+import { dataTableFeatures } from '@/components/dashboard/data-table-features';
 
 // Keep server-action imports out of the test; the actions column itself still renders.
 vi.mock('@/app/(dashboard)/dashboard/members/member-actions', () => ({
@@ -128,5 +129,29 @@ describe('MembersDataTable', () => {
     const headers = screen.getAllByRole('columnheader');
     expect(headers).toHaveLength(5);
     expect(within(headers[4]).queryByRole('button')).toBeNull();
+  });
+});
+
+// v9 'auto' resolution (table-core 9.3.1) picks these names from the first
+// non-null value; an unregistered name silently disables the filter or falls
+// back to a basic sort, so the shared registry must hold all of them.
+describe('dataTableFeatures registry', () => {
+  it('registers every filter function auto resolution can pick', () => {
+    for (const name of [
+      'includesString',
+      'inNumberRange',
+      'equals',
+      'arrIncludes',
+      'inDateRange',
+      'weakEquals',
+    ]) {
+      expect(dataTableFeatures.filterFns).toHaveProperty(name);
+    }
+  });
+
+  it('registers every sort function auto resolution can pick', () => {
+    for (const name of ['datetime', 'alphanumeric', 'text', 'basic']) {
+      expect(dataTableFeatures.sortFns).toHaveProperty(name);
+    }
   });
 });
