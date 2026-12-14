@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T19:30:00.000Z"
-last_activity: 2026-12-14 -- Completed 47-07 (collection form readable errors and canSubmit gating; unique, safe album slugs with SLUG_RESERVED)
+last_updated: "2026-12-14T19:35:00.000Z"
+last_activity: 2026-12-14 -- Completed 47-08 (dashboard Photos page paginates at 48 per page via ?page=; shared DashboardPagination on the shadcn primitive)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 78
+  completed_plans: 79
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-07 complete (7/21); next 47-08
+Plan: 47-08 complete (8/21); next 47-09
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-07 (pure `src/lib/slug.ts`: NFKD diacritic folding, `[a-z0-9-]`, 60-char cap, empty -> `album`, reserved `featured`/`memorial`, lowest free `-N` suffix; createCollection returns `SLUG_RESERVED` for a reserved slug and retries P2002 up to 10 times before `SLUG_TAKEN`; collection form maps zod issues through `fieldErrorMessage`, submits via `useZodForm({ onSubmit })` with the button gated on `canSubmit`/`isSubmitting`, focuses the first invalid field and shows server title errors inline; Input ties errors with aria-invalid/aria-describedby; DATA-03, owner UAT in 47-19). Resume file: `.planning/phases/47-correctness-data-integrity/47-07-SUMMARY.md`
+Last activity: 2026-12-14 -- Completed 47-08 (pure `src/lib/pagination.ts`: `DASHBOARD_PAGE_SIZE` 48, `parsePageParam` zod coerce int >= 1 catch 1, `totalPagesFor`, `pageItems` 1 … p-1 p p+1 … N, `pageHref` page 1 = bare path; `plural()` in utils; `PaginationLink` renders next/link and a `role="link" aria-disabled` span without href; `DashboardPagination` server bar ("Photo pages", aria-current, mobile `Page p of N`); Photos page counts, redirects a page past the end to the last page, then lists 48 with skip/take ordered createdAt then id on NOT_DELETED; subtitle `1 photo` / `N photos · Page p of N`; DATA-02, owner UAT in 47-19). Resume file: `.planning/phases/47-correctness-data-integrity/47-08-SUMMARY.md`
 
 ## What's Done
 
@@ -132,6 +132,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-05: Featured manager counts non-trashed members for the cap (D-21); over the cap it shows `Over the limit: the homepage shows the first {FEATURED_MAX}. Remove {n} to choose.` and the Live Preview shows the first FEATURED_MAX. `soft-delete-filters.test.ts` scans src/app + src/lib for Prisma photo reads; allowlist entries ending `removed in 47-NN.` fail once that plan's SUMMARY exists (89603af, 985ffe6)
 - 47-06: collection positions come from `nextSortOrder(_max.sortOrder)` (src/lib/sort-order.ts) inside `$transaction(async (tx) => ...)` whose first statement is `tx.$queryRaw` `SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE` (add, upload, reorder; never queryRawUnsafe). Reorder uses `mergeOrder` (supplied visible ids fill the slots they already hold; trashed members keep theirs) and writes only changed rows. A trashed photo is NOT_FOUND for add/publish and COVER_NOT_IN_COLLECTION as a cover. SortablePhotoGrid uses the `serverKey`/`prevKey` render-time sync, not a key remount (b8c02a7, 357af7a, de7eb31)
 - 47-07: album slugs come only from `slugify(title)` in client-safe `src/lib/slug.ts` (no server-only); reserved surface slugs return `SLUG_RESERVED` (inline under Title, no toast); collisions get the lowest free `-N`; an empty slug is `album`; createCollection re-reads `slug startsWith base` each attempt plus the slugs it lost, 10 attempts then `SLUG_TAKEN`. Forms: `useZodForm` takes optional `onSubmit`/`onSubmitInvalid`; render field errors with `fieldErrorMessage(field.state.meta.errors)` (never `errors.join`), shown when `isBlurred || submissionAttempts > 0`; `Input error` sets aria-invalid + aria-describedby `{id}-error` (368407f, c13232f, ffc08ca)
+- 47-08: dashboard photo lists page with `?page=` through `src/lib/pagination.ts` (48 per page, fixed server-side) and `<DashboardPagination basePath page totalPages />`; the page counts first, redirects `page > totalPages` (when total > 0) to `pageHref(base, totalPages)`, then runs `findMany` with skip/take, so no query sees an out-of-range offset. `PaginationLink` is next/link; omit `href` for a disabled boundary (`role="link"` `aria-disabled` span). Counts in copy go through `plural(n, noun)` (fe727d9, 0b247d4)
 
 ## Blockers
 
