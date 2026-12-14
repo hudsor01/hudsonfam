@@ -1,0 +1,106 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { MembersDataTable } from '@/app/(dashboard)/dashboard/members/members-data-table';
+import type { MemberRow } from '@/app/(dashboard)/dashboard/members/columns';
+
+// Keep server-action imports out of the test; the actions column itself still renders.
+vi.mock('@/app/(dashboard)/dashboard/members/member-actions', () => ({
+  MemberActions: () => null,
+}));
+
+const NAMES = [
+  'Mallory', 'Alice', 'Oscar', 'Bob', 'Judy', 'Carol',
+  'Niaj', 'Dave', 'Peggy', 'Erin', 'Trent', 'Frank',
+];
+
+const DATA: MemberRow[] = NAMES.map((name, i) => ({
+  id: `id-${i}`,
+  name,
+  email: `${name.toLowerCase()}@example.com`,
+  role: 'member',
+  banned: false,
+  createdAt: '2025-01-15T12:00:00.000Z',
+  isSelf: false,
+}));
+
+function renderTable() {
+  return render(<MembersDataTable data={DATA} />);
+}
+
+function bodyRows() {
+  return screen.getAllByRole('row').slice(1);
+}
+
+function rowName(row: HTMLElement): string | undefined {
+  return NAMES.find((n) => within(row).queryByText(n) !== null);
+}
+
+function footerText() {
+  return screen.getByText(/of 12 rows/).textContent ?? '';
+}
+
+function pagerButtons() {
+  const label = screen.getByText(/Page \d+ of \d+/);
+  const buttons = label.nextElementSibling?.querySelectorAll('button');
+  if (!buttons || buttons.length !== 2) throw new Error('pager buttons not found');
+  return { prev: buttons[0] as HTMLButtonElement, next: buttons[1] as HTMLButtonElement };
+}
+
+describe('MembersDataTable', () => {
+  afterEach(() => cleanup());
+
+  it('renders the first page in data order with the footer', () => {
+    renderTable();
+    const rows = bodyRows();
+    expect(rows).toHaveLength(10);
+    expect(rowName(rows[0])).toBe('Mallory');
+    expect(footerText()).toContain('12 of 12 rows');
+    expect(footerText()).toContain('Page 1 of 2');
+    expect(pagerButtons().prev.disabled).toBe(true);
+  });
+
+  it('paginates to the second page', () => {
+    renderTable();
+    fireEvent.click(pagerButtons().next);
+    const rows = bodyRows();
+    expect(rows).toHaveLength(2);
+    expect(rowName(rows[0])).toBe('Trent');
+    expect(rowName(rows[1])).toBe('Frank');
+    expect(footerText()).toContain('Page 2 of 2');
+    expect(pagerButtons().next.disabled).toBe(true);
+  });
+
+  it('sorts ascending then descending when the header is clicked', () => {
+    renderTable();
+    const header = screen.getByRole('button', { name: 'User' });
+    fireEvent.click(header);
+    expect(rowName(bodyRows()[0])).toBe('Alice');
+    fireEvent.click(screen.getByRole('button', { name: 'User' }));
+    expect(rowName(bodyRows()[0])).toBe('Trent');
+  });
+
+  it('filters case-insensitively by substring', () => {
+    renderTable();
+    const input = screen.getByPlaceholderText('Filter members...');
+    fireEvent.change(input, { target: { value: 'ali' } });
+    const rows = bodyRows();
+    expect(rows).toHaveLength(1);
+    expect(rowName(rows[0])).toBe('Alice');
+    expect(footerText()).toContain('1 of 12 rows');
+  });
+
+  it('shows the empty state when nothing matches', () => {
+    renderTable();
+    const input = screen.getByPlaceholderText('Filter members...');
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(screen.getByText('No results.')).toBeTruthy();
+    expect(footerText()).toContain('0 of 12 rows');
+  });
+
+  it('keeps the actions column unsortable', () => {
+    renderTable();
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers).toHaveLength(5);
+    expect(within(headers[4]).queryByRole('button')).toBeNull();
+  });
+});
