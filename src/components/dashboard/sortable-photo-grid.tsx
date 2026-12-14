@@ -48,6 +48,19 @@ export function SortablePhotoGrid({
 }: SortablePhotoGridProps) {
   const [items, setItems] = useState<PhotoItem[]>(initialItems);
 
+  // DATA-01 / UI-SPEC Surface 4: after router.refresh() the server order wins.
+  // Sync from props during render ("store previous props") instead of a key
+  // remount, so keyboard focus on a drag handle and an open layout Select
+  // survive. A new array with the same content keeps any optimistic order.
+  const serverKey = initialItems
+    .map((i) => `${i.photoId}:${i.layout}:${i.caption ?? ""}`)
+    .join("|");
+  const [prevKey, setPrevKey] = useState(serverKey);
+  if (serverKey !== prevKey) {
+    setPrevKey(serverKey);
+    setItems(initialItems);
+  }
+
   async function handleReorder(newItems: PhotoItem[]) {
     const prev = items;
     setItems(newItems);

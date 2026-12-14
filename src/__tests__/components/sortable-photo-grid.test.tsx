@@ -91,3 +91,68 @@ describe('SortablePhotoGrid editable', () => {
     expect(collectionActions.removePhotoFromCollection).toHaveBeenCalledWith('c1', 'p1');
   });
 });
+
+describe('SortablePhotoGrid server re-sync (DATA-01, UI-SPEC Surface 4)', () => {
+  const three = [
+    { photoId: 'p1', caption: 'First', layout: 'auto' },
+    { photoId: 'p2', caption: 'Second', layout: 'wide' },
+    { photoId: 'p3', caption: 'Third', layout: 'tall' },
+  ];
+  const altOrder = () => screen.getAllByRole('img').map((img) => img.getAttribute('alt'));
+  const handleFor = (alt: string) =>
+    screen.getByAltText(alt).closest('[data-slot="sortable-item"]')!.querySelector<HTMLButtonElement>(
+      '[data-slot="sortable-item-handle"]',
+    )!;
+
+  it('renders the new server order when items change after a refresh', () => {
+    const { rerender } = render(<SortablePhotoGrid collectionId="c1" items={three} />);
+    expect(altOrder()).toEqual(['First', 'Second', 'Third']);
+
+    rerender(<SortablePhotoGrid collectionId="c1" items={[three[2], three[0], three[1]]} />);
+    expect(altOrder()).toEqual(['Third', 'First', 'Second']);
+  });
+
+  it('keeps local optimistic state when a refresh brings the same items in a new array', async () => {
+    // A removal that has not settled yet: the item is gone locally only.
+    collectionActions.removePhotoFromCollection.mockReturnValue(new Promise(() => {}));
+    const { rerender } = render(<SortablePhotoGrid collectionId="c1" items={three} />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove photo' })[1]);
+    await waitFor(() => expect(screen.queryByAltText('Second')).toBeNull());
+
+    rerender(<SortablePhotoGrid collectionId="c1" items={three.map((i) => ({ ...i }))} />);
+    expect(altOrder()).toEqual(['First', 'Third']);
+  });
+
+  it('keeps keyboard focus on the same drag handle when the server moves its item', () => {
+    const { rerender } = render(<SortablePhotoGrid collectionId="c1" items={three} />);
+    const handle = handleFor('First');
+    handle.focus();
+    expect(document.activeElement).toBe(handle);
+
+    // p1 moves from first to last; a key remount would drop focus to <body>.
+    rerender(<SortablePhotoGrid collectionId="c1" items={[three[1], three[2], three[0]]} />);
+    expect(altOrder()).toEqual(['Second', 'Third', 'First']);
+    expect(handleFor('First')).toBe(handle);
+    expect(document.activeElement).toBe(handle);
+  });
+
+  it('syncs a changed caption or layout for an item', () => {
+    const { rerender } = render(<SortablePhotoGrid collectionId="c1" items={three} />);
+
+    rerender(
+      <SortablePhotoGrid
+        collectionId="c1"
+        items={[{ ...three[0], caption: 'Renamed' }, three[1], three[2]]}
+      />,
+    );
+    expect(altOrder()).toEqual(['Renamed', 'Second', 'Third']);
+
+    rerender(
+      <SortablePhotoGrid
+        collectionId="c1"
+        items={[{ ...three[0], caption: 'Renamed', layout: 'feature' }, three[1], three[2]]}
+      />,
+    );
+    expect(screen.getAllByRole('combobox')[0].textContent).toBe('Feature');
+  });
+});
