@@ -553,7 +553,7 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 46-09-PLAN.md — Manifest reconciliation vs target, bun audit after, final preview, REQUIREMENTS/ROADMAP/STATE sync (no PR)
+- [ ] 46-09-PLAN.md — Manifest reconciliation vs target, bun audit after, final preview, REQUIREMENTS/ROADMAP/STATE sync (no PR) — IN PROGRESS 2026-12-14: reconciliation (7 decision-backed differences), bun audit after (effect residual only) and doc sync done; final push awaits the owner's go
 
 **Owner decisions**: `motion` removal (already decided: remove, not upgrade).
 **Notes**: eslint 10 and TypeScript 7 are conditional on peer support at execution time. One plan per major.

@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T15:29:10.032Z"
+last_updated: "2026-12-14T15:45:00.000Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 9
@@ -26,7 +26,7 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 Phase: 46 (remaining-dependency-targets) — EXECUTING
 Plan: 9 of 9
-Status: Ready to execute (46-08 complete; 46-09 next)
+Status: Phase 46 executed (46-01..46-08 complete; 46-09 Tasks 1-2 done: manifest reconciled, bun audit after, docs synced). Awaiting the owner's go for the final branch push (46-09 Task 3), then phase verification and one PR to main on the owner's go
 Last activity: 2026-12-14
 
 ## What's Done
@@ -37,11 +37,11 @@ Last activity: 2026-12-14
 
 ## What's Next
 
-Plan Phase 46: Remaining Dependency Targets (`/gsd-plan-phase 46`). Resume file: `.planning/phases/46-remaining-dependency-targets/46-CONTEXT.md`
+Phase 46: owner go (or stop) for the final push of `phase/46-remaining-dependency-targets` (46-09 Task 3, then Task 4 confirms the Vercel preview), then phase verification, then one PR to main merged only on the owner's go (D-07). Resume file: `.planning/phases/46-remaining-dependency-targets/46-09-PLAN.md`
 
 - Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
 - Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-up PR for the oauth-proxy errorURL re-check (07443bf) and review fixes (5ad681f) pending merge to main.
-- Dependabot open on main: happy-dom (high) and vitest (moderate), both dev-only and scheduled in Phase 46 (DEPS-08, DEPS-11)
+- Dependabot on main: happy-dom (high) and vitest (moderate) are resolved by Phase 46 (happy-dom 21.0.4, vitest and @vitest/mocker 5.1.2 on the phase branch; `bun audit` no longer lists them). The alerts close when the Phase 46 PR merges to main
 
 v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45 Account/email -> 46 Remaining deps -> 47 Data integrity -> 48 Tests/CI/automation -> 49 A11y/alt text/monitoring/docs
 
@@ -119,6 +119,10 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 46-08: lucide-react 1.91.0 (56.6h) and react-resizable-panels 4.27.3 (50.5h) LANDED after the 48h age gate (b64bf52); lockfile version bumps only, no new names, 0 untrusted
 - 46-08: react-day-picker 10.0.3 HELD (27.1h at 2026-12-14T14:52:55Z); stays ^10.0.2 (installed 10.0.2); clears 2026-12-15T11:48:41Z; 46-08 is partial, re-run after clears-at (hold row in Deferred Items). Superseded by the next entry
 - 46-08: react-day-picker 10.0.3 LANDED (3ea9d08) at ~27.6h via a ONE-TIME Safe-Chain minimum-age bypass (`bun install --safe-chain-skip-minimum-package-age`, single invocation, no env var or config change); the owner approved it for react-day-picker@10.0.3 only ("yes", 2026-12-14T15:26:21Z). Registry pre-checks: dist-tags.latest, not deprecated, same GitHub OIDC trusted publisher as 10.0.2, provenance present, no install scripts, no new dependency names. Not a precedent: every other package still waits the full 48h unless the owner approves that package@version
+- 46-09: manifest reconciled against 46-TARGET-package.json (sha256 f1d455db... unchanged since 46-01). Exactly 7 differences, all decision-backed: `motion`, `date-fns`, `@tanstack/zod-form-adapter` removed (D-03, DEPS-15); `dotenv` ^17.4.2 declared (D-03); `engines.node` 26.x (D-06, DEPS-12); `eslint` 9.39.4 vs 10.17.0 and `typescript` ^6.0.3 vs ^7.0.2 (D-04 peer blockers, 46-07). No age holds remain (46-08 landed all three). Every other key and entry is identical
+- 46-09: `bun audit` after (bun 1.4.5): 1 high, `effect@3.20.0` via prisma > @prisma/config (GHSA-7589-6fvf-x4pw), the accepted DEP-08 residual, identical to the 46-01 baseline. The happy-dom (now 21.0.4) and vitest/@vitest/mocker (now 5.1.2) carry-forwards from 42-05/42-09 are closed. `bun pm untrusted`: 0
+- 46-09: runtimes: bun 1.4.5 locally, in `packageManager` and in the CI setup-bun pin; Vercel installs with its own bun 1.3.14 and accepts the 1.4.5 lockfile (observed 46-06); deployed Node major is 26 (engines.node 26.x). CI Node parity is already fixed in this phase by the review fix WR-01 (e88b837): SHA-pinned `actions/setup-node` v7.2.0 with `node-version: 26.x` before `bun install`, and the DEPS-12 hygiene test requires it to match engines.node. Nothing on this is deferred to Phase 48
+- 46-09: final gate on 6dbe11b: frozen install (no changes), typecheck, lint, 80 files / 1364 tests, build (1031/1031 static pages) all green
 
 ## Blockers
 
