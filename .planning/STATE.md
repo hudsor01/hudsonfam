@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T18:56:30.000Z"
-last_activity: 2026-12-14 -- Completed 47-02 (one-off scripts deleted; canonical www SITE_URL)
+last_updated: "2026-12-14T19:01:00.000Z"
+last_activity: 2026-12-14 -- Completed 47-03 (soft-delete module; deletePhoto moves to Trash)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 73
+  completed_plans: 74
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-02 complete (2/21); next 47-03
+Plan: 47-03 complete (3/21); next 47-04
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-02 (production one-off scripts deleted and guarded, DATA-09; every site URL from the www `SITE_URL` constant, DATA-07 code side). Resume file: `.planning/phases/47-correctness-data-integrity/47-02-SUMMARY.md`
+Last activity: 2026-12-14 -- Completed 47-03 (Wave 0 Prisma mock + next/cache stubs; `src/lib/soft-delete.ts` filters and 30-day helpers; `deletePhoto` is a soft delete behind Move to Trash copy, DATA-06 part). Resume file: `.planning/phases/47-correctness-data-integrity/47-03-SUMMARY.md`
 
 ## What's Done
 
@@ -127,6 +127,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-01: native Postgres enums kept for user.role / Collection.kind / InviteToken.role: the pre-change Prisma client passed 18/18 read/write probe ops against the enum columns on the local PG18 rehearsal, so the CHECK-constraint fallback is not needed. Migrations M1-M4 (870d0db) are committed but UNAPPLIED; each goes to production only on its own owner go in 47-14..47-17
 - 47-01 (orchestrator security deviation): invite consumption is the new `InviteToken.consumedAt` (M3 adds and backfills it before nulling orphan usedById, and expires the orphans); the claim/pending/classify checks require consumedAt null AND usedById null, so neither the SET NULL FK nor pre-merge old-code finalizes can re-arm a consumed invite (f976997, 6a26632)
 - 47-02: `src/lib/site.ts` `SITE_URL = "https://www.thehudsonfam.com"` is the one origin for metadata, sitemap, robots and the memorial canonical/OG/JSON-LD; `auth-origins.ts` `PRODUCTION_URL` stays apex (Google OAuth). A whole-tree test forbids the apex literal under src/app and src/components. The three one-off scripts (fix-photo-data, verify-db-state, prisma/seed-content) are deleted and scripts-guard forbids UUID/cuid literals in scripts/*.ts and prisma/*.ts (ceb53ff)
+- 47-03: `deletePhoto` is one conditional `photo.updateMany` (`{ id, deletedAt: null }` -> deletedAt now, deletedById session user; count 0 -> NOT_FOUND); no row delete, no R2 call, memberships kept. Delete rights unchanged (owner/admin). Shared `NOT_DELETED` / `PUBLIC_PHOTO` / `TRASHED` / `TRASH_RETENTION_DAYS` / `trashCutoff` / `daysLeft` in client-safe `src/lib/soft-delete.ts`; Wave 0 mock adds `passthroughTransaction()` (f01e7cc, 9073051)
 
 ## Blockers
 

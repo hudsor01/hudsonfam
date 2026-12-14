@@ -583,7 +583,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 47-03-PLAN.md — Wave 0 test infra, soft-delete module, Move to Trash in deletePhoto + dialog
+- [x] 47-03-PLAN.md — Wave 0 test infra, soft-delete module, Move to Trash in deletePhoto + dialog
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -703,6 +703,6 @@ Plans:
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
-| 47. Correctness & Data Integrity | 2/21 | In Progress|  |
+| 47. Correctness & Data Integrity | 3/21 | In Progress|  |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
