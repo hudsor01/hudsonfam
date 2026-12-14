@@ -346,7 +346,9 @@ describe('Integration -- Page Rendering', () => {
       path.join(process.cwd(), 'src', 'app', 'robots.ts'),
       'utf-8'
     );
-    expect(robotsFile).toContain('sitemap: "https://thehudsonfam.com/sitemap.xml"');
+    // DATA-07 / D-01: the sitemap URL is built from the www SITE_URL constant.
+    expect(robotsFile).toContain('import { SITE_URL } from "@/lib/site";');
+    expect(robotsFile).toContain('sitemap: `${SITE_URL}/sitemap.xml`');
   });
 
   it('Hudson Digital Solutions backlink present in public layout footer', async () => {

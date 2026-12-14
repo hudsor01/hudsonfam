@@ -1,8 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPublishedRecipes } from "@/lib/recipes";
 import prisma from "@/lib/prisma";
-
-const SITE_URL = "https://thehudsonfam.com";
+import { SITE_URL } from "@/lib/site";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Static pages

@@ -2,7 +2,7 @@
 // DATA-07 / D-01: one canonical www origin for every URL the site emits about itself;
 // the Google OAuth origin (auth-origins PRODUCTION_URL) deliberately stays on the apex.
 import { describe, it, expect, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 vi.mock('@/components/providers', () => ({ Providers: () => null }));
@@ -17,6 +17,14 @@ import { generateMetadata as memorialMetadata } from '@/app/(public)/richard-hud
 const root = process.cwd();
 const APEX = 'https://thehudsonfam.com';
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8');
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => {
+    const rel = join(dir, e.name);
+    if (e.isDirectory()) return sourceFiles(rel);
+    return /\.tsx?$/.test(e.name) ? [rel] : [];
+  });
+}
 
 const LAYOUT = 'src/app/layout.tsx';
 const MEMORIAL = 'src/app/(public)/richard-hudson-sr/page.tsx';
@@ -58,5 +66,28 @@ describe('DATA-07 layout metadata and memorial page', () => {
     expect(src).toContain('url: SITE_URL,');
     expect(src).toContain('item: SITE_URL }');
     expect(src).toContain('item: `${SITE_URL}/richard-hudson-sr` }');
+  });
+});
+
+describe('DATA-07 whole-tree apex guard', () => {
+  const files = [...sourceFiles('src/app'), ...sourceFiles('src/components')];
+
+  it('scans the app and component trees', () => {
+    expect(files).toContain('src/app/sitemap.ts');
+    expect(files).toContain('src/app/robots.ts');
+    expect(files).toContain(LAYOUT);
+    expect(files).toContain(MEMORIAL);
+    expect(files.some((f) => f.startsWith('src/components/'))).toBe(true);
+  });
+
+  it('no .ts/.tsx file under src/app or src/components contains the apex origin', () => {
+    const offenders = files.filter((f) => read(f).includes(APEX));
+    expect(offenders).toEqual([]);
+  });
+
+  it.each(['src/app/sitemap.ts', 'src/app/robots.ts'])('%s imports SITE_URL', (file) => {
+    const src = read(file);
+    expect(src).toContain('import { SITE_URL } from "@/lib/site";');
+    expect(src).not.toMatch(/const SITE_URL\s*=/);
   });
 });
