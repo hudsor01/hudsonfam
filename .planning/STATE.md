@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: executing
-last_updated: "2026-12-14T15:45:00.000Z"
+status: verifying
+last_updated: "2026-12-14T15:41:58.947Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 9
   completed_phases: 5
   total_plans: 71
-  completed_plans: 70
+  completed_plans: 71
   percent: 56
 ---
 
@@ -24,9 +24,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 ## Current Position
 
-Phase: 46 (remaining-dependency-targets) — EXECUTING
+Phase: 46 (remaining-dependency-targets) — EXECUTED, awaiting verification
 Plan: 9 of 9
-Status: Phase 46 executed (46-01..46-08 complete; 46-09 Tasks 1-2 done: manifest reconciled, bun audit after, docs synced). Awaiting the owner's go for the final branch push (46-09 Task 3), then phase verification and one PR to main on the owner's go
+Status: Phase 46 executed (46-01..46-09 complete). Final head 5f18118 pushed on the owner's go; Vercel preview success (Node 26). Ready for phase verification and the secure gate (not yet verified); then one PR to main on the owner's go
 Last activity: 2026-12-14
 
 ## What's Done
@@ -37,7 +37,7 @@ Last activity: 2026-12-14
 
 ## What's Next
 
-Phase 46: owner go (or stop) for the final push of `phase/46-remaining-dependency-targets` (46-09 Task 3, then Task 4 confirms the Vercel preview), then phase verification, then one PR to main merged only on the owner's go (D-07). Resume file: `.planning/phases/46-remaining-dependency-targets/46-09-PLAN.md`
+Phase 46: verification and secure gate for `phase/46-remaining-dependency-targets` (all 9 plans executed; final head 5f18118 pushed, preview https://hudsonfam-li498yq25-hudson-dev.vercel.app green on Node 26; the 46-09 plan-close docs commit is local only, not pushed). Then one PR to main merged only on the owner's go (D-07). Resume file: `.planning/phases/46-remaining-dependency-targets/46-09-SUMMARY.md`
 
 - Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
 - Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-up PR for the oauth-proxy errorURL re-check (07443bf) and review fixes (5ad681f) pending merge to main.
@@ -123,6 +123,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 46-09: `bun audit` after (bun 1.4.5): 1 high, `effect@3.20.0` via prisma > @prisma/config (GHSA-7589-6fvf-x4pw), the accepted DEP-08 residual, identical to the 46-01 baseline. The happy-dom (now 21.0.4) and vitest/@vitest/mocker (now 5.1.2) carry-forwards from 42-05/42-09 are closed. `bun pm untrusted`: 0
 - 46-09: runtimes: bun 1.4.5 locally, in `packageManager` and in the CI setup-bun pin; Vercel installs with its own bun 1.3.14 and accepts the 1.4.5 lockfile (observed 46-06); deployed Node major is 26 (engines.node 26.x). CI Node parity is already fixed in this phase by the review fix WR-01 (e88b837): SHA-pinned `actions/setup-node` v7.2.0 with `node-version: 26.x` before `bun install`, and the DEPS-12 hygiene test requires it to match engines.node. Nothing on this is deferred to Phase 48
 - 46-09: final gate on 6dbe11b: frozen install (no changes), typecheck, lint, 80 files / 1364 tests, build (1031/1031 static pages) all green
+- 46-09: final head 5f18118 pushed on its own owner go ("yes", 2026-12-14T15:38:25Z; branch only, no --force, origin/main unchanged at 503a574). Vercel status success; preview https://hudsonfam-li498yq25-hudson-dev.vercel.app built on Node 26 (engines override of the 24.x project setting), Vercel bun 1.3.14 accepted the 1.4.5 lockfile, Next 16.5.1, 1031/1031 pages. No PR opened
 
 ## Blockers
 
