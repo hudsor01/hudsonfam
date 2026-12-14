@@ -22,6 +22,8 @@ import {
   collectionUpdateSchema,
 } from "@/lib/schemas";
 import { prismaErrorCode } from "@/lib/prisma-errors";
+import { NOT_DELETED } from "@/lib/soft-delete";
+import { nextSortOrder, mergeOrder } from "@/lib/sort-order";
 
 // Phase 41: every action below re-checks authorization server-side.
 // - Surface collections (memorial, featured) are owner-only (D-06).
@@ -57,11 +59,29 @@ function loadCollection(id: string) {
   });
 }
 
-function loadPhotoOwner(id: string) {
+// D-06: a trashed photo is treated as missing by every action below.
+function loadPhoto(id: string) {
   return prisma.photo.findUnique({
     where: { id },
-    select: { uploadedById: true },
+    select: { uploadedById: true, deletedAt: true },
   });
+}
+
+type MemberPosition = { photoId: string; sortOrder: number };
+
+// DATA-01 slot-preserving reorder: every member (trashed included) in its
+// present order, merged with the supplied visible order, then only the rows
+// whose position changes. Positions become 0..n-1, which also clears legacy
+// ties. Returns null when a supplied id is no longer a member.
+function reorderWrites(members: MemberPosition[], supplied: string[]): MemberPosition[] | null {
+  const current = members.map((m) => m.photoId);
+  const present = new Set(current);
+  if (!supplied.every((id) => present.has(id))) return null;
+  const merged = mergeOrder(current, supplied);
+  const before = new Map(members.map((m) => [m.photoId, m.sortOrder]));
+  return merged
+    .map((photoId, sortOrder) => ({ photoId, sortOrder }))
+    .filter(({ photoId, sortOrder }) => before.get(photoId) !== sortOrder);
 }
 
 export async function addPhotoToCollection(
@@ -78,30 +98,42 @@ export async function addPhotoToCollection(
   if (!target) return actionError("NOT_FOUND");
   if (!canMutateCollection(actor, target)) return actionError("PERMISSION_DENIED");
 
-  if (target.kind === "album" && !isAdminish(actor)) {
-    // A member may only file photos they uploaded, so the exclusivity
-    // deleteMany below never touches another user's photo memberships.
-    const photo = await loadPhotoOwner(photoId);
-    if (!photo) return actionError("NOT_FOUND");
-    if (!canEditPhoto(actor, photo)) return actionError("PERMISSION_DENIED");
+  // D-06: a missing or trashed photo cannot be filed, for every role.
+  const photo = await loadPhoto(photoId);
+  if (!photo || photo.deletedAt !== null) return actionError("NOT_FOUND");
+  // A member may only file photos they uploaded, so the exclusivity
+  // deleteMany below never touches another user's photo memberships.
+  if (target.kind === "album" && !isAdminish(actor) && !canEditPhoto(actor, photo)) {
+    return actionError("PERMISSION_DENIED");
   }
-
-  const sortOrder = await prisma.collectionPhoto.count({ where: { collectionId } });
 
   // FEAT-04: the featured surface collection cannot exceed FEATURED_MAX photos.
   // Reject before any row is created; duplicates remain blocked by the existing
-  // @@unique([collectionId, photoId]) index (no new constraint needed).
-  if (target.kind === "surface" && target.slug === FEATURED_SLUG && sortOrder >= FEATURED_MAX) {
-    return actionError("FEATURED_FULL");
+  // @@unique([collectionId, photoId]) index (no new constraint needed). D-21:
+  // only members that are not in the Trash count toward the cap.
+  if (target.kind === "surface" && target.slug === FEATURED_SLUG) {
+    const live = await prisma.collectionPhoto.count({
+      where: { collectionId, photo: NOT_DELETED },
+    });
+    if (live >= FEATURED_MAX) return actionError("FEATURED_FULL");
   }
 
   try {
-    if (target.kind === "album") {
-      // COLL-01 album exclusivity: a photo's "home" is at most ONE album-kind
-      // collection. Atomically remove the photo from every OTHER album-kind
-      // collection, then create the new membership. Surface memberships
-      // (memorial/featured) are references, never touched by exclusivity.
-      await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
+      // DATA-01: lock the Collection row first so concurrent adds and reorders
+      // on this collection serialise, then take max(sortOrder)+1 over ALL
+      // members (trashed included) so neither a removal nor a later restore can
+      // produce a duplicate position.
+      await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
+      const { _max } = await tx.collectionPhoto.aggregate({
+        where: { collectionId },
+        _max: { sortOrder: true },
+      });
+      if (target.kind === "album") {
+        // COLL-01 album exclusivity: a photo's "home" is at most ONE album-kind
+        // collection. Atomically remove the photo from every OTHER album-kind
+        // collection, then create the new membership. Surface memberships
+        // (memorial/featured) are references, never touched by exclusivity.
         await tx.collectionPhoto.deleteMany({
           where: {
             photoId,
@@ -109,12 +141,11 @@ export async function addPhotoToCollection(
             collection: { is: { kind: "album" } },
           },
         });
-        await tx.collectionPhoto.create({ data: { collectionId, photoId, sortOrder } });
+      }
+      await tx.collectionPhoto.create({
+        data: { collectionId, photoId, sortOrder: nextSortOrder(_max.sortOrder) },
       });
-    } else {
-      // Surface target (memorial/featured): add as a reference only — no removal.
-      await prisma.collectionPhoto.create({ data: { collectionId, photoId, sortOrder } });
-    }
+    });
 
     await prisma.photo.update({ where: { id: photoId }, data: { published: true } });
   } catch (err) {
@@ -168,25 +199,50 @@ export async function reorderCollectionPhoto(
   if (!collection) return actionError("NOT_FOUND");
   if (!canMutateCollection(actor, collection)) return actionError("PERMISSION_DENIED");
 
-  // Every supplied id must already be a member of THIS collection.
-  const members = await prisma.collectionPhoto.count({
-    where: { collectionId, photoId: { in: ids.data } },
+  // Every supplied id must be distinct and a non-trashed member of THIS
+  // collection (trashed members are hidden from the grid, so never supplied).
+  const supplied = ids.data;
+  if (new Set(supplied).size !== supplied.length) return actionError("INVALID_INPUT");
+  const visible = await prisma.collectionPhoto.count({
+    where: { collectionId, photoId: { in: supplied }, photo: NOT_DELETED },
   });
-  if (members !== new Set(ids.data).size) return actionError("INVALID_INPUT");
+  if (visible !== supplied.length) return actionError("INVALID_INPUT");
 
+  const members = await prisma.collectionPhoto.findMany({
+    where: { collectionId },
+    select: { photoId: true, sortOrder: true },
+    orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+  });
+  if (!reorderWrites(members, supplied)) return actionError("INVALID_INPUT");
+
+  let applied: boolean;
   try {
-    await prisma.$transaction(
-      ids.data.map((photoId, sortOrder) =>
-        prisma.collectionPhoto.update({
+    applied = await prisma.$transaction(async (tx) => {
+      // DATA-01: lock the Collection row, then recompute from the members as
+      // they are under the lock, so a concurrent add or reorder cannot
+      // interleave. Trashed members keep their slot (RESEARCH Pitfall 5).
+      await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
+      const locked = await tx.collectionPhoto.findMany({
+        where: { collectionId },
+        select: { photoId: true, sortOrder: true },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      });
+      const writes = reorderWrites(locked, supplied);
+      if (!writes) return false;
+      for (const { photoId, sortOrder } of writes) {
+        await tx.collectionPhoto.update({
           where: { collectionId_photoId: { collectionId, photoId } },
           data: { sortOrder },
-        })
-      )
-    );
+        });
+      }
+      return true;
+    });
   } catch (err) {
     if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
     throw err;
   }
+  // A supplied member was removed between the checks and the lock.
+  if (!applied) return actionError("NOT_FOUND");
   await revalidateSurfaces();
   return actionOk();
 }
@@ -234,17 +290,17 @@ export async function setPhotoPublished(
     // Pitfall 10: a member may unpublish their own photo even when the owner
     // has placed it on a surface (memorial/featured). Allowed by D-07 — the
     // photo is theirs; the surface simply stops showing it.
-    const photo = await loadPhotoOwner(photoId);
-    if (!photo) return actionError("NOT_FOUND");
+    const photo = await loadPhoto(photoId);
+    if (!photo || photo.deletedAt !== null) return actionError("NOT_FOUND");
     if (!canEditPhoto(actor, photo)) return actionError("PERMISSION_DENIED");
   }
 
-  try {
-    await prisma.photo.update({ where: { id: photoId }, data: { published: flag.data } });
-  } catch (err) {
-    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
-    throw err;
-  }
+  // D-06: a trashed (or missing) photo matches nothing, so its flag is left alone.
+  const { count } = await prisma.photo.updateMany({
+    where: { id: photoId, ...NOT_DELETED },
+    data: { published: flag.data },
+  });
+  if (count === 0) return actionError("NOT_FOUND");
   await revalidateSurfaces();
   return actionOk();
 }
@@ -310,8 +366,12 @@ export async function updateCollection(
   if (!canMutateCollection(actor, collection)) return actionError("PERMISSION_DENIED");
 
   if (typeof data.coverPhotoId === "string") {
+    // D-06: a trashed member is not a valid cover.
     const membership = await prisma.collectionPhoto.findUnique({
-      where: { collectionId_photoId: { collectionId: id, photoId: data.coverPhotoId } },
+      where: {
+        collectionId_photoId: { collectionId: id, photoId: data.coverPhotoId },
+        photo: NOT_DELETED,
+      },
     });
     if (!membership) return actionError("COVER_NOT_IN_COLLECTION");
   }
