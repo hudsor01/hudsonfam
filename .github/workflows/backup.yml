@@ -1,0 +1,184 @@
+name: Backup
+
+# Nightly backup (DATA-06). One job, two independent parts:
+#   1. a pg_dump (custom format) of the production database, taken over a
+#      read-only role on the direct (non-pooler) endpoint with a PostgreSQL 18
+#      client, checked with pg_restore --list and uploaded to the backup bucket
+#      under db/. Only the newest 30 dumps are kept (D-12).
+#   2. a copy of the main R2 bucket into the backup bucket under r2/. This is
+#      `rclone copy`, which only adds and updates objects and never removes
+#      them, so photos purged from the Trash stay in the backup forever (D-19).
+#
+# The repository is public and so are its run logs. Therefore:
+#   - the dump goes straight to the private backup bucket; it is never stored
+#     as a workflow artifact
+#   - secrets reach scripts only through env, never written into a script body;
+#     command tracing stays off; the job summary carries counts and sizes only
+#   - no pull-request or push trigger, so fork code never runs with secrets
+#   - tools are pinned: rclone by version plus SHA256, the PGDG apt repository
+#     by its signing-key fingerprint. Any action added later must be pinned by
+#     full commit SHA with a version comment, like ci.yml.
+#
+# Credentials (all repository secrets, created by the owner; see
+# docs/backup-restore-runbook.md): one R2 token that can only read the main
+# bucket, one that can only read and write the backup bucket, and a database
+# URL for the read-only backup role.
+#
+# GitHub disables scheduled workflows after 60 days without repository
+# activity. The runbook's monthly check covers re-enabling it.
+
+on:
+  schedule:
+    # 07:23 UTC, off the hour to avoid the top-of-hour scheduler backlog.
+    - cron: "23 7 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# Never run two backups at once, and never cancel one that is uploading.
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: database dump and photo mirror
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Two rclone remotes configured from the environment (no config file).
+      # src: main bucket, Object Read only.
+      RCLONE_CONFIG_SRC_TYPE: s3
+      RCLONE_CONFIG_SRC_PROVIDER: Cloudflare
+      RCLONE_CONFIG_SRC_REGION: auto
+      RCLONE_CONFIG_SRC_ACCESS_KEY_ID: ${{ secrets.R2_SRC_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_SRC_SECRET_ACCESS_KEY: ${{ secrets.R2_SRC_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_SRC_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      RCLONE_CONFIG_SRC_NO_CHECK_BUCKET: "true"
+      # dst: backup bucket only, Object Read & Write.
+      RCLONE_CONFIG_DST_TYPE: s3
+      RCLONE_CONFIG_DST_PROVIDER: Cloudflare
+      RCLONE_CONFIG_DST_REGION: auto
+      RCLONE_CONFIG_DST_ACCESS_KEY_ID: ${{ secrets.R2_DST_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_DST_SECRET_ACCESS_KEY: ${{ secrets.R2_DST_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_DST_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      RCLONE_CONFIG_DST_NO_CHECK_BUCKET: "true"
+      SRC_BUCKET: ${{ secrets.R2_SRC_BUCKET }}
+      DST_BUCKET: ${{ secrets.R2_DST_BUCKET }}
+    steps:
+      # PGDG client 18, matching the server major. The signing key is checked
+      # against PGDG's published fingerprint before apt is told to trust it.
+      - name: Install PostgreSQL 18 client
+        id: pgclient
+        run: |
+          set -euo pipefail
+          KEY=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o "$KEY" https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          FPR=$(gpg --show-keys --with-colons "$KEY" | awk -F: '/^fpr/{print $10; exit}')
+          if [ "$FPR" != "B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8" ]; then
+            echo "::error::PGDG key fingerprint mismatch"
+            exit 1
+          fi
+          echo "deb [signed-by=$KEY] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-18
+          /usr/lib/postgresql/18/bin/pg_dump --version
+
+      # Runs even if the PostgreSQL install failed, so the photo mirror still can.
+      - name: Install rclone v1.76.1
+        id: rclone
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-linux-amd64.zip
+          echo "76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31  rclone-v1.76.1-linux-amd64.zip" | sha256sum -c -
+          unzip -q rclone-v1.76.1-linux-amd64.zip
+          install -D -m 0755 rclone-v1.76.1-linux-amd64/rclone "$HOME/.local/bin/rclone"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/rclone" version > rclone-version.txt
+          VERSION_LINE=$(sed -n 1p rclone-version.txt)
+          echo "$VERSION_LINE"
+          test "$VERSION_LINE" = "rclone v1.76.1"
+
+      # A pg_dump older than the server can fail or produce an unusable dump.
+      - name: Check server version
+        id: version
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          NUM=$(/usr/lib/postgresql/18/bin/psql "$BACKUP_DATABASE_URL" -Atc "SHOW server_version_num")
+          if ! [[ "$NUM" =~ ^[0-9]{6}$ ]]; then
+            echo "::error::Unexpected server_version_num format"
+            exit 1
+          fi
+          SERVER_MAJOR=$(( NUM / 10000 ))
+          echo "Server major version: $SERVER_MAJOR (client 18)"
+          if [ "$SERVER_MAJOR" -gt 18 ]; then
+            echo "::error::Server is PostgreSQL $SERVER_MAJOR; the backup client is 18. Update the workflow's client version."
+            exit 1
+          fi
+
+      - name: Dump, verify and upload the database
+        id: dump
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          TS=$(date -u +%Y%m%dT%H%M%SZ)
+          DUMP="$RUNNER_TEMP/hudsonfam.dump"
+          # Session, verification and rate-limit rows are live tokens and
+          # counters; keep them out of long-lived backups (schema still dumped).
+          /usr/lib/postgresql/18/bin/pg_dump --format=custom --no-owner --no-privileges \
+            --exclude-table-data='public.session' \
+            --exclude-table-data='public.verification' \
+            --exclude-table-data='public."rateLimit"' \
+            --dbname "$BACKUP_DATABASE_URL" \
+            --file "$DUMP"
+          /usr/lib/postgresql/18/bin/pg_restore --list "$DUMP" > /dev/null
+          rclone copyto "$DUMP" "dst:$DST_BUCKET/db/hudsonfam-$TS.dump"
+          rclone lsf --files-only "dst:$DST_BUCKET/db/" | grep -Fx "hudsonfam-$TS.dump" > /dev/null
+          SIZE=$(stat -c %s "$DUMP")
+          {
+            echo "### Database dump"
+            echo ""
+            echo "- File: \`db/hudsonfam-$TS.dump\`"
+            echo "- Size: $(numfmt --to=iec-i --suffix=B "$SIZE") ($SIZE bytes)"
+            echo "- Archive check: pg_restore --list passed"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Only after a verified upload. Names carry a fixed-width UTC timestamp,
+      # so a byte-order sort is chronological; everything but the newest 30 goes.
+      - name: Prune dumps to the newest 30
+        if: ${{ steps.dump.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          rclone lsf --files-only "dst:$DST_BUCKET/db/" \
+            | grep -E '^hudsonfam-[0-9]{8}T[0-9]{6}Z\.dump$' \
+            | LC_ALL=C sort \
+            | head -n -30 \
+            | while IFS= read -r f; do
+                rclone deletefile "dst:$DST_BUCKET/db/$f"
+              done
+          KEPT=$(rclone lsf --files-only "dst:$DST_BUCKET/db/" | grep -cE '^hudsonfam-[0-9]{8}T[0-9]{6}Z\.dump$')
+          echo "- Dumps kept: $KEPT (newest 30 retained)" >> "$GITHUB_STEP_SUMMARY"
+
+      # Add-only mirror: copies new and changed objects, never removes any.
+      - name: Mirror photos to the backup bucket
+        if: ${{ !cancelled() && steps.rclone.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          rclone copy "src:$SRC_BUCKET" "dst:$DST_BUCKET/r2" --checksum --transfers 8 --fast-list
+          rclone size "dst:$DST_BUCKET/r2" --json --fast-list > "$RUNNER_TEMP/r2-size.json"
+          COUNT=$(jq -r '.count' "$RUNNER_TEMP/r2-size.json")
+          BYTES=$(jq -r '.bytes' "$RUNNER_TEMP/r2-size.json")
+          {
+            echo "### Photo mirror"
+            echo ""
+            echo "- Objects in backup r2/: $COUNT"
+            echo "- Size: $(numfmt --to=iec-i --suffix=B "$BYTES") ($BYTES bytes)"
+          } >> "$GITHUB_STEP_SUMMARY"
