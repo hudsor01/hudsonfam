@@ -541,7 +541,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 46-06-PLAN.md — @types/node 26.6.12 + engines.node 26.x + parity test; branch push, Vercel preview (Node 26, Vercel Bun), owner members-table UAT
+- [x] 46-06-PLAN.md — @types/node 26.6.12 + engines.node 26.x + parity test; branch push, Vercel preview (Node 26, Vercel Bun), owner members-table UAT
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -618,7 +618,7 @@ Plans:
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
-| 46. Remaining Dependency Targets | 5/9 | In Progress|  |
+| 46. Remaining Dependency Targets | 6/9 | In Progress|  |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |

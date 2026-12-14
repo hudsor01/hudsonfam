@@ -45,7 +45,7 @@
 - [x] **DEPS-09**: `msw` 3.0.10 is landed and the handlers are migrated. _(audit DEP-04)_
 - [x] **DEPS-10**: `@testing-library/jest-dom` 8.0.0 is landed and the test setup is migrated. _(audit DEP-04)_
 - [x] **DEPS-11**: `happy-dom` 21.0.4 is landed. _(audit DEP-04)_
-- [ ] **DEPS-12**: `@types/node` 26.6.12 is landed, and the Vercel project's Node runtime major matches it. _(audit DEP-04)_
+- [x] **DEPS-12**: `@types/node` 26.6.12 is landed, and the Vercel project's Node runtime major matches it. _(audit DEP-04)_
 - [ ] **DEPS-13**: `eslint` 10.17.0 is landed if every plugin `eslint-config-next` depends on supports it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 9.39.4 for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_
 - [ ] **DEPS-14**: `typescript` 7.0.2 is landed if `eslint-config-next` and `typescript-eslint` peer ranges allow it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 6.0.x for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_
 - [x] **DEPS-15**: The unused `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed (removing `motion` stands in for its 15.0.1 target, by owner decision), and the phantom `dotenv` import is declared. _(audit DEP-05)_
@@ -151,7 +151,7 @@ Deferred — tracked, not in this milestone.
 | DEPS-09 | Phase 46 | Complete |
 | DEPS-10 | Phase 46 | Complete |
 | DEPS-11 | Phase 46 | Complete |
-| DEPS-12 | Phase 46 | Pending |
+| DEPS-12 | Phase 46 | Complete |
 | DEPS-13 | Phase 46 | Pending |
 | DEPS-14 | Phase 46 | Pending |
 | DEPS-15 | Phase 46 | Complete |

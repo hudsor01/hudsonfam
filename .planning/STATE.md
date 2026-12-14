@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T00:19:07.527Z"
+last_updated: "2026-12-14T01:34:40.388Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 9
   completed_phases: 5
   total_plans: 71
-  completed_plans: 67
+  completed_plans: 68
   percent: 56
 ---
 
@@ -25,7 +25,7 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 46 (remaining-dependency-targets) — EXECUTING
-Plan: 6 of 9
+Plan: 7 of 9
 Status: Ready to execute
 Last activity: 2026-12-14
 
@@ -54,6 +54,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | future | FUTURE-03: Remaining recipe back-matter (Menu Making, Menus section ~100, Table Service) | post-v5.0 |
 | future | FUTURE-04: Recipe full-text search (ingredients/steps) | post-v4.0 |
 | ops | Owner: clean up Vercel `R2_ENDPOINT` env var (drop `/hudsonfam-photos` suffix) | optional — code guard already active |
+| ops | Owner: set Vercel project Node.js Version 24.x -> 26.x (engines.node 26.x already overrides it; builds warn) | optional (46-06) |
 | tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
 | security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
 | tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | drop in a later migration |
@@ -108,6 +109,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 42-09: page-title double suffix fixed (2b85653, owner-approved PR B scope): album, my-menu, recipes titles no longer carry the site name; page-titles.test.ts guards child route titles
 - 42-09: DEPS-03 stays Pending until the 42-10 schema step and preview sign-in verification land
 - 45 (owner, 2026-12-12): no `.env.example`. The project is private, so no env template is kept. Env var names live in CLAUDE.md "Environment Variables" and boot validation in `src/lib/env.ts`; values only in `.env.local` and Vercel. Plans must not add or update a template file.
+- 46-06: engines.node 26.x overrides the Vercel project Node setting (still 24.x); preview 7d44682 built on Node 26. Claude changed nothing on Vercel; the owner may set the project to 26.x to drop the build warning
+- 46-06: Vercel installs with its own bun 1.3.14 and accepts the bun 1.4.5 lockfile (892 packages, no errors); no vercel.json installCommand needed
 
 ## Blockers
 
