@@ -13,9 +13,10 @@
  * Dry run by default: downloads each source and builds the thumbnail in
  * memory, writes nothing.
  *
- * Note: /api/images thumbnail responses are cached immutable for 1 year, so
- * browsers/CDN may keep serving old 400px copies until cache expiry or a
- * Vercel cache purge; cache headers are Phase 44's.
+ * Note: published /api/images responses are cached for 5 minutes in the
+ * browser and 55 minutes on the Vercel CDN, never immutable (see
+ * src/lib/image-cache.ts), so a regenerated thumbnail is served everywhere
+ * within about an hour without a cache purge.
  */
 
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";

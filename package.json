@@ -13,11 +13,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
-    "seed:content": "bun prisma/seed-content.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify:roundtrip": "bun run scripts/round-trip-verify.ts",
-    "verify:db": "bun run scripts/verify-db-state.ts"
+    "verify:roundtrip": "bun run scripts/round-trip-verify.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1189.0",

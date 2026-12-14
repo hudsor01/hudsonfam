@@ -100,47 +100,11 @@ describe('Bug Fix Verification', () => {
     }
   });
 
-  // Bug 1: Photo URLs should be direct CDN URLs (not /api/images/ route)
-  it('photo seed data uses direct Unsplash CDN URLs, not /api/images/ paths', async () => {
-    const seedFile = await fs.readFile(
-      path.join(process.cwd(), 'prisma', 'seed-content.ts'),
-      'utf-8'
-    );
-    // Extract all originalPath and thumbnailPath URLs
-    const urlMatches = seedFile.match(/(?:originalPath|thumbnailPath):\s*"([^"]+)"/g) || [];
-    expect(urlMatches.length).toBeGreaterThan(0);
-
-    for (const match of urlMatches) {
-      expect(match).not.toContain('/api/images/');
-      expect(match).toContain('images.unsplash.com');
-    }
-  });
-
   it('image route gates visibility on published, not album membership', async () => {
     const route = await fs.readFile(
       path.join(process.cwd(), 'src', 'app', 'api', 'images', '[...path]', 'route.ts'), 'utf-8');
     expect(route).toMatch(/requiresAuth\s*=\s*!photo\.published/);
     expect(route).not.toMatch(/requiresAuth\s*=\s*!photo\.albumId/);
-  });
-
-  // Bug 6: All Unsplash URLs in seed/memorial are valid format
-  it('all seed photo URLs are valid Unsplash CDN format', async () => {
-    const seedFile = await fs.readFile(
-      path.join(process.cwd(), 'prisma', 'seed-content.ts'),
-      'utf-8'
-    );
-    const urlRegex = /https:\/\/images\.unsplash\.com\/photo-[a-zA-Z0-9-]+\?[^"]+/g;
-    const urls = seedFile.match(urlRegex) || [];
-    expect(urls.length).toBeGreaterThan(0);
-
-    for (const url of urls) {
-      // Validate URL format
-      expect(() => new URL(url)).not.toThrow();
-      // Should have query params for sizing
-      const parsed = new URL(url);
-      expect(parsed.hostname).toBe('images.unsplash.com');
-      expect(parsed.searchParams.has('w')).toBe(true);
-    }
   });
 
   it('memorial uses the DB hero photo and has no stock images, gallery, video, or memory form', async () => {
