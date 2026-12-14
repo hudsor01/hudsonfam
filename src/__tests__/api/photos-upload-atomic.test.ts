@@ -1,10 +1,20 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
 
-const { getSessionMock, processImageMock, deleteImageFilesMock } = vi.hoisted(() => ({
-  getSessionMock: vi.fn(),
-  processImageMock: vi.fn(),
-  deleteImageFilesMock: vi.fn(),
+const { getSessionMock, processImageMock, deleteImageFilesMock, revalidateTagMock, updateTagMock } =
+  vi.hoisted(() => ({
+    getSessionMock: vi.fn(),
+    processImageMock: vi.fn(),
+    deleteImageFilesMock: vi.fn(),
+    revalidateTagMock: vi.fn(),
+    updateTagMock: vi.fn(),
+  }));
+
+// DATA-08: spy on cache invalidation (the real revalidateTag needs a request store).
+vi.mock('next/cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/cache')>()),
+  revalidateTag: revalidateTagMock,
+  updateTag: updateTagMock,
 }));
 
 vi.mock('@/lib/auth', () => ({
@@ -49,6 +59,8 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
 
   beforeEach(() => {
     errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    revalidateTagMock.mockReset();
+    updateTagMock.mockReset();
     getSessionMock.mockReset();
     getSessionMock.mockResolvedValue({
       user: { id: 'owner-1', role: 'owner', banned: false },
@@ -245,5 +257,106 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: UPLOAD_COPY.server });
     expect(prismaMock.photo.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/photos public cache invalidation (DATA-08)', () => {
+  const PUBLIC_PHOTOS_TAG = 'public-photos';
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+
+  function rawRequest(bytes: Uint8Array<ArrayBuffer>, collectionId?: string): NextRequest {
+    const fd = new FormData();
+    fd.set('file', new File([bytes], 'a.jpg', { type: 'image/jpeg' }));
+    if (collectionId) fd.set('collectionId', collectionId);
+    return { headers: new Headers(), formData: async () => fd } as unknown as NextRequest;
+  }
+
+  beforeEach(() => {
+    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    revalidateTagMock.mockReset();
+    updateTagMock.mockReset();
+    getSessionMock.mockReset();
+    getSessionMock.mockResolvedValue({
+      user: { id: 'owner-1', role: 'owner', banned: false },
+      session: { id: 'sess-1' },
+    });
+    processImageMock.mockReset();
+    processImageMock.mockResolvedValue(META);
+    deleteImageFilesMock.mockReset();
+    deleteImageFilesMock.mockResolvedValue(undefined);
+    prismaMock.collection.findUnique.mockReset();
+    prismaMock.$transaction.mockReset();
+    passthroughTransaction();
+    prismaMock.$queryRaw.mockReset();
+    prismaMock.$queryRaw.mockResolvedValue([]);
+    prismaMock.collectionPhoto.aggregate.mockReset();
+    prismaMock.collectionPhoto.aggregate.mockResolvedValue({ _max: { sortOrder: null } });
+    prismaMock.collectionPhoto.count.mockReset();
+    prismaMock.photo.count.mockReset();
+    prismaMock.photo.count.mockResolvedValue(0);
+    prismaMock.photo.create.mockReset();
+    prismaMock.photo.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
+      ...data,
+      createdAt: new Date('2026-12-07T00:00:00Z'),
+    }));
+  });
+
+  afterEach(() => {
+    errorSpy.mockRestore();
+  });
+
+  it('expires the tag with revalidateTag(tag, { expire: 0 }) after a successful create', async () => {
+    const res = await POST(request());
+
+    expect(res.status).toBe(201);
+    expect(revalidateTagMock).toHaveBeenCalledTimes(1);
+    expect(revalidateTagMock).toHaveBeenCalledWith(PUBLIC_PHOTOS_TAG, { expire: 0 });
+    // Route handlers cannot use updateTag (it throws outside a Server Action).
+    expect(updateTagMock).not.toHaveBeenCalled();
+    const [created] = prismaMock.photo.create.mock.invocationCallOrder;
+    const [expired] = revalidateTagMock.mock.invocationCallOrder;
+    expect(created).toBeLessThan(expired);
+  });
+
+  it('does not invalidate on 401 (no session)', async () => {
+    getSessionMock.mockResolvedValue(null);
+
+    const res = await POST(request());
+
+    expect(res.status).toBe(401);
+    expect(revalidateTagMock).not.toHaveBeenCalled();
+  });
+
+  it('does not invalidate on 409 (Featured full)', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue({
+      id: 'featured-1',
+      kind: 'surface',
+      slug: 'featured',
+      createdById: null,
+    });
+    prismaMock.collectionPhoto.count.mockResolvedValue(9);
+
+    const res = await POST(request('featured-1'));
+
+    expect(res.status).toBe(409);
+    expect(prismaMock.photo.create).not.toHaveBeenCalled();
+    expect(revalidateTagMock).not.toHaveBeenCalled();
+  });
+
+  it('does not invalidate when the file is not a supported image (400 unreadable)', async () => {
+    const res = await POST(rawRequest(new Uint8Array([0x25, 0x50, 0x44, 0x46])));
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.photo.create).not.toHaveBeenCalled();
+    expect(revalidateTagMock).not.toHaveBeenCalled();
+  });
+
+  it('does not invalidate when the DB write fails (500, R2 compensated)', async () => {
+    prismaMock.photo.create.mockRejectedValue(new Error('db down'));
+
+    const res = await POST(request());
+
+    expect(res.status).toBe(500);
+    expect(revalidateTagMock).not.toHaveBeenCalled();
   });
 });

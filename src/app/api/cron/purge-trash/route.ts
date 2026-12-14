@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import { purgeExpiredTrash } from "@/lib/trash";
 import { NO_STORE_HEADERS } from "@/lib/image-cache";
 
@@ -38,6 +40,9 @@ export async function GET(request: NextRequest) {
 
   const { purged, failed, remaining } = await purgeExpiredTrash();
   console.info("purge-trash", { purged, failed, remaining });
+
+  // DATA-08: route handlers cannot use updateTag; expire immediately.
+  if (purged > 0) revalidateTag(PUBLIC_PHOTOS_TAG, { expire: 0 });
 
   return NextResponse.json({ purged, failed, remaining }, { headers: NO_STORE_HEADERS });
 }

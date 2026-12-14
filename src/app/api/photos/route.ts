@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import {
   getSession,
   isBannedSession,
@@ -303,6 +305,10 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
+
+  // DATA-08: a route handler cannot use updateTag; expire: 0 means the next
+  // public read refetches instead of serving the pre-upload entry.
+  revalidateTag(PUBLIC_PHOTOS_TAG, { expire: 0 });
 
   return NextResponse.json(
     {

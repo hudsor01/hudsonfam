@@ -9,6 +9,15 @@ import path from 'node:path';
 import { NextRequest } from 'next/server';
 
 const mockPurgeExpiredTrash = vi.fn();
+const mockRevalidateTag = vi.fn();
+const mockUpdateTag = vi.fn();
+
+// DATA-08: spy on cache invalidation (the real revalidateTag needs a request store).
+vi.mock('next/cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/cache')>()),
+  revalidateTag: (...args: unknown[]) => mockRevalidateTag(...args),
+  updateTag: (...args: unknown[]) => mockUpdateTag(...args),
+}));
 
 vi.mock('@/lib/trash', () => ({
   purgeExpiredTrash: (...args: unknown[]) => mockPurgeExpiredTrash(...args),
@@ -31,6 +40,7 @@ async function expectUnauthorized(res: Response) {
   expect(res.headers.get('Cache-Control')).toContain('no-store');
   expect(await res.json()).toEqual({ error: 'Unauthorized' });
   expect(mockPurgeExpiredTrash).not.toHaveBeenCalled();
+  expect(mockRevalidateTag).not.toHaveBeenCalled();
 }
 
 const ORIGINAL = process.env.CRON_SECRET;
@@ -103,6 +113,22 @@ describe('GET /api/cron/purge-trash with CRON_SECRET set', () => {
     const res = await route.GET(new NextRequest(`${URL}?olderThan=2000-01-01&limit=100000`, { headers }));
     expect(res.status).toBe(200);
     expect(mockPurgeExpiredTrash).toHaveBeenCalledWith();
+  });
+
+  it('expires the public photo cache with revalidateTag(tag, { expire: 0 }) when photos were purged (DATA-08)', async () => {
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    expect(res.status).toBe(200);
+    expect(mockRevalidateTag).toHaveBeenCalledTimes(1);
+    expect(mockRevalidateTag).toHaveBeenCalledWith('public-photos', { expire: 0 });
+    // Route handlers cannot use updateTag (it throws outside a Server Action).
+    expect(mockUpdateTag).not.toHaveBeenCalled();
+  });
+
+  it('leaves the cache alone when nothing was purged', async () => {
+    mockPurgeExpiredTrash.mockResolvedValue({ purged: 0, failed: 0, remaining: 0 });
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    expect(res.status).toBe(200);
+    expect(mockRevalidateTag).not.toHaveBeenCalled();
   });
 
   it('logs the counts and never the secret or the header', async () => {
