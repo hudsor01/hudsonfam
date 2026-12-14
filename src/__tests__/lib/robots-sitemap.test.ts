@@ -37,11 +37,14 @@ describe('sitemap', () => {
     vi.clearAllMocks();
   });
 
-  it('queries only albums with at least one published photo (D-02)', async () => {
+  it('queries only albums with at least one published, non-trashed photo (D-02, D-06)', async () => {
     prismaMock.collection.findMany.mockResolvedValue([]);
     await sitemap();
     expect(prismaMock.collection.findMany).toHaveBeenCalledWith({
-      where: { kind: 'album', photos: { some: { photo: { published: true } } } },
+      where: {
+        kind: 'album',
+        photos: { some: { photo: { published: true, deletedAt: null } } },
+      },
       select: { slug: true, createdAt: true },
     });
   });

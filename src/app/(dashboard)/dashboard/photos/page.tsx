@@ -6,6 +6,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { deletePhoto } from "@/lib/dashboard-actions";
 import { requireRole } from "@/lib/session";
+import { NOT_DELETED } from "@/lib/soft-delete";
 import {
   actorFromSession,
   canAddPhotoToCollection,
@@ -20,13 +21,14 @@ export default async function PhotosPage() {
   const canDelete = canDeletePhoto(actor);
   const [photos, totalPhotos, collections] = await Promise.all([
     prisma.photo.findMany({
-      orderBy: { createdAt: "desc" },
+      where: NOT_DELETED,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       include: {
         collections: { select: { collectionId: true } },
       },
       take: 60,
     }),
-    prisma.photo.count(),
+    prisma.photo.count({ where: NOT_DELETED }),
     prisma.collection.findMany({
       orderBy: { title: "asc" },
       select: { id: true, title: true, kind: true, createdById: true },

@@ -3,6 +3,7 @@ import Image from "next/image";
 import prisma from "@/lib/prisma";
 import { connection } from "next/server";
 import { requireRole } from "@/lib/session";
+import { NOT_DELETED } from "@/lib/soft-delete";
 import { Card } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { CollapsibleCard } from "@/components/dashboard/collapsible-card";
@@ -12,11 +13,12 @@ export default async function DashboardPage() {
   // AUTHZ-07: own check; the layout's check runs inside Suspense, concurrently with this page.
   await requireRole(["owner", "admin", "member"]);
   const [photoCount, collectionCount] = await Promise.all([
-    prisma.photo.count(),
+    prisma.photo.count({ where: NOT_DELETED }),
     prisma.collection.count({ where: { kind: "album" } }),
   ]);
 
   const recentPhotos = await prisma.photo.findMany({
+    where: NOT_DELETED,
     orderBy: { createdAt: "desc" },
     take: 4,
     select: {

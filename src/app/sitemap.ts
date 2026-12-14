@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getPublishedRecipes } from "@/lib/recipes";
 import prisma from "@/lib/prisma";
 import { SITE_URL } from "@/lib/site";
+import { PUBLIC_PHOTO } from "@/lib/soft-delete";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Static pages
@@ -42,12 +43,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   // Photo collections (kind:"album"). D-01/D-02: albums are indexable, but only
-  // those with at least one published photo are listed (/photos itself lists
-  // every album per D-15).
+  // those with at least one published, non-trashed photo are listed (/photos
+  // itself lists every album per D-15; trashed photos are hidden per D-06).
   let albumPages: MetadataRoute.Sitemap = [];
   try {
     const collections = await prisma.collection.findMany({
-      where: { kind: "album", photos: { some: { photo: { published: true } } } },
+      where: { kind: "album", photos: { some: { photo: PUBLIC_PHOTO } } },
       select: { slug: true, createdAt: true },
     });
     albumPages = collections.map((collection) => ({
