@@ -627,7 +627,7 @@ Plans:
 
 **Wave 14** *(blocked on Wave 13 completion)*
 
-- [ ] 47-14-PLAN.md — Final gate, live pre-check, apply M1 soft-delete migration on owner go
+- [x] 47-14-PLAN.md — Final gate, live pre-check, apply M1 soft-delete migration on owner go
 
 **Wave 15** *(blocked on Wave 14 completion)*
 
@@ -703,6 +703,6 @@ Plans:
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
-| 47. Correctness & Data Integrity | 13/21 | In Progress|  |
+| 47. Correctness & Data Integrity | 14/21 | In Progress|  |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
