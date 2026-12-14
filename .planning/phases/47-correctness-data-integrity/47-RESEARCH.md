@@ -784,3 +784,20 @@ Note: two fetched Neon documentation pages contained text addressed to AI assist
 
 **Research date:** 2026-12-14
 **Valid until:** 2026-12-21 for the `@vercel/functions` version/age facts (fast-moving); 30 days for the rest
+
+## Live Pre-check Results (Neon production, SELECT-only, 2026-12-14)
+
+Run by the orchestrator via the Neon MCP (project restless-glade-75250160, default branch). Replaces the `[ASSUMED]` live-DB facts above.
+
+| Check | Result | Planning impact |
+|---|---|---|
+| `user.role` values | `owner` ×1 (single user) | Enum cast is safe; no normalising UPDATE needed |
+| `Collection.kind` values | `album` ×3, `surface` ×2 | Enum cast is safe |
+| `InviteToken.role` values | `member` ×2 | Enum cast is safe |
+| Orphan `Photo.uploadedById` | 0 | Restrict FK applies cleanly |
+| Orphan `Collection.createdById` | 0 | SetNull FK applies cleanly |
+| Orphan `InviteToken.createdBy` | 0 | SetNull FK applies cleanly |
+| Orphan `InviteToken.usedById` | **2** | Must be set NULL in migration B before the FK (owner-confirmed data fix) |
+| Surface collections | `memorial` and `featured` exist with UUID ids, kind `surface` | Seed `ON CONFLICT ("slug") DO NOTHING` is a no-op in prod; fresh branches get `surface-memorial`/`surface-featured` ids — code must look surfaces up by slug, never by id |
+| Duplicate `(collectionId, sortOrder)` groups | **2** | Existing collisions need a one-time renumber (row_number per collection ordered by sortOrder, id) — owner-confirmed data fix |
+| Photos total | 19 | Pagination tests must cover >1 page with fixtures, not prod data |
