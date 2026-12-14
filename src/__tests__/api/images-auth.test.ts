@@ -191,3 +191,94 @@ describe('cache headers (SEC-02)', () => {
     spy.mockRestore();
   });
 });
+
+describe('trashed photos (DATA-06 / D-18)', () => {
+  const trashedAt = new Date('2026-12-01T00:00:00.000Z');
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.session.deleteMany.mockResolvedValue({ count: 1 });
+    mockSend.mockImplementation(async () => ({ Body: body(), ContentType: 'image/webp' }));
+  });
+
+  it('looks up deletedAt with the photo', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue(null);
+    await call('p1');
+    expect(prismaMock.photo.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ select: expect.objectContaining({ deletedAt: true }) }),
+    );
+  });
+
+  it.each([true, false])('is a no-store 404 with no session (published %s), with no R2 call', async (published) => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published, originalPath: null, deletedAt: trashedAt } as never);
+    mockGetSession.mockResolvedValue(null);
+
+    const res = await call('p1');
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(res.headers.get('Location')).toBeNull();
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['member', true],
+    ['member', false],
+    ['admin', true],
+    ['admin', false],
+  ])('is a no-store 404 for a session with role %s (published %s), with no R2 call', async (role, published) => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published, originalPath: null, deletedAt: trashedAt } as never);
+    mockGetSession.mockResolvedValue(makeSession({ role }));
+
+    const res = await call('p1');
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('is a no-store 404 for a banned owner session (treated as no session)', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: true, originalPath: null, deletedAt: trashedAt } as never);
+    mockGetSession.mockResolvedValue(makeSession({ role: 'owner', banned: true }));
+
+    const res = await call('p1');
+
+    expect(res.status).toBe(404);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('streams to an owner session as private, no-store, noindex (published %s)', async (published) => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published, originalPath: null, deletedAt: trashedAt } as never);
+    mockGetSession.mockResolvedValue(makeSession({ role: 'owner' }));
+
+    const res = await call('p1', 'thumbnail');
+
+    expect(res.status).toBe(200);
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(res.headers.get('Vercel-CDN-Cache-Control')).toBeNull();
+    expect(res.headers.get('CDN-Cache-Control')).toBeNull();
+  });
+
+  it('keeps a live published photo public and session-free (deletedAt null)', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: true, originalPath: null, deletedAt: null } as never);
+
+    const res = await call('p1');
+
+    expect(res.status).toBe(200);
+    expect(mockGetSession).not.toHaveBeenCalled();
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
+  });
+
+  it('keeps a live unpublished photo behind any active session (deletedAt null)', async () => {
+    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: false, originalPath: null, deletedAt: null } as never);
+    mockGetSession.mockResolvedValue(makeSession({ role: 'member' }));
+
+    const res = await call('p1');
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+});
