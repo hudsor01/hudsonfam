@@ -40,6 +40,10 @@ const NOT_FOUND = { ok: false, error: 'NOT_FOUND' };
 function expectTrashRevalidated() {
   expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/photos');
   expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/photos/trash');
+  // DATA-08: the cached public photo readers are expired with read-your-own-writes.
+  expect(mockUpdateTag).toHaveBeenCalledTimes(1);
+  expect(mockUpdateTag).toHaveBeenCalledWith('public-photos');
+  expect(mockRevalidateTag).not.toHaveBeenCalled();
 }
 
 describe('trash-actions', () => {
@@ -73,6 +77,7 @@ describe('trash-actions', () => {
       expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
       expect(mockPurgePhotos).not.toHaveBeenCalled();
       expect(mockRevalidatePath).not.toHaveBeenCalled();
+      expect(mockUpdateTag).not.toHaveBeenCalled();
     });
   });
 
@@ -98,11 +103,13 @@ describe('trash-actions', () => {
       prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
       expect(await restorePhoto('p1')).toEqual(NOT_FOUND);
       expect(mockRevalidatePath).not.toHaveBeenCalled();
+      expect(mockUpdateTag).not.toHaveBeenCalled();
     });
 
     it.each(['', 'x'.repeat(65), 42, null])('rejects an invalid id (%s) with no Prisma call', async (id) => {
       expect(await restorePhoto(id as string)).toEqual(INVALID_INPUT);
       expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
+      expect(mockUpdateTag).not.toHaveBeenCalled();
     });
   });
 
@@ -117,18 +124,21 @@ describe('trash-actions', () => {
     it('is still ok when the row is gone but R2 cleanup failed (logged by the helper)', async () => {
       mockPurgePhotos.mockResolvedValue({ purged: 1, failed: 1, remaining: 0 });
       expect(await purgePhoto('p1')).toEqual({ ok: true });
+      expect(mockUpdateTag).toHaveBeenCalledWith('public-photos');
     });
 
     it('returns NOT_FOUND for a missing or non-trashed photo', async () => {
       mockPurgePhotos.mockResolvedValue({ purged: 0, failed: 0, remaining: 0 });
       expect(await purgePhoto('p1')).toEqual(NOT_FOUND);
       expect(mockRevalidatePath).not.toHaveBeenCalled();
+      expect(mockUpdateTag).not.toHaveBeenCalled();
     });
 
     it.each(['', 'x'.repeat(65), undefined])('rejects an invalid id (%s) without purging', async (id) => {
       expect(await purgePhoto(id as string)).toEqual(INVALID_INPUT);
       expect(mockPurgePhotos).not.toHaveBeenCalled();
       expect(prismaMock.photo.deleteMany).not.toHaveBeenCalled();
+      expect(mockUpdateTag).not.toHaveBeenCalled();
     });
   });
 
@@ -144,6 +154,7 @@ describe('trash-actions', () => {
     it('is ok with zero purged when the Trash is already empty', async () => {
       mockPurgePhotos.mockResolvedValue({ purged: 0, failed: 0, remaining: 0 });
       expect(await emptyTrash()).toEqual({ ok: true, purged: 0, remaining: 0 });
+      expectTrashRevalidated();
     });
   });
 });

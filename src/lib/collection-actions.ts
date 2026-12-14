@@ -1,7 +1,8 @@
 "use server";
 
 import prisma from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import { requireRole } from "@/lib/session";
 import { FEATURED_SLUG, FEATURED_MAX } from "@/lib/featured";
 import {
@@ -41,7 +42,10 @@ const EDIT_ROLES = ["owner", "admin", "member"];
 // DATA-03: bounded retry for a slug lost to a concurrent create (P2002).
 const SLUG_ATTEMPTS = 10;
 
+// DATA-08: every caller is a server action, so updateTag expires the cached
+// public photo readers with read-your-own-writes semantics.
 async function revalidateSurfaces() {
+  updateTag(PUBLIC_PHOTOS_TAG);
   revalidatePath("/photos");
   revalidatePath("/richard-hudson-sr");
   revalidatePath("/");

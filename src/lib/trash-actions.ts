@@ -2,7 +2,8 @@
 
 import { requireRole } from "@/lib/session";
 import prisma from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import { actionOk, actionError } from "@/lib/action-result";
 import type { ActionResult } from "@/lib/action-result";
 import { idSchema } from "@/lib/schemas";
@@ -34,6 +35,7 @@ export async function restorePhoto(id: string): Promise<ActionResult> {
   });
   if (count === 0) return actionError("NOT_FOUND");
 
+  updateTag(PUBLIC_PHOTOS_TAG); // DATA-08: restored photo is public again
   revalidateTrash();
   return actionOk();
 }
@@ -50,6 +52,7 @@ export async function purgePhoto(id: string): Promise<ActionResult> {
   const { purged, failed } = await purgePhotos({ ids: [id] });
   if (purged === 0 && failed === 0) return actionError("NOT_FOUND");
 
+  updateTag(PUBLIC_PHOTOS_TAG); // DATA-08
   revalidateTrash();
   return actionOk();
 }
@@ -63,6 +66,7 @@ export async function emptyTrash(): Promise<ActionResult<{ purged: number; remai
 
   const { purged, remaining } = await purgePhotos({});
 
+  updateTag(PUBLIC_PHOTOS_TAG); // DATA-08
   revalidateTrash();
   return actionOk({ purged, remaining });
 }

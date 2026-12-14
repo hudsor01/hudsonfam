@@ -1718,3 +1718,154 @@ describe('createCollection — slug rules (DATA-03)', () => {
     expect(prismaMock.collection.create).not.toHaveBeenCalled();
   });
 });
+
+// ============================================================
+// DATA-08: every collection action expires the cached public photo readers
+// (updateTag via revalidateSurfaces) on success, never on an early error return.
+// ============================================================
+
+describe('public photo cache invalidation (DATA-08)', () => {
+  const PUBLIC_PHOTOS_TAG = 'public-photos';
+
+  type Case = {
+    name: string;
+    arrange: () => void;
+    succeed: () => Promise<unknown>;
+    fail: () => Promise<unknown>;
+    failure: unknown;
+  };
+
+  const cases: Case[] = [
+    {
+      name: 'addPhotoToCollection',
+      arrange: () => {
+        passthroughTransaction();
+        prismaMock.$queryRaw.mockResolvedValue([]);
+        prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+        prismaMock.photo.findUnique.mockResolvedValue(livePhoto('user-1'));
+        prismaMock.collectionPhoto.aggregate.mockResolvedValue(maxSortOrder(null));
+        prismaMock.collectionPhoto.deleteMany.mockResolvedValue({ count: 0 });
+        prismaMock.collectionPhoto.create.mockResolvedValue({});
+        prismaMock.photo.update.mockResolvedValue({});
+      },
+      succeed: () => addPhotoToCollection('col1', 'p1'),
+      fail: () => {
+        prismaMock.photo.findUnique.mockResolvedValue(trashedPhoto('user-1'));
+        return addPhotoToCollection('col1', 'p1');
+      },
+      failure: NOT_FOUND,
+    },
+    {
+      name: 'removePhotoFromCollection',
+      arrange: () => {
+        prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+        prismaMock.collectionPhoto.delete.mockResolvedValue({});
+      },
+      succeed: () => removePhotoFromCollection('col1', 'p1'),
+      fail: () => {
+        prismaMock.collection.findUnique.mockResolvedValue(null);
+        return removePhotoFromCollection('col1', 'p1');
+      },
+      failure: NOT_FOUND,
+    },
+    {
+      name: 'reorderCollectionPhoto',
+      arrange: () => {
+        passthroughTransaction();
+        prismaMock.$queryRaw.mockResolvedValue([]);
+        prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+        prismaMock.collectionPhoto.count.mockResolvedValue(2);
+        prismaMock.collectionPhoto.findMany.mockResolvedValue([
+          { photoId: 'a', sortOrder: 0 },
+          { photoId: 'b', sortOrder: 1 },
+        ] as never);
+        prismaMock.collectionPhoto.update.mockResolvedValue({});
+      },
+      succeed: () => reorderCollectionPhoto('col1', ['b', 'a']),
+      fail: () => reorderCollectionPhoto('col1', ['a', 'a']),
+      failure: INVALID_INPUT,
+    },
+    {
+      name: 'setPhotoLayout',
+      arrange: () => {
+        prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+        prismaMock.collectionPhoto.update.mockResolvedValue({});
+      },
+      succeed: () => setPhotoLayout('col1', 'p1', 'feature'),
+      fail: () => setPhotoLayout('col1', 'p1', 'bogus'),
+      failure: INVALID_INPUT,
+    },
+    {
+      name: 'setPhotoPublished',
+      arrange: () => {
+        prismaMock.photo.updateMany.mockResolvedValue({ count: 1 });
+      },
+      succeed: () => setPhotoPublished('p1', false),
+      fail: () => {
+        prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
+        return setPhotoPublished('p1', false);
+      },
+      failure: NOT_FOUND,
+    },
+    {
+      name: 'createCollection',
+      arrange: () => {
+        prismaMock.collection.findMany.mockResolvedValue([]);
+        prismaMock.collection.create.mockResolvedValue({});
+      },
+      succeed: () => createCollection({ title: 'Lake Trip' }),
+      fail: () => createCollection({ title: '   ' }),
+      failure: { ok: false, error: 'TITLE_REQUIRED' },
+    },
+    {
+      name: 'updateCollection',
+      arrange: () => {
+        prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+        prismaMock.collection.update.mockResolvedValue({});
+      },
+      succeed: () => updateCollection('col1', { title: 'New Title' }),
+      fail: () => {
+        prismaMock.collection.findUnique.mockResolvedValue(null);
+        return updateCollection('col1', { title: 'New Title' });
+      },
+      failure: NOT_FOUND,
+    },
+    {
+      name: 'deleteCollection',
+      arrange: () => {
+        prismaMock.collection.findUnique.mockResolvedValue({ id: 'col1', kind: 'album' });
+        prismaMock.collection.delete.mockResolvedValue({});
+      },
+      succeed: () => deleteCollection('col1'),
+      fail: () => {
+        prismaMock.collection.findUnique.mockResolvedValue({ id: 'col1', kind: 'surface' });
+        return deleteCollection('col1');
+      },
+      failure: INVALID_INPUT,
+    },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRequireRole.mockResolvedValue(fakeSession);
+  });
+
+  it.each(cases)('$name calls updateTag("public-photos") once on success', async (c) => {
+    c.arrange();
+
+    expect(await c.succeed()).toEqual({ ok: true });
+
+    expect(mockUpdateTag).toHaveBeenCalledTimes(1);
+    expect(mockUpdateTag).toHaveBeenCalledWith(PUBLIC_PHOTOS_TAG);
+    expect(mockRevalidateTag).not.toHaveBeenCalled();
+  });
+
+  it.each(cases)('$name does not call updateTag on an early error return', async (c) => {
+    c.arrange();
+
+    expect(await c.fail()).toEqual(c.failure);
+
+    expect(mockUpdateTag).not.toHaveBeenCalled();
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+});

@@ -277,6 +277,25 @@ describe('dashboard-actions', () => {
       expect(mockRevalidatePath).toHaveBeenCalledTimes(3);
     });
 
+    it('expires the cached public photo readers with updateTag (DATA-08)', async () => {
+      expect(await deletePhoto('photo-1')).toEqual({ ok: true });
+
+      expect(mockUpdateTag).toHaveBeenCalledTimes(1);
+      expect(mockUpdateTag).toHaveBeenCalledWith('public-photos');
+      expect(mockRevalidateTag).not.toHaveBeenCalled();
+      // The tag is expired only after the soft delete is written.
+      expect(prismaMock.photo.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+        mockUpdateTag.mock.invocationCallOrder[0]
+      );
+    });
+
+    it('does not touch the cache on INVALID_INPUT', async () => {
+      expect(await deletePhoto('')).toEqual({ ok: false, error: 'INVALID_INPUT' });
+
+      expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
+      expect(mockUpdateTag).not.toHaveBeenCalled();
+    });
+
     it('returns NOT_FOUND when the photo is missing or already in the Trash (count 0)', async () => {
       prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
 
@@ -284,6 +303,7 @@ describe('dashboard-actions', () => {
 
       expect(mockDeleteImageFiles).not.toHaveBeenCalled();
       expect(mockRevalidatePath).not.toHaveBeenCalled();
+      expect(mockUpdateTag).not.toHaveBeenCalled();
     });
 
     it('propagates an unexpected DB failure', async () => {

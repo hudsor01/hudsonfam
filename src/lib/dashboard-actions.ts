@@ -2,7 +2,8 @@
 
 import { requireRole } from "@/lib/session";
 import prisma from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import { actionOk, actionError } from "@/lib/action-result";
 import type { ActionResult, ActionErrorCode } from "@/lib/action-result";
 import {
@@ -127,6 +128,7 @@ export async function deletePhoto(id: string): Promise<ActionResult> {
   });
   if (count === 0) return actionError("NOT_FOUND");
 
+  updateTag(PUBLIC_PHOTOS_TAG); // DATA-08: trashed photo leaves the public cache
   revalidatePath("/dashboard/photos");
   revalidatePath("/dashboard/photos/trash");
   revalidatePath("/photos");
