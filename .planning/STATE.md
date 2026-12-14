@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T20:00:00.000Z"
-last_activity: 2026-12-14 -- Completed 47-11 (public photo readers cached with 'use cache: remote' + PUBLIC_PHOTOS_TAG; every mutation invalidates; DATA-08 static guard)
+last_updated: "2026-12-14T20:15:00.000Z"
+last_activity: 2026-12-14 -- Completed 47-12 (@vercel/functions 3.13.0 owner-verified; pg Pool registered with attachDatabasePool, min 0 / idle 5 s; DATA-08 complete in code)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 82
+  completed_plans: 83
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-11 complete (11/21); next 47-12
+Plan: 47-12 complete (12/21); next 47-13
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-11 (`src/lib/cache-tags.ts` PUBLIC_PHOTOS_TAG `public-photos`. getFeaturedPhotos, getPublicUncollectedPhotos, getPublicAlbumCards, getPublicMemorialPhotos and internal readPublicAlbumBySlug open with `"use cache: remote"; cacheTag(PUBLIC_PHOTOS_TAG); cacheLife("hours");`; getPublicAlbumBySlug rejects slugs outside `/^[a-z0-9-]{1,80}$/` first; dashboard getUncollectedPhotos uncached. updateTag in revalidateSurfaces, deletePhoto, restorePhoto, purgePhoto, emptyTrash; `revalidateTag(tag, { expire: 0 })` in POST /api/photos after create and the purge cron when purged > 0. `cache-tags.test.ts` static guard. Deviations: memorial generateMetadata awaits connection() (else build-time DB read in prerender); vitest setup stubs revalidateTag. `next build` (hermetic clone, no .env*, CI placeholder) green, no cache-handler error; cross-instance check on the 47-19 preview). Resume file: `.planning/phases/47-correctness-data-integrity/47-11-SUMMARY.md`
+Last activity: 2026-12-14 -- Completed 47-12 (`@vercel/functions` 3.13.0 exact, installed after the owner's "approved" at 2026-12-14T20:06:14Z on the Task 1 registry evidence; 16 new lockfile names, all >= 48h, repository present, no install scripts, no advisories; `bun pm untrusted` 0. `src/lib/prisma.ts` builds its own pg Pool (max 10, min 0, idle 5 s, other options unchanged), calls `attachDatabasePool(pool)` and passes the Pool to PrismaPg; `prisma-pool.test.ts` guards it. Frozen install, typecheck, lint, 100 files / 1783 tests, hermetic `next build` green (7a51e9a)). Resume file: `.planning/phases/47-correctness-data-integrity/47-12-SUMMARY.md`
 
 ## What's Done
 
@@ -136,6 +136,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-09: permanent photo deletion goes only through `purgePhotos` in server-only `src/lib/trash.ts` (guarded `deleteMany` on `deletedAt: { not: null }` first, R2 `deleteImageFiles` only when count === 1, failures logged by id and counted, batch of 100, `remaining` returned). Trash actions (`restorePhoto`, `purgePhoto`, `emptyTrash`) are owner only. The cron route `GET /api/cron/purge-trash` authenticates `Bearer CRON_SECRET` with timingSafeEqual over SHA-256 digests and fails closed; `CRON_SECRET` is optional in env.ts. The image proxy serves a trashed photo only to an owner session with AUTH_IMAGE_HEADERS; everyone else gets a no-store 404 (45e4537, ae03fe1, d771842)
 - 47-10: the Trash UI (`/dashboard/photos/trash`, owner only, no sidebar entry) imports `restorePhoto`/`purgePhoto`/`emptyTrash` from `@/lib/trash-actions` directly and never removes a card optimistically: each card action runs in its own `useTransition` and calls `router.refresh()` inside it, so the pending state lasts until the refreshed list drops the card. Focus after removal goes from an index ref applied in `useEffect([items])`. Trash copy lives in pure `src/lib/trash-copy.ts`; the urgent days-left badge is `Badge variant="destructive"` (3 days or fewer). The Photos page queries the TRASHED count only for the owner (12a8aee, 7cdd0e9, 75f88cd)
 - 47-11: public photo readers are cached with `'use cache: remote'` + `cacheTag(PUBLIC_PHOTOS_TAG)` + `cacheLife("hours")` (one coarse tag `public-photos`, `src/lib/cache-tags.ts`); server actions invalidate with `updateTag` (only in `"use server"` modules), route handlers with `revalidateTag(tag, { expire: 0 })`, never the single-arg form. A generateMetadata that reads a cached reader on a dynamic page awaits `connection()` first (otherwise prerender runs the DB query at build time). `cache-tags.test.ts` enumerates every mutation and the Photo/Collection/CollectionPhoto writer modules; a new writer must be added there with its invalidation. Local `next build` runs in an APFS clone without `.env*` (87d5222, a64099c, 213b2b7)
+- 47-12: `@vercel/functions` is pinned exactly at 3.13.0 (not latest 4.0.0: Node >= 22, @vercel/oidc 6). Its real tree is 16 new names (@vercel/oidc 5.1.0 pulls @vercel/cli-exec -> execa 5 and @vercel/cli-config -> xdg-app-paths), all owner-approved ("approved", 2026-12-14T20:06:14Z). prisma.ts owns the pg Pool: `attachDatabasePool(pool)` then `new PrismaPg(pool, callbacks)`; min 0 and idleTimeoutMillis 5_000 so waitUntil does not pin functions. attachDatabasePool is a no-op without VERCEL_URL + VERCEL_REGION (7a51e9a)
 
 ## Blockers
 
