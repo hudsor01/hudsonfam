@@ -70,8 +70,11 @@ describe('unused dependencies removed (DEPS-15)', () => {
     }
   });
 
-  it('declares dotenv 17.x as a devDependency', () => {
-    expect(pkg.devDependencies?.dotenv).toMatch(/^\^17\.\d+\.\d+$/);
+  // Policy, not a literal: Renovate may bump the major or pin exactly.
+  it('declares dotenv (>= 17) as a devDependency', () => {
+    const m = /^[\^~]?(\d+)\.(\d+)\.(\d+)$/.exec(pkg.devDependencies?.dotenv ?? '');
+    expect(m).not.toBeNull();
+    expect(atLeast(m!.slice(1).map(Number), [17, 0, 0])).toBe(true);
   });
 });
 
