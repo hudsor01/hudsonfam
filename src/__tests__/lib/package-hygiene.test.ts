@@ -10,6 +10,7 @@ const pkg = JSON.parse(
   fs.readFileSync(path.resolve(ROOT, 'package.json'), 'utf8'),
 ) as {
   packageManager?: string;
+  engines?: { node?: string };
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   resolutions?: Record<string, string>;
@@ -71,5 +72,21 @@ describe('unused dependencies removed (DEPS-15)', () => {
 
   it('declares dotenv 17.x as a devDependency', () => {
     expect(pkg.devDependencies?.dotenv).toMatch(/^\^17\.\d+\.\d+$/);
+  });
+});
+
+// DEPS-12: @types/node must match the Vercel runtime major, which is set by
+// engines.node (it overrides the project Node.js setting).
+describe('Node runtime parity (DEPS-12)', () => {
+  it('declares engines.node 26.x', () => {
+    expect(pkg.engines?.node).toBe('26.x');
+  });
+
+  it('keeps the @types/node major equal to the engines.node major', () => {
+    const types = /^[\^~]?(\d+)\./.exec(pkg.devDependencies?.['@types/node'] ?? '');
+    const engines = /^[\^~]?(\d+)\./.exec(pkg.engines?.node ?? '');
+    expect(types).not.toBeNull();
+    expect(engines).not.toBeNull();
+    expect(types![1]).toBe(engines![1]);
   });
 });
