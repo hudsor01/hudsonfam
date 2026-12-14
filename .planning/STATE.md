@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T19:35:00.000Z"
-last_activity: 2026-12-14 -- Completed 47-08 (dashboard Photos page paginates at 48 per page via ?page=; shared DashboardPagination on the shadcn primitive)
+last_updated: "2026-12-14T19:40:00.000Z"
+last_activity: 2026-12-14 -- Completed 47-09 (Trash server side: owner-only restore/purge actions, CRON_SECRET daily purge cron, owner-only trashed image proxy)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 79
+  completed_plans: 80
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-08 complete (8/21); next 47-09
+Plan: 47-09 complete (9/21); next 47-10
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-08 (pure `src/lib/pagination.ts`: `DASHBOARD_PAGE_SIZE` 48, `parsePageParam` zod coerce int >= 1 catch 1, `totalPagesFor`, `pageItems` 1 … p-1 p p+1 … N, `pageHref` page 1 = bare path; `plural()` in utils; `PaginationLink` renders next/link and a `role="link" aria-disabled` span without href; `DashboardPagination` server bar ("Photo pages", aria-current, mobile `Page p of N`); Photos page counts, redirects a page past the end to the last page, then lists 48 with skip/take ordered createdAt then id on NOT_DELETED; subtitle `1 photo` / `N photos · Page p of N`; DATA-02, owner UAT in 47-19). Resume file: `.planning/phases/47-correctness-data-integrity/47-08-SUMMARY.md`
+Last activity: 2026-12-14 -- Completed 47-09 (server-only `src/lib/trash.ts`: `purgePhotos` takes 100 trashed candidates oldest first, guarded `deleteMany` on deletedAt first, `deleteImageFiles` only on count 1, R2 failures counted and logged by id; `purgeExpiredTrash` uses the 30-day cutoff. `trash-actions.ts`: `restorePhoto`/`purgePhoto`/`emptyTrash`, owner only. `GET /api/cron/purge-trash`: Bearer CRON_SECRET via timingSafeEqual over SHA-256, fail closed, no-store, counts only; `vercel.json` cron `17 6 * * *`; `CRON_SECRET` optional in env.ts (min 16). Image proxy: trashed -> owner-only private/no-store/noindex, else no-store 404. Local CLAUDE.md absent, so the CRON_SECRET line was not added (owner). Owner sets CRON_SECRET in Vercel Production in 47-18). Resume file: `.planning/phases/47-correctness-data-integrity/47-09-SUMMARY.md`
 
 ## What's Done
 
@@ -133,6 +133,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-06: collection positions come from `nextSortOrder(_max.sortOrder)` (src/lib/sort-order.ts) inside `$transaction(async (tx) => ...)` whose first statement is `tx.$queryRaw` `SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE` (add, upload, reorder; never queryRawUnsafe). Reorder uses `mergeOrder` (supplied visible ids fill the slots they already hold; trashed members keep theirs) and writes only changed rows. A trashed photo is NOT_FOUND for add/publish and COVER_NOT_IN_COLLECTION as a cover. SortablePhotoGrid uses the `serverKey`/`prevKey` render-time sync, not a key remount (b8c02a7, 357af7a, de7eb31)
 - 47-07: album slugs come only from `slugify(title)` in client-safe `src/lib/slug.ts` (no server-only); reserved surface slugs return `SLUG_RESERVED` (inline under Title, no toast); collisions get the lowest free `-N`; an empty slug is `album`; createCollection re-reads `slug startsWith base` each attempt plus the slugs it lost, 10 attempts then `SLUG_TAKEN`. Forms: `useZodForm` takes optional `onSubmit`/`onSubmitInvalid`; render field errors with `fieldErrorMessage(field.state.meta.errors)` (never `errors.join`), shown when `isBlurred || submissionAttempts > 0`; `Input error` sets aria-invalid + aria-describedby `{id}-error` (368407f, c13232f, ffc08ca)
 - 47-08: dashboard photo lists page with `?page=` through `src/lib/pagination.ts` (48 per page, fixed server-side) and `<DashboardPagination basePath page totalPages />`; the page counts first, redirects `page > totalPages` (when total > 0) to `pageHref(base, totalPages)`, then runs `findMany` with skip/take, so no query sees an out-of-range offset. `PaginationLink` is next/link; omit `href` for a disabled boundary (`role="link"` `aria-disabled` span). Counts in copy go through `plural(n, noun)` (fe727d9, 0b247d4)
+- 47-09: permanent photo deletion goes only through `purgePhotos` in server-only `src/lib/trash.ts` (guarded `deleteMany` on `deletedAt: { not: null }` first, R2 `deleteImageFiles` only when count === 1, failures logged by id and counted, batch of 100, `remaining` returned). Trash actions (`restorePhoto`, `purgePhoto`, `emptyTrash`) are owner only. The cron route `GET /api/cron/purge-trash` authenticates `Bearer CRON_SECRET` with timingSafeEqual over SHA-256 digests and fails closed; `CRON_SECRET` is optional in env.ts. The image proxy serves a trashed photo only to an owner session with AUTH_IMAGE_HEADERS; everyone else gets a no-store 404 (45e4537, ae03fe1, d771842)
 
 ## Blockers
 

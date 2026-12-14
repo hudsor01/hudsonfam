@@ -607,7 +607,7 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 47-09-PLAN.md — Trash server: restore/purge actions, CRON_SECRET daily purge cron, owner-only trashed image proxy
+- [x] 47-09-PLAN.md — Trash server: restore/purge actions, CRON_SECRET daily purge cron, owner-only trashed image proxy
 
 **Wave 10** *(blocked on Wave 9 completion)*
 
@@ -703,6 +703,6 @@ Plans:
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
-| 47. Correctness & Data Integrity | 8/21 | In Progress|  |
+| 47. Correctness & Data Integrity | 9/21 | In Progress|  |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
