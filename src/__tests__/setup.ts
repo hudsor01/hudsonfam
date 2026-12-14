@@ -3,8 +3,8 @@
 // Load .env.local (then .env) here. Absent in CI → those tests skip cleanly;
 // dotenv never overrides vars already set in the environment.
 import { config as loadEnv } from 'dotenv';
-loadEnv({ path: '.env.local' });
-loadEnv();
+loadEnv({ path: '.env.local', quiet: true });
+loadEnv({ quiet: true });
 
 import '@testing-library/jest-dom/vitest';
 import { server } from './mocks/server';
