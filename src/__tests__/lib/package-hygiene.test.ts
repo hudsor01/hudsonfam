@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // DEPS-01: the repo is bun-only. The manifest must pin packageManager to
-// bun@1.3.14 and no pnpm lockfile or workspace file may exist at the root.
+// bun >= 1.4.5 (Phase 46, D-05) and no pnpm lockfile or workspace file may exist at the root.
 const ROOT = process.cwd();
 const pkg = JSON.parse(
   fs.readFileSync(path.resolve(ROOT, 'package.json'), 'utf8'),
@@ -24,10 +24,10 @@ function atLeast(v: number[], min: number[]): boolean {
 
 describe('package hygiene (DEPS-01)', () => {
   // Policy, not a literal: Renovate security PRs may bump the pinned version.
-  it('declares an exact bun packageManager (bun >= 1.3.14)', () => {
+  it('declares an exact bun packageManager (bun >= 1.4.5)', () => {
     const m = /^bun@(\d+)\.(\d+)\.(\d+)$/.exec(pkg.packageManager ?? '');
     expect(m).not.toBeNull();
-    expect(atLeast(m!.slice(1).map(Number), [1, 3, 14])).toBe(true);
+    expect(atLeast(m!.slice(1).map(Number), [1, 4, 5])).toBe(true);
   });
 
   it('has no pnpm-lock.yaml at the repo root', () => {
