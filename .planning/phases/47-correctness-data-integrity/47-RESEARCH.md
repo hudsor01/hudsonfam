@@ -658,15 +658,22 @@ for (const r of rows) {
 | A10 | `rclone copy --checksum` between R2 buckets works with S3 ETag md5 (single-part uploads) | Backup | Falls back to `--size-only`; verify in the rehearsal |
 | A11 | `maxDuration` is not needed for the daily purge (100 rows/run, 3 keys each) | Cron | Timeouts leave work for the next run (idempotent) |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Trash thumbnails vs "image proxy treats trashed as not found" (D-06).** Recommendation: proxy returns 404 to everyone except an owner session, which gets `AUTH_IMAGE_HEADERS`. Needs the owner's nod (small deviation, required for the Trash UI).
+   RESOLVED: owner-only proxy exception, private no-store noindex, everyone else 404 (D-18 / plan 47-09).
 2. **Who can delete (D-08 wording).** Code: owner/admin only. Recommendation: unchanged; confirm the CONTEXT sentence was loose.
+   RESOLVED: delete rights unchanged, owner/admin only via canDeletePhoto; owner confirmed 2026-12-14 (D-08 note / plans 47-03, 47-09).
 3. **Featured cap with trashed members.** Option A (recommended): cap counts only non-trashed members; restore may exceed 9 rows but `take: FEATURED_MAX` keeps the public grid at 9 and the dashboard shows the overflow. Option B: count all rows (restore can never overflow, but the owner cannot add a 9th while one sits in Trash).
+   RESOLVED: Option A, the cap counts only non-trashed members (D-21 / plans 47-05, 47-06).
 4. **Backup R2 retention.** `copy` keeps purged photos forever in the backup bucket. Recommendation: accept and document (privacy note: purge does not erase backups); alternative is a lifecycle expiry on the backup bucket (e.g. 90 days) the owner can add in the Cloudflare dashboard.
+   RESOLVED: copy-only, purged photos kept forever in the backup bucket, privacy note in the runbook (D-19 / plan 47-13).
 5. **`'use cache: remote'` vs plain `'use cache'`.** Recommendation remote (see Pattern 3). Confirm on the preview.
+   RESOLVED: `'use cache: remote'` with a build-time STOP-to-owner fallback and preview confirmation (plan 47-11; preview check in 47-19).
 6. **Which role enum shape for `InviteRole`.** Recommendation `member/admin/owner` (matches the legacy column's possible values); planner may narrow after the SELECT results.
+   RESOLVED: InviteRole = member/admin/owner, matching the live column (plan 47-01, M2).
 7. **Neon plan.** Brief says PITR window is 6 h and Neon lists 6 h as the Free-plan window, so scheduled snapshots (paid) are unavailable; the dump approach stands.
+   RESOLVED: nightly pg_dump to the backup bucket, newest 30 kept, Neon PITR 6 h unchanged (D-12 / plan 47-13).
 
 ## Environment Availability
 

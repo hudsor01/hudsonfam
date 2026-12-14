@@ -571,7 +571,91 @@ Plans:
   4. A deleted photo can be recovered within a defined window, and a backup/restore runbook (Neon PITR plus R2 copy) is documented and tested once
   5. Metadata, sitemap, robots and canonical URLs use one canonical host; public photo data uses `'use cache'` with tags invalidated by every mutation; the pg pool uses `attachDatabasePool`; hard-coded prod-ID scripts are deleted or guarded
 
-**Plans**: TBD
+**Plans**: 21 plans
+Plans:
+**Wave 1**
+
+- [ ] 47-01-PLAN.md — Hand-authored migrations M1-M4 + schema.prisma, rehearsed on local Docker Postgres 18 (upgrade/fresh/guard paths, old/new client probes)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 47-02-PLAN.md — Delete prod-ID scripts (DATA-09); canonical www origin in metadata, sitemap, robots, canonicals (DATA-07)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 47-03-PLAN.md — Wave 0 test infra, soft-delete module, Move to Trash in deletePhoto + dialog
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 47-04-PLAN.md — Trashed photos hidden on public readers and main dashboard readers; id tiebreak ordering
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 47-05-PLAN.md — Memorial/Featured manager filters (D-21 count) + source-scan test for every photo read path
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 47-06-PLAN.md — sortOrder max+1 in transactions, slot-preserving reorder, upload route, SortablePhotoGrid prop sync
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 47-07-PLAN.md — Slug module (reserved, unique, retries) + readable collection form errors
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 47-08-PLAN.md — Dashboard Photos pagination (48/page) with shadcn Pagination
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 47-09-PLAN.md — Trash server: restore/purge actions, CRON_SECRET daily purge cron, owner-only trashed image proxy
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [ ] 47-10-PLAN.md — Owner-only Trash page and grid UI; Trash link on Photos page
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [ ] 47-11-PLAN.md — 'use cache: remote' public readers + updateTag/revalidateTag invalidation at every mutation
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [ ] 47-12-PLAN.md — @vercel/functions 3.13.0 (owner-verified) + attachDatabasePool pool wiring
+
+**Wave 13** *(blocked on Wave 12 completion)*
+
+- [ ] 47-13-PLAN.md — Nightly backup GitHub Action (pg_dump + R2 rclone copy) + backup/restore runbook
+
+**Wave 14** *(blocked on Wave 13 completion)*
+
+- [ ] 47-14-PLAN.md — Final gate, live pre-check, apply M1 soft-delete migration on owner go
+
+**Wave 15** *(blocked on Wave 14 completion)*
+
+- [ ] 47-15-PLAN.md — Apply M2 enums + redundant index drops on owner go
+
+**Wave 16** *(blocked on Wave 15 completion)*
+
+- [ ] 47-16-PLAN.md — Apply M3 user FKs + D-20 data fixes on owner go
+
+**Wave 17** *(blocked on Wave 16 completion)*
+
+- [ ] 47-17-PLAN.md — Apply M4 surface seed on owner go + production drift check
+
+**Wave 18** *(blocked on Wave 17 completion)*
+
+- [ ] 47-18-PLAN.md — Owner backup infra setup + one-time restore rehearsal recorded
+
+**Wave 19** *(blocked on Wave 18 completion)*
+
+- [ ] 47-19-PLAN.md — Push on owner go, Vercel preview, owner preview UAT
+
+**Wave 20** *(blocked on Wave 19 completion)*
+
+- [ ] 47-20-PLAN.md — Single phase PR on owner go, CI green, owner merges
+
+**Wave 21** *(blocked on Wave 20 completion)*
+
+- [ ] 47-21-PLAN.md — Post-merge production checks, first cron run, first backup run
 **Owner decisions**: Canonical host apex vs www; whether to keep full-resolution originals (UPL-F1, deferred from Phase 43 D-01) informs soft-delete/trash design.
 **Notes**: Contains migrations (FKs, enums, surface-collection seed, soft-delete). Each is an owner-confirmed step, never auto-applied.
 **UI hint**: yes
