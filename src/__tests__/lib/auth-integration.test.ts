@@ -128,7 +128,7 @@ describe('Better Auth instance with invite gate (memory adapter)', () => {
     expect(calls).toHaveLength(2);
     expect(calls[0][0].data).toHaveProperty('usedAt');
     expect(calls[0][0].where.token).toBe('tok');
-    expect(calls[1][0]).toEqual({ where: { token: 'tok', usedById: null }, data: { usedById: userId } });
+    expect(calls[1][0]).toEqual({ where: { token: 'tok', consumedAt: null }, data: { usedById: userId, consumedAt: expect.any(Date) } });
   });
 
   it('rejects an invite for a different email with INVITE_EMAIL_MISMATCH', async () => {

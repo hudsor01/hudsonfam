@@ -303,7 +303,7 @@ describe('invite gate through oAuthProxy /callback/:id/oauth-proxy on a preview 
     expect(calls).toHaveLength(2);
     expect(calls[0][0].where.token).toBe('tok');
     expect(calls[0][0].data.usedAt).toBeInstanceOf(Date);
-    expect(calls[1][0]).toEqual({ where: { token: 'tok', usedById: null }, data: { usedById: userId } });
+    expect(calls[1][0]).toEqual({ where: { token: 'tok', consumedAt: null }, data: { usedById: userId, consumedAt: expect.any(Date) } });
 
     expect(setCookies(res).some((c) => /^hf_invite=;/.test(c) && /Max-Age=0/i.test(c))).toBe(true);
   });

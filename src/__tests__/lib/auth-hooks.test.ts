@@ -24,6 +24,7 @@ function invite(overrides: Record<string, unknown> = {}) {
     role: 'member',
     usedAt: null,
     usedById: null,
+    consumedAt: null,
     expiresAt: new Date(NOW.getTime() + 7 * DAY),
     createdBy: 'owner-1',
     createdAt: new Date(NOW.getTime() - DAY),
@@ -209,14 +210,27 @@ describe('inviteGateBefore', () => {
     expect(prismaMock.inviteToken.updateMany).toHaveBeenCalledWith({
       where: {
         token: 'tok',
+        consumedAt: null,
+        usedById: null,
         expiresAt: { gt: NOW },
         OR: [
           { usedAt: null },
-          { usedById: null, usedAt: { lt: new Date(NOW.getTime() - 5 * 60_000) } },
+          { usedAt: { lt: new Date(NOW.getTime() - 5 * 60_000) } },
         ],
       },
       data: { usedAt: NOW },
     });
+  });
+
+  it('requires consumedAt null on every claim branch, so a consumed invite whose user was deleted is not reclaimable', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(
+      invite({ usedAt: new Date(NOW.getTime() - DAY), usedById: null, consumedAt: new Date(NOW.getTime() - DAY) }),
+    );
+    // The DB refuses the conditional update for such a row (consumedAt is not null).
+    prismaMock.inviteToken.updateMany.mockResolvedValue({ count: 0 });
+    expect(await codeOf(inviteGateBefore(user, withCookie()))).toBe('INVITE_USED');
+    // consumedAt/usedById sit beside OR (AND semantics), so they constrain both the fresh and the stale-reservation branch.
+    expect(prismaMock.inviteToken.updateMany.mock.calls[0][0].where).toMatchObject({ consumedAt: null, usedById: null });
   });
 
   it('rejects with INVITE_USED when the claim affects 0 rows', async () => {
@@ -248,7 +262,7 @@ describe('inviteGateBefore', () => {
 });
 
 describe('inviteFinalizeAfter', () => {
-  it('records usedById for the cookie token and clears the cookie', async () => {
+  it('records usedById and consumedAt for the cookie token and clears the cookie', async () => {
     prismaMock.inviteToken.updateMany.mockResolvedValue({ count: 1 });
     const setCookie = vi.fn();
     await inviteFinalizeAfter(
@@ -256,8 +270,8 @@ describe('inviteFinalizeAfter', () => {
       { getCookie: () => 'tok', setCookie },
     );
     expect(prismaMock.inviteToken.updateMany).toHaveBeenCalledWith({
-      where: { token: 'tok', usedById: null },
-      data: { usedById: 'u1' },
+      where: { token: 'tok', consumedAt: null },
+      data: { usedById: 'u1', consumedAt: NOW },
     });
     expect(setCookie).toHaveBeenCalledWith('hf_invite', '', { maxAge: 0, path: '/api/auth' });
   });
