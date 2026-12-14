@@ -34,10 +34,6 @@ export const ALLOWLIST: Record<string, string> = {
     'Types only: `photo: { uploadedById }` is a parameter shape for the permission helpers, no query.',
   'src/lib/upload-limits.ts':
     'Upload-rate counts include trashed uploads by design (moving a photo to Trash must not refund the daily quota).',
-  'src/lib/collection-actions.ts':
-    'TEMPORARY: addPhotoToCollection accepts a trashed photo, the Featured cap and reorder counts include trashed members and updateCollection accepts a trashed cover; removed in 47-06.',
-  'src/app/api/photos/route.ts':
-    'TEMPORARY: the upload Featured cap count includes trashed members; removed in 47-06.',
   'src/app/api/images/[...path]/route.ts':
     'TEMPORARY: the image proxy still serves a trashed published photo by id; removed in 47-09.',
 };

@@ -21,7 +21,7 @@ vi.mock('@/lib/images', () => ({
 }));
 
 import '../mocks/prisma';
-import { prismaMock } from '../mocks/prisma';
+import { prismaMock, passthroughTransaction } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';
 import { PERMISSION_DENIED_MESSAGE } from '@/lib/action-result';
 
@@ -60,6 +60,12 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
     });
     prismaMock.session.deleteMany.mockReset();
     prismaMock.session.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.$transaction.mockReset();
+    passthroughTransaction();
+    prismaMock.$queryRaw.mockReset();
+    prismaMock.$queryRaw.mockResolvedValue([]);
+    prismaMock.collectionPhoto.aggregate.mockReset();
+    prismaMock.collectionPhoto.aggregate.mockResolvedValue({ _max: { sortOrder: null } });
     prismaMock.collection.findUnique.mockReset();
     prismaMock.collectionPhoto.count.mockReset();
     prismaMock.collectionPhoto.create.mockReset();
@@ -123,14 +129,36 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
     const res = await POST(request(FEATURED.id));
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'Featured is full (9 photos max).' });
+    // D-21: the cap counts only members that are not in the Trash.
+    expect(prismaMock.collectionPhoto.count).toHaveBeenCalledWith({
+      where: { collectionId: FEATURED.id, photo: { deletedAt: null } },
+    });
     expect(processImageMock).not.toHaveBeenCalled();
     expect(prismaMock.photo.create).not.toHaveBeenCalled();
+  });
+
+  it('D-21: accepts an owner upload into Featured with 9 rows of which 1 is trashed', async () => {
+    getSessionMock.mockResolvedValue(session('owner'));
+    prismaMock.collection.findUnique.mockResolvedValue(FEATURED);
+    prismaMock.collectionPhoto.count.mockImplementation(
+      async (args: { where: { photo?: { deletedAt: null } } }) =>
+        args.where.photo?.deletedAt === null ? 8 : 9
+    );
+    // The trashed member keeps its slot: max is 8, so the new photo lands at 9.
+    prismaMock.collectionPhoto.aggregate.mockResolvedValue({ _max: { sortOrder: 8 } });
+    const res = await POST(request(FEATURED.id));
+    expect(res.status).toBe(201);
+    expect(prismaMock.photo.create.mock.calls[0][0].data.collections.create).toEqual({
+      collectionId: FEATURED.id,
+      sortOrder: 9,
+    });
   });
 
   it('accepts an owner upload into Featured with 8 photos', async () => {
     getSessionMock.mockResolvedValue(session('owner'));
     prismaMock.collection.findUnique.mockResolvedValue(FEATURED);
     prismaMock.collectionPhoto.count.mockResolvedValue(8);
+    prismaMock.collectionPhoto.aggregate.mockResolvedValue({ _max: { sortOrder: 7 } });
     const res = await POST(request(FEATURED.id));
     expect(res.status).toBe(201);
     expect(processImageMock).toHaveBeenCalledTimes(1);

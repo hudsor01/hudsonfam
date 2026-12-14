@@ -21,7 +21,7 @@ vi.mock('@/lib/images', () => ({
 }));
 
 import '../mocks/prisma';
-import { prismaMock } from '../mocks/prisma';
+import { prismaMock, passthroughTransaction } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';
 import { UPLOAD_COPY } from '@/lib/upload-constants';
 
@@ -65,8 +65,14 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
       slug: 'trip',
       createdById: null,
     });
+    prismaMock.$transaction.mockReset();
+    passthroughTransaction();
+    prismaMock.$queryRaw.mockReset();
+    prismaMock.$queryRaw.mockResolvedValue([]);
     prismaMock.collectionPhoto.count.mockReset();
-    prismaMock.collectionPhoto.count.mockResolvedValue(4);
+    // Members at 0, 1 and 3 after a removal: max is 3, the count would be 3.
+    prismaMock.collectionPhoto.aggregate.mockReset();
+    prismaMock.collectionPhoto.aggregate.mockResolvedValue({ _max: { sortOrder: 3 } });
     prismaMock.collectionPhoto.create.mockReset();
     prismaMock.photo.count.mockReset();
     prismaMock.photo.count.mockResolvedValue(0);
@@ -81,20 +87,54 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
     errorSpy.mockRestore();
   });
 
-  it('nests the collection link in one photo.create', async () => {
+  it('nests the collection link at max(sortOrder)+1 in one photo.create (members 0, 1, 3 -> 4)', async () => {
     const res = await POST(request('album-1'));
     expect(res.status).toBe(201);
     expect(prismaMock.photo.create).toHaveBeenCalledTimes(1);
     expect(prismaMock.photo.create.mock.calls[0][0].data.collections).toEqual({
       create: { collectionId: 'album-1', sortOrder: 4 },
     });
+    expect(prismaMock.collectionPhoto.aggregate).toHaveBeenCalledWith({
+      where: { collectionId: 'album-1' },
+      _max: { sortOrder: true },
+    });
+    expect(prismaMock.collectionPhoto.count).not.toHaveBeenCalled();
     expect(prismaMock.collectionPhoto.create).not.toHaveBeenCalled();
   });
 
-  it('omits collections without a collectionId', async () => {
+  it('starts an empty collection at sortOrder 0', async () => {
+    prismaMock.collectionPhoto.aggregate.mockResolvedValue({ _max: { sortOrder: null } });
+    const res = await POST(request('album-1'));
+    expect(res.status).toBe(201);
+    expect(prismaMock.photo.create.mock.calls[0][0].data.collections).toEqual({
+      create: { collectionId: 'album-1', sortOrder: 0 },
+    });
+  });
+
+  it('locks the Collection row (FOR UPDATE, bound id) inside the create transaction, before the sortOrder read', async () => {
+    const res = await POST(request('album-1'));
+    expect(res.status).toBe(201);
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(prismaMock.$transaction.mock.calls[0][0]).toBeTypeOf('function');
+    expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1);
+    const [strings, ...values] = prismaMock.$queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    const sql = strings.join('?');
+    expect(sql).toContain('FOR UPDATE');
+    expect(sql).toContain('"Collection"');
+    expect(values).toEqual(['album-1']);
+    const [lock] = prismaMock.$queryRaw.mock.invocationCallOrder;
+    const [read] = prismaMock.collectionPhoto.aggregate.mock.invocationCallOrder;
+    const [create] = prismaMock.photo.create.mock.invocationCallOrder;
+    expect(lock).toBeLessThan(read);
+    expect(read).toBeLessThan(create);
+  });
+
+  it('omits collections, the lock and the sortOrder read without a collectionId', async () => {
     const res = await POST(request());
     expect(res.status).toBe(201);
     expect('collections' in prismaMock.photo.create.mock.calls[0][0].data).toBe(false);
+    expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
+    expect(prismaMock.collectionPhoto.aggregate).not.toHaveBeenCalled();
   });
 
   it('deletes R2 objects and returns 500 when the DB write fails', async () => {
@@ -107,29 +147,41 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
     expect(deleteImageFilesMock).toHaveBeenCalledWith(photoId, `originals/unassigned/p.webp`);
   });
 
-  it('returns JSON 500 without touching R2 when the sortOrder count rejects', async () => {
-    prismaMock.collectionPhoto.count.mockRejectedValue(new Error('pool timeout'));
+  it.each([
+    ['the Collection row lock', () => prismaMock.$queryRaw.mockRejectedValue(new Error('lock timeout'))],
+    ['the sortOrder read', () => prismaMock.collectionPhoto.aggregate.mockRejectedValue(new Error('pool timeout'))],
+  ])('deletes R2 objects and returns 500 when %s fails', async (_label, fail) => {
+    fail();
     const res = await POST(request('album-1'));
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: UPLOAD_COPY.server });
-    expect(processImageMock).not.toHaveBeenCalled();
-    expect(deleteImageFilesMock).not.toHaveBeenCalled();
     expect(prismaMock.photo.create).not.toHaveBeenCalled();
+    const photoId = processImageMock.mock.calls[0][1];
+    expect(deleteImageFilesMock).toHaveBeenCalledTimes(1);
+    expect(deleteImageFilesMock).toHaveBeenCalledWith(photoId, META.originalPath);
   });
 
-  it('computes sortOrder before any R2 write', async () => {
+  it('reads sortOrder after processImage, inside the locked create transaction', async () => {
     const order: string[] = [];
-    prismaMock.collectionPhoto.count.mockImplementation(async () => {
-      order.push('count');
-      return 4;
-    });
     processImageMock.mockImplementation(async () => {
       order.push('processImage');
       return META;
     });
+    prismaMock.$queryRaw.mockImplementation(async () => {
+      order.push('lock');
+      return [];
+    });
+    prismaMock.collectionPhoto.aggregate.mockImplementation(async () => {
+      order.push('aggregate');
+      return { _max: { sortOrder: 3 } };
+    });
+    prismaMock.photo.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      order.push('create');
+      return { ...data, createdAt: new Date('2026-12-07T00:00:00Z') };
+    });
     const res = await POST(request('album-1'));
     expect(res.status).toBe(201);
-    expect(order).toEqual(['count', 'processImage']);
+    expect(order).toEqual(['processImage', 'lock', 'aggregate', 'create']);
   });
 
   it('still returns 500 and logs orphan keys when the compensating delete fails', async () => {

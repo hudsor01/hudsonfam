@@ -20,7 +20,7 @@ vi.mock('@/lib/images', () => ({
 }));
 
 import '../mocks/prisma';
-import { prismaMock } from '../mocks/prisma';
+import { prismaMock, passthroughTransaction } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';
 import { UPLOAD_COPY, MAX_FILE_SIZE } from '@/lib/upload-constants';
 import { PERMISSION_DENIED_MESSAGE } from '@/lib/action-result';
@@ -71,6 +71,9 @@ describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
       height: 10,
       takenAt: new Date('1999-01-01T00:00:00Z'),
     });
+    // The photo create runs inside an interactive $transaction (DATA-01).
+    prismaMock.$transaction.mockReset();
+    passthroughTransaction();
     prismaMock.collection.findUnique.mockReset();
     prismaMock.collectionPhoto.count.mockReset();
     prismaMock.photo.count.mockReset();
