@@ -256,7 +256,7 @@
 - [x] **Phase 43: Upload Pipeline** - Phone/HEIC uploads work via browser resize, magic-byte validation, rate limits, EXIF date, atomic upload/delete (completed 2026-12-11)
 - [x] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation (completed 2026-12-12)
 - [x] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking (completed 2026-12-13)
-- [ ] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed
+- [ ] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed (all 9 plans executed 2026-12-14; awaiting verification)
 - [ ] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + backup runbook, canonical host, caching, script cleanup
 - [ ] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Renovate, bun audit gate and final zero-reachable-high audit
 - [ ] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync
@@ -513,11 +513,48 @@ Plans:
 
   1. All listed minor/patch targets (react 19.3.1, radix-ui, tailwindcss 4.3.5, tanstack form, lucide, pg, and the rest) are installed and the app builds and renders correctly
   2. `@tanstack/react-table` 9.3.1 is installed with `data-table.tsx` and column definitions migrated and the members table working
-  3. vitest 5.1.2, msw 3.0.9, jest-dom 8.0.0 and happy-dom 21.0.4 are installed (one plan per major) and the full suite passes
-  4. `@types/node` 26.6.11 is installed and the Vercel Node runtime major matches
-  5. eslint 10.16.0 and TypeScript 7.0.2 are installed if peer ranges allow, otherwise the exact peer-range blocker is recorded, `package.json` keeps the current version for that entry, and a re-check note is in STATE.md; `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed and `dotenv` is declared
+  3. vitest 5.1.2, msw 3.0.10, jest-dom 8.0.0 and happy-dom 21.0.4 are installed (one plan per major) and the full suite passes
+  4. `@types/node` 26.6.12 is installed and the Vercel Node runtime major matches
+  5. eslint 10.17.0 and TypeScript 7.0.2 are installed if peer ranges allow, otherwise the exact peer-range blocker is recorded, `package.json` keeps the current version for that entry, and a re-check note is in STATE.md; `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed and `dotenv` is declared
 
-**Plans**: TBD
+**Plans**: 9 plans
+Plans:
+**Wave 1**
+
+- [x] 46-01-PLAN.md — Save owner target manifest; minor/patch batch (React 19.3.1, Next 16.5.1, better-auth 1.7.30 and the rest), remove motion/date-fns/zod-form-adapter, declare dotenv; bun audit baseline
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 46-02-PLAN.md — bun 1.4.5: verified local binary, packageManager, CI setup-bun pin, lockfile regen, hygiene floor
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 46-03-PLAN.md — Members data table test (green on v8), owner legitimacy gate, @tanstack/react-table 9.3.1 migration (useTable + tableFeatures)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [x] 46-04-PLAN.md — vitest 5.1.2 + @testing-library/jest-dom 8.0.0 in one atomic commit; happy-dom 21.0.4 verified
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [x] 46-05-PLAN.md — MSW harness guard test, then msw 3.0.10 (onUnhandledFrame)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [x] 46-06-PLAN.md — @types/node 26.6.12 + engines.node 26.x + parity test; branch push, Vercel preview (Node 26, Vercel Bun), owner members-table UAT
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [x] 46-07-PLAN.md — eslint 10 / TypeScript 7 peer re-check at execution; record blockers + STATE.md re-check notes (or land if unblocked)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [x] 46-08-PLAN.md — Age-gate catch-up: lucide-react 1.91.0, react-resizable-panels 4.27.3, react-day-picker 10.0.3 (hold and record if still under 48h) — COMPLETE 2026-12-14: lucide-react + react-resizable-panels landed after the 48h gate (b64bf52); react-day-picker 10.0.3 landed via a one-time owner-approved age-gate bypass (3ea9d08)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [x] 46-09-PLAN.md — Manifest reconciliation vs target, bun audit after, final preview, REQUIREMENTS/ROADMAP/STATE sync (no PR) — COMPLETE 2026-12-14: reconciliation (7 decision-backed differences), bun audit after (effect residual only), doc sync (5f18118); final head 5f18118 pushed on the owner's go, Vercel preview success on Node 26
+
 **Owner decisions**: `motion` removal (already decided: remove, not upgrade).
 **Notes**: eslint 10 and TypeScript 7 are conditional on peer support at execution time. One plan per major.
 
@@ -581,7 +618,7 @@ Plans:
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
-| 46. Remaining Dependency Targets | 0/TBD | Not started | - |
+| 46. Remaining Dependency Targets | 9/9 | In Progress|  |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |

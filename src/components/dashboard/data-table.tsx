@@ -2,14 +2,11 @@
 
 import {
   type ColumnDef,
+  type RowData,
   type SortingState,
   type ColumnFiltersState,
   flexRender,
-  getCoreRowModel,
-  getFilteredRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  useReactTable,
+  useTable,
 } from "@tanstack/react-table";
 import { useState } from "react";
 import { ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react";
@@ -23,38 +20,33 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  dataTableFeatures,
+  type DataTableFeatures,
+} from "./data-table-features";
 
-interface DataTableProps<TData, TValue> {
-  columns: ColumnDef<TData, TValue>[];
+interface DataTableProps<TData extends RowData> {
+  columns: ColumnDef<DataTableFeatures, TData>[];
   data: TData[];
   filterColumn?: string;
   filterPlaceholder?: string;
   pageSize?: number;
 }
 
-export function DataTable<TData, TValue>({
+export function DataTable<TData extends RowData>({
   columns,
   data,
   filterColumn,
   filterPlaceholder = "Filter...",
   pageSize = 10,
-}: DataTableProps<TData, TValue>) {
+}: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 
-  // useReactTable() from TanStack Table returns functions that React Compiler cannot safely
-  // memoize — the table object closes over mutable state by design. This is a known advisory
-  // incompatibility between React Compiler and TanStack Table; it is not a bug. CLAUDE.md
-  // mandates TanStack Table for all data tables, so the component cannot be removed or replaced.
-  // This suppression is scoped to exactly this call site; the rule remains active everywhere else.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({
+  const table = useTable({
+    features: dataTableFeatures,
     data,
     columns,
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     state: {
@@ -63,6 +55,7 @@ export function DataTable<TData, TValue>({
     },
     initialState: {
       pagination: {
+        pageIndex: 0,
         pageSize,
       },
     },
@@ -123,10 +116,10 @@ export function DataTable<TData, TValue>({
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows?.length ? (
+            {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
+                  {row.getAllCells().map((cell) => (
                     <TableCell key={cell.id}>
                       {flexRender(
                         cell.column.columnDef.cell,
@@ -156,7 +149,7 @@ export function DataTable<TData, TValue>({
           <span className="text-xs text-muted-foreground">
             {table.getFilteredRowModel().rows.length} of {data.length} row{data.length !== 1 ? "s" : ""}
             {table.getPageCount() > 1 && (
-              <> &middot; Page {table.getState().pagination.pageIndex + 1} of{" "}
+              <> &middot; Page {table.state.pagination.pageIndex + 1} of{" "}
               {table.getPageCount()}</>
             )}
           </span>
@@ -165,6 +158,7 @@ export function DataTable<TData, TValue>({
               <Button
                 variant="outline"
                 size="icon-xs"
+                aria-label="Previous page"
                 onClick={() => table.previousPage()}
                 disabled={!table.getCanPreviousPage()}
               >
@@ -173,6 +167,7 @@ export function DataTable<TData, TValue>({
               <Button
                 variant="outline"
                 size="icon-xs"
+                aria-label="Next page"
                 onClick={() => table.nextPage()}
                 disabled={!table.getCanNextPage()}
               >

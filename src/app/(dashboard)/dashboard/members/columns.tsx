@@ -1,6 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
+import type { DataTableFeatures } from "@/components/dashboard/data-table-features";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -26,7 +27,7 @@ function getRoleVariant(role: string): BadgeVariant {
   return "outline";
 }
 
-export const memberColumns: ColumnDef<MemberRow>[] = [
+export const memberColumns: ColumnDef<DataTableFeatures, MemberRow>[] = [
   {
     accessorKey: "name",
     header: "User",

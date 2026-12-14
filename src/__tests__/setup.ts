@@ -3,8 +3,8 @@
 // Load .env.local (then .env) here. Absent in CI → those tests skip cleanly;
 // dotenv never overrides vars already set in the environment.
 import { config as loadEnv } from 'dotenv';
-loadEnv({ path: '.env.local' });
-loadEnv();
+loadEnv({ path: '.env.local', quiet: true });
+loadEnv({ quiet: true });
 
 import '@testing-library/jest-dom/vitest';
 import { server } from './mocks/server';
@@ -26,6 +26,6 @@ vi.mock('next/cache', async (importOriginal) => {
   };
 });
 
-beforeAll(() => server.listen({ onUnhandledRequest: 'warn' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'warn' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());

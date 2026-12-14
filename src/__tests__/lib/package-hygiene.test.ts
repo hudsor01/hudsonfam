@@ -4,13 +4,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // DEPS-01: the repo is bun-only. The manifest must pin packageManager to
-// bun@1.3.14 and no pnpm lockfile or workspace file may exist at the root.
+// bun >= 1.4.5 (Phase 46, D-05) and no pnpm lockfile or workspace file may exist at the root.
 const ROOT = process.cwd();
 const pkg = JSON.parse(
   fs.readFileSync(path.resolve(ROOT, 'package.json'), 'utf8'),
 ) as {
   packageManager?: string;
+  engines?: { node?: string };
   dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
   resolutions?: Record<string, string>;
 };
 
@@ -23,10 +25,10 @@ function atLeast(v: number[], min: number[]): boolean {
 
 describe('package hygiene (DEPS-01)', () => {
   // Policy, not a literal: Renovate security PRs may bump the pinned version.
-  it('declares an exact bun packageManager (bun >= 1.3.14)', () => {
+  it('declares an exact bun packageManager (bun >= 1.4.5)', () => {
     const m = /^bun@(\d+)\.(\d+)\.(\d+)$/.exec(pkg.packageManager ?? '');
     expect(m).not.toBeNull();
-    expect(atLeast(m!.slice(1).map(Number), [1, 3, 14])).toBe(true);
+    expect(atLeast(m!.slice(1).map(Number), [1, 4, 5])).toBe(true);
   });
 
   it('has no pnpm-lock.yaml at the repo root', () => {
@@ -49,5 +51,58 @@ describe('resolutions policy (DEPS-04)', () => {
     const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(pkg.dependencies?.postcss ?? '');
     expect(m).not.toBeNull();
     expect(atLeast(m!.slice(1).map(Number), [8, 5, 34])).toBe(true);
+  });
+});
+
+// DEPS-15: motion, date-fns and @tanstack/zod-form-adapter were unused and
+// were removed (D-03). dotenv is declared because prisma.config.ts and
+// src/__tests__/setup.ts import it directly.
+describe('unused dependencies removed (DEPS-15)', () => {
+  it('declares none of the removed packages', () => {
+    const declared = { ...pkg.dependencies, ...pkg.devDependencies };
+    for (const name of [
+      'motion',
+      'framer-motion',
+      'date-fns',
+      '@tanstack/zod-form-adapter',
+    ]) {
+      expect(declared).not.toHaveProperty(name);
+    }
+  });
+
+  // Policy, not a literal: Renovate may bump the major or pin exactly.
+  it('declares dotenv (>= 17) as a devDependency', () => {
+    const m = /^[\^~]?(\d+)\.(\d+)\.(\d+)$/.exec(pkg.devDependencies?.dotenv ?? '');
+    expect(m).not.toBeNull();
+    expect(atLeast(m!.slice(1).map(Number), [17, 0, 0])).toBe(true);
+  });
+});
+
+// DEPS-12: @types/node must match the Vercel runtime major, which is set by
+// engines.node (it overrides the project Node.js setting).
+describe('Node runtime parity (DEPS-12)', () => {
+  it('declares engines.node 26.x', () => {
+    expect(pkg.engines?.node).toBe('26.x');
+  });
+
+  it('keeps the @types/node major equal to the engines.node major', () => {
+    const types = /^[\^~]?(\d+)\./.exec(pkg.devDependencies?.['@types/node'] ?? '');
+    const engines = /^[\^~]?(\d+)\./.exec(pkg.engines?.node ?? '');
+    expect(types).not.toBeNull();
+    expect(engines).not.toBeNull();
+    expect(types![1]).toBe(engines![1]);
+  });
+
+  // CI runs eslint, tsc and vitest on the Node that setup-node installs, so it
+  // must be the same version range the production runtime uses.
+  it('runs CI on the engines.node version via a SHA-pinned setup-node', () => {
+    const ci = fs.readFileSync(
+      path.resolve(ROOT, '.github/workflows/ci.yml'),
+      'utf8',
+    );
+    expect(ci).toMatch(/uses: actions\/setup-node@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+    const nodeVersion = /^\s+node-version:\s*['"]?([^'"\s#]+)/m.exec(ci);
+    expect(nodeVersion).not.toBeNull();
+    expect(nodeVersion![1]).toBe(pkg.engines?.node);
   });
 });

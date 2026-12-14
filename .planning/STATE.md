@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: executing
-last_updated: "2026-12-13T03:09:51.330Z"
-last_activity: 2026-12-13
+status: verifying
+last_updated: "2026-12-14T15:41:58.947Z"
+last_activity: 2026-12-14
 progress:
   total_phases: 9
-  completed_phases: 4
-  total_plans: 61
-  completed_plans: 59
-  percent: 44
+  completed_phases: 5
+  total_plans: 71
+  completed_plans: 71
+  percent: 56
 ---
 
 # State
@@ -20,14 +20,14 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 45 — account-lifecycle-email
+**Current focus:** Phase 46 — remaining-dependency-targets
 
 ## Current Position
 
-Phase: 45 (account-lifecycle-email) — VERIFIED
-Plan: 12 of 12
-Status: Phase 45 verified (14/14) and threat-secure (56/56 closed); ready for PR to main on owner go
-Last activity: 2026-12-13
+Phase: 46 (remaining-dependency-targets) — EXECUTED, awaiting verification
+Plan: 9 of 9
+Status: Phase 46 executed (46-01..46-09 complete). Final head 5f18118 pushed on the owner's go; Vercel preview success (Node 26). Ready for phase verification and the secure gate (not yet verified); then one PR to main on the owner's go
+Last activity: 2026-12-14
 
 ## What's Done
 
@@ -37,11 +37,11 @@ Last activity: 2026-12-13
 
 ## What's Next
 
-Discuss/plan Phase 43: Upload Pipeline (`/gsd:discuss-phase 43`)
+Phase 46: verification and secure gate for `phase/46-remaining-dependency-targets` (all 9 plans executed; final head 5f18118 pushed, preview https://hudsonfam-li498yq25-hudson-dev.vercel.app green on Node 26; the 46-09 plan-close docs commit is local only, not pushed). Then one PR to main merged only on the owner's go (D-07). Resume file: `.planning/phases/46-remaining-dependency-targets/46-09-SUMMARY.md`
 
 - Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
 - Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-up PR for the oauth-proxy errorURL re-check (07443bf) and review fixes (5ad681f) pending merge to main.
-- Dependabot open on main: happy-dom (high) and vitest (moderate), both dev-only and scheduled in Phase 46 (DEPS-08, DEPS-11)
+- Dependabot on main: happy-dom (high) and vitest (moderate) are resolved by Phase 46 (happy-dom 21.0.4, vitest and @vitest/mocker 5.1.2 on the phase branch; `bun audit` no longer lists them). The alerts close when the Phase 46 PR merges to main
 
 v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45 Account/email -> 46 Remaining deps -> 47 Data integrity -> 48 Tests/CI/automation -> 49 A11y/alt text/monitoring/docs
 
@@ -54,6 +54,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | future | FUTURE-03: Remaining recipe back-matter (Menu Making, Menus section ~100, Table Service) | post-v5.0 |
 | future | FUTURE-04: Recipe full-text search (ingredients/steps) | post-v4.0 |
 | ops | Owner: clean up Vercel `R2_ENDPOINT` env var (drop `/hudsonfam-photos` suffix) | optional — code guard already active |
+| ops | Owner: set Vercel project Node.js Version 24.x -> 26.x (engines.node 26.x already overrides it; builds warn) | optional (46-06) |
 | tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
 | security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
 | tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | drop in a later migration |
@@ -66,6 +67,9 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | quick task + one-off cleanup SQL (owner runs) |
 | bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | quick task |
 | bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | quick task (pre-existing) |
+| deps | Re-check eslint 10.17.0 when eslint-plugin-react, eslint-plugin-import and eslint-plugin-jsx-a11y (via eslint-config-next) declare eslint ^10 peer support; blocked 2026-12-14 by eslint-plugin-react@7.37.5 `eslint ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7 \|\| ^8 \|\| ^9.7`, eslint-plugin-import@2.32.0 `eslint ^2 \|\| ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7.2.0 \|\| ^8 \|\| ^9`, eslint-plugin-jsx-a11y@6.10.2 `eslint ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7 \|\| ^8 \|\| ^9` (46-07; eslint stays 9.39.4) | re-check before Phase 48 close (DEPS-17) or next milestone |
+| deps | Re-check typescript 7.0.2 when eslint-config-next and typescript-eslint peer ranges allow >=7; blocked 2026-12-14 by eslint-config-next 16.5.1 `typescript >=4.8.4 <6.1.0` and typescript-eslint 8.75.0 `typescript >=4.8.4 <6.1.0` (installed 8.74.0 same range; canary 16.6.0-canary.18 / 8.75.1-alpha.19 unchanged) (46-07; typescript stays ^6.0.3) | re-check before Phase 48 close (DEPS-17) or next milestone |
+| deps | react-day-picker 10.0.3 held by the 48h minimum age on 2026-12-14T14:52:55Z (installed 10.0.2; would clear 2026-12-15T11:48:41Z) | RESOLVED 2026-12-14: landed ^10.0.3 (3ea9d08) via a one-time Safe-Chain minimum-age bypass the owner approved for react-day-picker@10.0.3 only ("yes", 2026-12-14T15:26:21Z); lockfile touched react-day-picker only, full gate green |
 
 ## Key Decisions (v6.0)
 
@@ -108,6 +112,18 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 42-09: page-title double suffix fixed (2b85653, owner-approved PR B scope): album, my-menu, recipes titles no longer carry the site name; page-titles.test.ts guards child route titles
 - 42-09: DEPS-03 stays Pending until the 42-10 schema step and preview sign-in verification land
 - 45 (owner, 2026-12-12): no `.env.example`. The project is private, so no env template is kept. Env var names live in CLAUDE.md "Environment Variables" and boot validation in `src/lib/env.ts`; values only in `.env.local` and Vercel. Plans must not add or update a template file.
+- 46-06: engines.node 26.x overrides the Vercel project Node setting (still 24.x); preview 7d44682 built on Node 26. Claude changed nothing on Vercel; the owner may set the project to 26.x to drop the build warning
+- 46-06: Vercel installs with its own bun 1.3.14 and accepts the bun 1.4.5 lockfile (892 packages, no errors); no vercel.json installCommand needed
+- 46-07: eslint 10.17.0 BLOCKED (registry 2026-12-14T01:35Z: eslint-plugin-react 7.37.5 / -import 2.32.0 / -jsx-a11y 6.10.2 cap eslint at ^9); eslint stays 9.39.4, re-check row in Deferred Items
+- 46-07: typescript 7.0.2 BLOCKED (eslint-config-next 16.5.1 and typescript-eslint 8.75.0 peer typescript >=4.8.4 <6.1.0); typescript stays ^6.0.3, re-check row in Deferred Items
+- 46-08: lucide-react 1.91.0 (56.6h) and react-resizable-panels 4.27.3 (50.5h) LANDED after the 48h age gate (b64bf52); lockfile version bumps only, no new names, 0 untrusted
+- 46-08: react-day-picker 10.0.3 HELD (27.1h at 2026-12-14T14:52:55Z); stays ^10.0.2 (installed 10.0.2); clears 2026-12-15T11:48:41Z; 46-08 is partial, re-run after clears-at (hold row in Deferred Items). Superseded by the next entry
+- 46-08: react-day-picker 10.0.3 LANDED (3ea9d08) at ~27.6h via a ONE-TIME Safe-Chain minimum-age bypass (`bun install --safe-chain-skip-minimum-package-age`, single invocation, no env var or config change); the owner approved it for react-day-picker@10.0.3 only ("yes", 2026-12-14T15:26:21Z). Registry pre-checks: dist-tags.latest, not deprecated, same GitHub OIDC trusted publisher as 10.0.2, provenance present, no install scripts, no new dependency names. Not a precedent: every other package still waits the full 48h unless the owner approves that package@version
+- 46-09: manifest reconciled against 46-TARGET-package.json (sha256 f1d455db... unchanged since 46-01). Exactly 7 differences, all decision-backed: `motion`, `date-fns`, `@tanstack/zod-form-adapter` removed (D-03, DEPS-15); `dotenv` ^17.4.2 declared (D-03); `engines.node` 26.x (D-06, DEPS-12); `eslint` 9.39.4 vs 10.17.0 and `typescript` ^6.0.3 vs ^7.0.2 (D-04 peer blockers, 46-07). No age holds remain (46-08 landed all three). Every other key and entry is identical
+- 46-09: `bun audit` after (bun 1.4.5): 1 high, `effect@3.20.0` via prisma > @prisma/config (GHSA-7589-6fvf-x4pw), the accepted DEP-08 residual, identical to the 46-01 baseline. The happy-dom (now 21.0.4) and vitest/@vitest/mocker (now 5.1.2) carry-forwards from 42-05/42-09 are closed. `bun pm untrusted`: 0
+- 46-09: runtimes: bun 1.4.5 locally, in `packageManager` and in the CI setup-bun pin; Vercel installs with its own bun 1.3.14 and accepts the 1.4.5 lockfile (observed 46-06); deployed Node major is 26 (engines.node 26.x). CI Node parity is already fixed in this phase by the review fix WR-01 (e88b837): SHA-pinned `actions/setup-node` v7.2.0 with `node-version: 26.x` before `bun install`, and the DEPS-12 hygiene test requires it to match engines.node. Nothing on this is deferred to Phase 48
+- 46-09: final gate on 6dbe11b: frozen install (no changes), typecheck, lint, 80 files / 1364 tests, build (1031/1031 static pages) all green
+- 46-09: final head 5f18118 pushed on its own owner go ("yes", 2026-12-14T15:38:25Z; branch only, no --force, origin/main unchanged at 503a574). Vercel status success; preview https://hudsonfam-li498yq25-hudson-dev.vercel.app built on Node 26 (engines override of the 24.x project setting), Vercel bun 1.3.14 accepted the 1.4.5 lockfile, Next 16.5.1, 1031/1031 pages. No PR opened
 
 ## Blockers
 
