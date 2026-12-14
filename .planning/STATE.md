@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T19:20:00.000Z"
-last_activity: 2026-12-14 -- Completed 47-06 (sortOrder max+1 under a Collection row lock, slot-preserving reorder, grid follows server order)
+last_updated: "2026-12-14T19:30:00.000Z"
+last_activity: 2026-12-14 -- Completed 47-07 (collection form readable errors and canSubmit gating; unique, safe album slugs with SLUG_RESERVED)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 77
+  completed_plans: 78
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-06 complete (6/21); next 47-07
+Plan: 47-07 complete (7/21); next 47-08
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-06 (add-to-collection and upload take `max(sortOrder)+1` over all members inside an interactive transaction that first locks the Collection row with `SELECT ... FOR UPDATE`; reorder keeps trashed members in their slots and rewrites 0..n-1 under the same lock; Featured cap counts non-trashed members in the action and the upload route (D-21); trashed photos rejected by add, publish toggle and cover; SortablePhotoGrid syncs to server props during render so focus survives; both 47-06 scan allowlist entries removed; DATA-01 and DATA-06 parts). Resume file: `.planning/phases/47-correctness-data-integrity/47-06-SUMMARY.md`
+Last activity: 2026-12-14 -- Completed 47-07 (pure `src/lib/slug.ts`: NFKD diacritic folding, `[a-z0-9-]`, 60-char cap, empty -> `album`, reserved `featured`/`memorial`, lowest free `-N` suffix; createCollection returns `SLUG_RESERVED` for a reserved slug and retries P2002 up to 10 times before `SLUG_TAKEN`; collection form maps zod issues through `fieldErrorMessage`, submits via `useZodForm({ onSubmit })` with the button gated on `canSubmit`/`isSubmitting`, focuses the first invalid field and shows server title errors inline; Input ties errors with aria-invalid/aria-describedby; DATA-03, owner UAT in 47-19). Resume file: `.planning/phases/47-correctness-data-integrity/47-07-SUMMARY.md`
 
 ## What's Done
 
@@ -131,6 +131,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-04: public readers filter through `PUBLIC_PHOTO` (CollectionPhoto filter `{ photo: PUBLIC_PHOTO }`, also on album `_count` and the sitemap `some`); an album card uses its cover only when `published && deletedAt === null`, else the first visible photo; dashboard readers use `NOT_DELETED` (filtered relation `_count` form `{ photos: { where: { photo: NOT_DELETED } } }`); every sortOrder read in photo-queries and the album page orders `[{ sortOrder: "asc" }, { id: "asc" }]` (7d2e177, d1f0e79)
 - 47-05: Featured manager counts non-trashed members for the cap (D-21); over the cap it shows `Over the limit: the homepage shows the first {FEATURED_MAX}. Remove {n} to choose.` and the Live Preview shows the first FEATURED_MAX. `soft-delete-filters.test.ts` scans src/app + src/lib for Prisma photo reads; allowlist entries ending `removed in 47-NN.` fail once that plan's SUMMARY exists (89603af, 985ffe6)
 - 47-06: collection positions come from `nextSortOrder(_max.sortOrder)` (src/lib/sort-order.ts) inside `$transaction(async (tx) => ...)` whose first statement is `tx.$queryRaw` `SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE` (add, upload, reorder; never queryRawUnsafe). Reorder uses `mergeOrder` (supplied visible ids fill the slots they already hold; trashed members keep theirs) and writes only changed rows. A trashed photo is NOT_FOUND for add/publish and COVER_NOT_IN_COLLECTION as a cover. SortablePhotoGrid uses the `serverKey`/`prevKey` render-time sync, not a key remount (b8c02a7, 357af7a, de7eb31)
+- 47-07: album slugs come only from `slugify(title)` in client-safe `src/lib/slug.ts` (no server-only); reserved surface slugs return `SLUG_RESERVED` (inline under Title, no toast); collisions get the lowest free `-N`; an empty slug is `album`; createCollection re-reads `slug startsWith base` each attempt plus the slugs it lost, 10 attempts then `SLUG_TAKEN`. Forms: `useZodForm` takes optional `onSubmit`/`onSubmitInvalid`; render field errors with `fieldErrorMessage(field.state.meta.errors)` (never `errors.join`), shown when `isBlurred || submissionAttempts > 0`; `Input error` sets aria-invalid + aria-describedby `{id}-error` (368407f, c13232f, ffc08ca)
 
 ## Blockers
 
