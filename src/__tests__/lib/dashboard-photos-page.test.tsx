@@ -155,3 +155,84 @@ describe('dashboard Photos page pagination (DATA-02)', () => {
     expect(screen.getByLabelText('Go to next page')).toHaveAttribute('href', '/dashboard/photos?page=3');
   });
 });
+
+// DATA-06 / D-08 (UI-SPEC Surfaces 1 and 2): the owner-only way into the Trash.
+describe('dashboard Photos page Trash entry point (DATA-06, D-08)', () => {
+  const TRASHED_WHERE = { where: { deletedAt: { not: null } } };
+
+  function setupRole(role: 'owner' | 'admin' | 'member', libraryTotal: number, trashCount: number) {
+    mockRequireRole.mockResolvedValue({ user: { id: `${role}-1`, role }, session: { id: 's-1' } });
+    prismaMock.photo.count.mockImplementation((async (args?: { where?: { deletedAt?: unknown } }) =>
+      args?.where?.deletedAt === null ? libraryTotal : trashCount) as never);
+    prismaMock.photo.findMany.mockResolvedValue(photos(Math.min(libraryTotal, 48)));
+    prismaMock.collection.findMany.mockResolvedValue([]);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calls.length = 0;
+  });
+
+  it('shows the owner a plain "Trash" link when the Trash is empty', async () => {
+    setupRole('owner', 5, 0);
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Trash' })).toHaveAttribute('href', '/dashboard/photos/trash');
+    expect(prismaMock.photo.count).toHaveBeenCalledWith(TRASHED_WHERE);
+  });
+
+  it('shows the owner "Trash (3)" with three trashed photos, after Manage Featured', async () => {
+    setupRole('owner', 5, 3);
+    await renderPage();
+    const trash = screen.getByRole('link', { name: 'Trash (3)' });
+    expect(trash).toHaveAttribute('href', '/dashboard/photos/trash');
+    const featured = screen.getByRole('link', { name: 'Manage Featured' });
+    expect(trash.className).toBe(featured.className);
+    expect(featured.compareDocumentPosition(trash) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const upload = screen.getByRole('link', { name: 'Upload Photos' });
+    expect(trash.compareDocumentPosition(upload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each(['admin', 'member'] as const)('shows %s no Trash link and never counts the Trash', async (role) => {
+    setupRole(role, 5, 3);
+    await renderPage();
+    expect(screen.queryByRole('link', { name: /^Trash/ })).toBeNull();
+    expect(document.querySelector('a[href="/dashboard/photos/trash"]')).toBeNull();
+    expect(prismaMock.photo.count).not.toHaveBeenCalledWith(TRASHED_WHERE);
+    expect(prismaMock.photo.count).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the owner with an empty library how many photos are in Trash', async () => {
+    setupRole('owner', 0, 2);
+    await renderPage();
+    expect(screen.getByText('No photos uploaded yet.')).toBeInTheDocument();
+    expect(screen.getByText('2 photos in Trash.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Trash' })).toHaveAttribute('href', '/dashboard/photos/trash');
+  });
+
+  it('uses the singular for one trashed photo', async () => {
+    setupRole('owner', 0, 1);
+    await renderPage();
+    expect(screen.getByText('1 photo in Trash.')).toBeInTheDocument();
+  });
+
+  it('adds no Trash hint to the empty state when the Trash is empty', async () => {
+    setupRole('owner', 0, 0);
+    await renderPage();
+    expect(screen.queryByText(/in Trash\./)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open Trash' })).toBeNull();
+  });
+
+  it('adds no Trash hint for an admin with an empty library', async () => {
+    setupRole('admin', 0, 2);
+    await renderPage();
+    expect(screen.queryByText(/in Trash\./)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open Trash' })).toBeNull();
+  });
+
+  it('adds no Trash hint while the library has photos', async () => {
+    setupRole('owner', 5, 2);
+    await renderPage();
+    expect(screen.queryByText(/in Trash\./)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open Trash' })).toBeNull();
+  });
+});

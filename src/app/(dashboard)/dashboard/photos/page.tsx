@@ -5,10 +5,11 @@ import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { DashboardPagination } from "@/components/dashboard/dashboard-pagination";
 import { deletePhoto } from "@/lib/dashboard-actions";
 import { requireRole } from "@/lib/session";
-import { NOT_DELETED } from "@/lib/soft-delete";
+import { NOT_DELETED, TRASHED } from "@/lib/soft-delete";
 import {
   DASHBOARD_PAGE_SIZE,
   pageHref,
@@ -24,6 +25,7 @@ import {
 import { PhotoActions } from "./photo-actions";
 
 const BASE_PATH = "/dashboard/photos";
+const TRASH_PATH = "/dashboard/photos/trash";
 
 export default async function PhotosPage({
   searchParams,
@@ -34,14 +36,18 @@ export default async function PhotosPage({
   const session = await requireRole(["owner", "admin", "member"]);
   const actor = actorFromSession(session);
   const canDelete = canDeletePhoto(actor);
+  const isOwner = actor.role === "owner";
   const page = parsePageParam((await searchParams).page);
 
-  const [totalPhotos, collections] = await Promise.all([
+  // D-08: the Trash is owner-only, so its count is queried (and its link
+  // rendered) only for the owner.
+  const [totalPhotos, collections, trashCount] = await Promise.all([
     prisma.photo.count({ where: NOT_DELETED }),
     prisma.collection.findMany({
       orderBy: { title: "asc" },
       select: { id: true, title: true, kind: true, createdById: true },
     }),
+    isOwner ? prisma.photo.count({ where: TRASHED }) : Promise.resolve(0),
   ]);
 
   // DATA-02: a page past the end goes to the last page, so the list query
@@ -88,12 +94,20 @@ export default async function PhotosPage({
         >
           Manage Collections
         </Link>
-        {actor.role === "owner" && (
+        {isOwner && (
           <Link
             href="/dashboard/photos/featured"
             className="text-sm text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-4 py-2 transition-colors"
           >
             Manage Featured
+          </Link>
+        )}
+        {isOwner && (
+          <Link
+            href={TRASH_PATH}
+            className="text-sm text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-4 py-2 transition-colors"
+          >
+            {trashCount > 0 ? `Trash (${trashCount})` : "Trash"}
           </Link>
         )}
         <a
@@ -107,12 +121,24 @@ export default async function PhotosPage({
       {photos.length === 0 ? (
         <Card padding="lg" className="text-center">
           <p className="text-muted-foreground text-sm">No photos uploaded yet.</p>
+          {isOwner && trashCount > 0 && (
+            <p className="text-sm text-muted-foreground mt-1">
+              {plural(trashCount, "photo")} in Trash.
+            </p>
+          )}
           <a
             href="/dashboard/photos/upload"
             className="inline-block mt-3 text-sm text-primary hover:text-primary/80 transition-colors"
           >
             Upload your first photo
           </a>
+          {isOwner && trashCount > 0 && (
+            <div className="mt-4">
+              <Button variant="outline" size="sm" asChild>
+                <Link href={TRASH_PATH}>Open Trash</Link>
+              </Button>
+            </div>
+          )}
         </Card>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
