@@ -687,6 +687,7 @@ describe('createCollection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRequireRole.mockResolvedValue(fakeSession);
+    prismaMock.collection.findMany.mockResolvedValue([]);
   });
 
   it('creates with slugified title and kind album', async () => {
@@ -1248,6 +1249,7 @@ describe('setPhotoPublished — photo ownership rules', () => {
 describe('createCollection — records the creator (D-08)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.collection.findMany.mockResolvedValue([]);
     prismaMock.collection.create.mockResolvedValue({});
   });
 
@@ -1571,11 +1573,15 @@ describe('AUTHZ-07 createCollection / updateCollection text rules', () => {
     vi.clearAllMocks();
     mockRequireRole.mockResolvedValue(fakeSession);
     prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+    prismaMock.collection.findMany.mockResolvedValue([]);
   });
 
-  it('title that slugifies to empty returns TITLE_REQUIRED', async () => {
-    expect(await createCollection({ title: '日本' })).toEqual({ ok: false, error: 'TITLE_REQUIRED' });
-    expect(prismaMock.collection.create).not.toHaveBeenCalled();
+  it('title that slugifies to empty is created as "album" (DATA-03)', async () => {
+    prismaMock.collection.create.mockResolvedValue({});
+    expect(await createCollection({ title: '日本' })).toEqual({ ok: true });
+    expect(prismaMock.collection.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ title: '日本', slug: 'album' }),
+    });
   });
 
   it('256-char title and 2001-char description return FIELD_TOO_LONG', async () => {
@@ -1589,9 +1595,10 @@ describe('AUTHZ-07 createCollection / updateCollection text rules', () => {
     expect(await createCollection({ title: 'a'.repeat(255) })).toEqual({ ok: true });
   });
 
-  it('create P2002 -> SLUG_TAKEN', async () => {
+  it('create P2002 on every attempt -> SLUG_TAKEN after the retry budget', async () => {
     prismaMock.collection.create.mockRejectedValue(prismaErr('P2002'));
     expect(await createCollection({ title: 'Trip' })).toEqual({ ok: false, error: 'SLUG_TAKEN' });
+    expect(prismaMock.collection.create).toHaveBeenCalledTimes(10);
   });
 
   it('create rethrows unmapped errors', async () => {
@@ -1603,5 +1610,111 @@ describe('AUTHZ-07 createCollection / updateCollection text rules', () => {
     expect(await updateCollection('c1', { title: 'a'.repeat(256) })).toEqual(FIELD_TOO_LONG);
     expect(await updateCollection('c1', { description: 'd'.repeat(2001) })).toEqual(FIELD_TOO_LONG);
     expect(prismaMock.collection.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('createCollection — slug rules (DATA-03)', () => {
+  const SLUG_RESERVED = { ok: false, error: 'SLUG_RESERVED' };
+  const createdSlugs = () =>
+    prismaMock.collection.create.mock.calls.map(
+      (call) => (call[0] as { data: { slug: string } }).data.slug,
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRequireRole.mockResolvedValue(fakeSession);
+    prismaMock.collection.findMany.mockResolvedValue([]);
+    prismaMock.collection.create.mockResolvedValue({});
+  });
+
+  it.each(['Featured', 'Mémorial', '  FEATURED! ', 'memorial'])(
+    'reserved title %j -> SLUG_RESERVED with no create',
+    async (title) => {
+      expect(await createCollection({ title })).toEqual(SLUG_RESERVED);
+      expect(prismaMock.collection.create).not.toHaveBeenCalled();
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a title that only starts with a reserved word is allowed', async () => {
+    expect(await createCollection({ title: 'Featured 2' })).toEqual({ ok: true });
+    expect(createdSlugs()).toEqual(['featured-2']);
+  });
+
+  it('reads existing slugs by prefix', async () => {
+    await createCollection({ title: 'Trip' });
+    expect(prismaMock.collection.findMany).toHaveBeenCalledWith({
+      where: { slug: { startsWith: 'trip' } },
+      select: { slug: true },
+    });
+  });
+
+  it('suffixes -2 when the slug already exists', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([{ slug: 'trip' }]);
+    expect(await createCollection({ title: 'Trip' })).toEqual({ ok: true });
+    expect(createdSlugs()).toEqual(['trip-2']);
+  });
+
+  it('takes the lowest free suffix', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([
+      { slug: 'trip' },
+      { slug: 'trip-2' },
+      { slug: 'trip-4' },
+      { slug: 'tripod' },
+    ]);
+    await createCollection({ title: 'Trip' });
+    expect(createdSlugs()).toEqual(['trip-3']);
+  });
+
+  it('an emoji-only title is created as "album"', async () => {
+    expect(await createCollection({ title: '🎉' })).toEqual({ ok: true });
+    expect(createdSlugs()).toEqual(['album']);
+  });
+
+  it('an emoji-only title takes album-2 when "album" exists', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([{ slug: 'album' }]);
+    await createCollection({ title: '🎉' });
+    expect(createdSlugs()).toEqual(['album-2']);
+  });
+
+  it('retries a lost race with the next suffix (P2002 twice, then ok)', async () => {
+    prismaMock.collection.create
+      .mockRejectedValueOnce(prismaErr('P2002'))
+      .mockRejectedValueOnce(prismaErr('P2002'))
+      .mockResolvedValueOnce({});
+
+    expect(await createCollection({ title: 'Trip' })).toEqual({ ok: true });
+    expect(prismaMock.collection.create).toHaveBeenCalledTimes(3);
+    const slugs = createdSlugs();
+    expect(slugs).toEqual(['trip', 'trip-2', 'trip-3']);
+    expect(new Set(slugs).size).toBe(3);
+    expect(mockRevalidatePath).toHaveBeenCalledWith('/photos');
+  });
+
+  it('re-reads existing slugs on each retry', async () => {
+    prismaMock.collection.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ slug: 'trip' }, { slug: 'trip-2' }]);
+    prismaMock.collection.create
+      .mockRejectedValueOnce(prismaErr('P2002'))
+      .mockResolvedValueOnce({});
+
+    expect(await createCollection({ title: 'Trip' })).toEqual({ ok: true });
+    expect(createdSlugs()).toEqual(['trip', 'trip-3']);
+  });
+
+  it('gives up with SLUG_TAKEN after ten lost races, without revalidating', async () => {
+    prismaMock.collection.create.mockRejectedValue(prismaErr('P2002'));
+
+    expect(await createCollection({ title: 'Trip' })).toEqual({ ok: false, error: 'SLUG_TAKEN' });
+    expect(prismaMock.collection.create).toHaveBeenCalledTimes(10);
+    expect(new Set(createdSlugs()).size).toBe(10);
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('whitespace-only title is still TITLE_REQUIRED with no reads', async () => {
+    expect(await createCollection({ title: '   ' })).toEqual({ ok: false, error: 'TITLE_REQUIRED' });
+    expect(prismaMock.collection.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.collection.create).not.toHaveBeenCalled();
   });
 });

@@ -24,6 +24,7 @@ import {
 import { prismaErrorCode } from "@/lib/prisma-errors";
 import { NOT_DELETED } from "@/lib/soft-delete";
 import { nextSortOrder, mergeOrder } from "@/lib/sort-order";
+import { slugify, isReservedSlug, pickSlug } from "@/lib/slug";
 
 // Phase 41: every action below re-checks authorization server-side.
 // - Surface collections (memorial, featured) are owner-only (D-06).
@@ -37,13 +38,8 @@ import { nextSortOrder, mergeOrder } from "@/lib/sort-order";
 
 const EDIT_ROLES = ["owner", "admin", "member"];
 
-function slugify(s: string) {
-  return s
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+// DATA-03: bounded retry for a slug lost to a concurrent create (P2002).
+const SLUG_ATTEMPTS = 10;
 
 async function revalidateSurfaces() {
   revalidatePath("/photos");
@@ -319,25 +315,40 @@ export async function createCollection(input: {
   if (title.length > TEXT_LIMITS.title || (description?.length ?? 0) > TEXT_LIMITS.description) {
     return actionError("FIELD_TOO_LONG");
   }
-  const slug = slugify(title);
-  if (!slug) return actionError("TITLE_REQUIRED");
+  // DATA-03: the slug is derived here, never supplied by the client. A surface
+  // slug is a clear error; a collision silently becomes base-2, base-3, ...
+  const base = slugify(title);
+  if (isReservedSlug(base)) return actionError("SLUG_RESERVED");
 
-  try {
-    await prisma.collection.create({
-      data: {
-        title,
-        slug,
-        description: description || null,
-        kind: "album",
-        createdById: session.user.id,
-      },
+  // Slugs this call lost to a concurrent create, kept across re-reads so a
+  // stale read can never hand back the same candidate.
+  const lost = new Set<string>();
+  for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt++) {
+    const existing = await prisma.collection.findMany({
+      where: { slug: { startsWith: base } },
+      select: { slug: true },
     });
-  } catch (err) {
-    if (prismaErrorCode(err) === "P2002") return actionError("SLUG_TAKEN");
-    throw err;
+    const taken = new Set([...existing.map((c) => c.slug), ...lost]);
+    const slug = pickSlug(base, taken);
+    try {
+      await prisma.collection.create({
+        data: {
+          title,
+          slug,
+          description: description || null,
+          kind: "album",
+          createdById: session.user.id,
+        },
+      });
+      await revalidateSurfaces();
+      return actionOk();
+    } catch (err) {
+      if (prismaErrorCode(err) !== "P2002") throw err;
+      // Lost a race for this slug: re-read and try the next free suffix.
+      lost.add(slug);
+    }
   }
-  await revalidateSurfaces();
-  return actionOk();
+  return actionError("SLUG_TAKEN");
 }
 
 export async function updateCollection(
