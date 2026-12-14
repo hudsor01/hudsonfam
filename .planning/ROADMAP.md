@@ -256,7 +256,7 @@
 - [x] **Phase 43: Upload Pipeline** - Phone/HEIC uploads work via browser resize, magic-byte validation, rate limits, EXIF date, atomic upload/delete (completed 2026-12-11)
 - [x] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation (completed 2026-12-12)
 - [x] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking (completed 2026-12-13)
-- [ ] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed (all 9 plans executed 2026-12-14; awaiting verification)
+- [x] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed (completed 2026-12-14, PR #36)
 - [ ] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + backup runbook, canonical host, caching, script cleanup
 - [ ] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Renovate, bun audit gate and final zero-reachable-high audit
 - [ ] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync
@@ -618,7 +618,7 @@ Plans:
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
-| 46. Remaining Dependency Targets | 9/9 | In Progress|  |
+| 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |

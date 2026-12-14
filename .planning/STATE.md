@@ -2,15 +2,16 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: verifying
-last_updated: "2026-12-14T15:41:58.947Z"
+status: ready_to_plan
+last_updated: 2026-12-14T16:50:36.640Z
 last_activity: 2026-12-14
 progress:
   total_phases: 9
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 71
   completed_plans: 71
-  percent: 56
+  percent: 67
+stopped_at: Phase 46 complete (9/9) — ready to discuss Phase 47
 ---
 
 # State
@@ -20,13 +21,13 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 46 — remaining-dependency-targets
+**Current focus:** Phase 47 — correctness & data integrity
 
 ## Current Position
 
-Phase: 46 (remaining-dependency-targets) — EXECUTED, awaiting verification
-Plan: 9 of 9
-Status: Phase 46 executed (46-01..46-09 complete). Final head 5f18118 pushed on the owner's go; Vercel preview success (Node 26). Ready for phase verification and the secure gate (not yet verified); then one PR to main on the owner's go
+Phase: 47
+Plan: Not started
+Status: Ready to plan
 Last activity: 2026-12-14
 
 ## What's Done
