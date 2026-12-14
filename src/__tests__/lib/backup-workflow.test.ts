@@ -141,3 +141,71 @@ describe('backup workflow safety (DATA-06, D-13)', () => {
     expect(workflow).toMatch(/if: \$\{\{ !cancelled\(\) && steps\.rclone\.outcome == 'success' \}\}/);
   });
 });
+
+const runbook = readFileSync(join(root, 'docs/backup-restore-runbook.md'), 'utf8');
+
+const RUNBOOK_HEADINGS = [
+  '## What is protected where',
+  '## Recover a deleted photo',
+  '## Neon point-in-time restore (6 hours)',
+  '## Restore from a nightly dump',
+  '## Restore photos from the backup bucket',
+  '## Owner setup and secret rotation',
+  '## Manual backup (same commands as the workflow)',
+  '## When a backup fails',
+  '## Restore test record',
+];
+
+describe('backup and restore runbook (DATA-06, D-14)', () => {
+  it('has the nine required sections in order', () => {
+    const headings = runbook.split('\n').filter((l) => l.startsWith('## '));
+    expect(headings).toEqual(RUNBOOK_HEADINGS);
+  });
+
+  it('uses the same dump flags and archive check as the workflow', () => {
+    expect(runbook).toContain('pg_dump --format=custom --no-owner --no-privileges');
+    expect(runbook).toContain("--exclude-table-data='public.session'");
+    expect(runbook).toContain("--exclude-table-data='public.verification'");
+    expect(runbook).toContain(`--exclude-table-data='public."rateLimit"'`);
+    expect(runbook).toContain('pg_restore --list');
+    expect(runbook).toContain('postgres:18');
+    expect(runbook).toContain('rclone/rclone:1.76.1');
+    expect(runbook).toContain('read -rs');
+  });
+
+  it('names every secret the workflow reads', () => {
+    const names = new Set(
+      [...workflow.matchAll(/\$\{\{ secrets\.([A-Z0-9_]+) \}\}/g)].map((m) => m[1]),
+    );
+    expect(names.size).toBe(8);
+    for (const name of names) {
+      expect(runbook).toContain(`\`${name}\``);
+    }
+  });
+
+  it('keeps a restore test record table with the agreed columns', () => {
+    const record = runbook.slice(runbook.indexOf('## Restore test record'));
+    expect(record).toMatch(
+      /^\| Date \(UTC\) \| Dump used \| Photo \| Collection \| CollectionPhoto \| user \| InviteToken \| account \| _prisma_migrations \| R2 objects checked \| Teardown confirmed \| Outcome \|$/m,
+    );
+  });
+
+  it('contains no emails, hosts, ids or bucket names (public repo)', () => {
+    expect(runbook).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
+    expect(runbook).not.toMatch(/neon\.tech/);
+    expect(runbook).not.toMatch(/vercel\.app/);
+    // Connection strings carry placeholders only, host included.
+    expect(runbook).not.toMatch(/postgres(?:ql)?:\/\/[^\s`]*@(?!<)/);
+    expect(runbook).not.toMatch(/postgres(?:ql)?:\/\/(?!<|backup_ro:<)/);
+    expect(runbook).not.toMatch(/\bep-[a-z0-9-]{6,}/);
+    expect(runbook).not.toMatch(/\bbr-[a-z0-9-]{6,}/);
+    expect(runbook).not.toMatch(/\b[a-z]+-[a-z]+-\d{8}\b/);
+    expect(runbook).not.toMatch(/-pooler\.[a-z0-9]/);
+    expect(runbook).not.toMatch(/\b\d{1,3}(?:\.\d{1,3}){3}\b/);
+    expect(runbook).not.toMatch(/[0-9a-f]{32}/);
+    expect(runbook).not.toMatch(/hudsonfam-(?:photos|backup)\b/);
+    for (const m of runbook.matchAll(/([^\s/"]*)\.r2\.cloudflarestorage\.com/g)) {
+      expect(['<account-id>', '$R2_ACCOUNT_ID']).toContain(m[1]);
+    }
+  });
+});
