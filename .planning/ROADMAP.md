@@ -549,7 +549,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 46-08-PLAN.md — Age-gate catch-up: lucide-react 1.91.0, react-resizable-panels 4.27.3, react-day-picker 10.0.3 (hold and record if still under 48h)
+- [ ] 46-08-PLAN.md — Age-gate catch-up: lucide-react 1.91.0, react-resizable-panels 4.27.3, react-day-picker 10.0.3 (hold and record if still under 48h) — PARTIAL 2026-12-14: lucide-react + react-resizable-panels landed (b64bf52); react-day-picker 10.0.3 held until 2026-12-15T11:48:41Z, re-run to finish
 
 **Wave 9** *(blocked on Wave 8 completion)*
 

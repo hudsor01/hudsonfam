@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T01:36:59.929Z"
+last_updated: "2026-12-14T14:54:12.584Z"
 last_activity: 2026-12-14
 progress:
   total_phases: 9
@@ -26,7 +26,7 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 Phase: 46 (remaining-dependency-targets) — EXECUTING
 Plan: 8 of 9
-Status: Ready to execute
+Status: 46-08 partial (lucide-react 1.91.0 + react-resizable-panels 4.27.3 landed; react-day-picker 10.0.3 held by the 48h age gate until 2026-12-15T11:48:41Z; re-run 46-08 after that, then 46-09)
 Last activity: 2026-12-14
 
 ## What's Done
@@ -116,6 +116,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 46-06: Vercel installs with its own bun 1.3.14 and accepts the bun 1.4.5 lockfile (892 packages, no errors); no vercel.json installCommand needed
 - 46-07: eslint 10.17.0 BLOCKED (registry 2026-12-14T01:35Z: eslint-plugin-react 7.37.5 / -import 2.32.0 / -jsx-a11y 6.10.2 cap eslint at ^9); eslint stays 9.39.4, re-check row in Deferred Items
 - 46-07: typescript 7.0.2 BLOCKED (eslint-config-next 16.5.1 and typescript-eslint 8.75.0 peer typescript >=4.8.4 <6.1.0); typescript stays ^6.0.3, re-check row in Deferred Items
+- 46-08: lucide-react 1.91.0 (56.6h) and react-resizable-panels 4.27.3 (50.5h) LANDED after the 48h age gate (b64bf52); lockfile version bumps only, no new names, 0 untrusted
+- 46-08: react-day-picker 10.0.3 HELD (27.1h at 2026-12-14T14:52:55Z); stays ^10.0.2 (installed 10.0.2); clears 2026-12-15T11:48:41Z; 46-08 is partial, re-run after clears-at (hold row in Deferred Items)
 
 ## Blockers
 
