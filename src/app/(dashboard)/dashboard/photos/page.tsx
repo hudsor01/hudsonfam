@@ -1,12 +1,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
+import { DashboardPagination } from "@/components/dashboard/dashboard-pagination";
 import { deletePhoto } from "@/lib/dashboard-actions";
 import { requireRole } from "@/lib/session";
 import { NOT_DELETED } from "@/lib/soft-delete";
+import {
+  DASHBOARD_PAGE_SIZE,
+  pageHref,
+  parsePageParam,
+  totalPagesFor,
+} from "@/lib/pagination";
+import { plural } from "@/lib/utils";
 import {
   actorFromSession,
   canAddPhotoToCollection,
@@ -14,26 +23,48 @@ import {
 } from "@/lib/permissions";
 import { PhotoActions } from "./photo-actions";
 
-export default async function PhotosPage() {
+const BASE_PATH = "/dashboard/photos";
+
+export default async function PhotosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
   await connection();
   const session = await requireRole(["owner", "admin", "member"]);
   const actor = actorFromSession(session);
   const canDelete = canDeletePhoto(actor);
-  const [photos, totalPhotos, collections] = await Promise.all([
-    prisma.photo.findMany({
-      where: NOT_DELETED,
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      include: {
-        collections: { select: { collectionId: true } },
-      },
-      take: 60,
-    }),
+  const page = parsePageParam((await searchParams).page);
+
+  const [totalPhotos, collections] = await Promise.all([
     prisma.photo.count({ where: NOT_DELETED }),
     prisma.collection.findMany({
       orderBy: { title: "asc" },
       select: { id: true, title: true, kind: true, createdById: true },
     }),
   ]);
+
+  // DATA-02: a page past the end goes to the last page, so the list query
+  // below never runs with an out-of-range offset.
+  const totalPages = totalPagesFor(totalPhotos);
+  if (totalPhotos > 0 && page > totalPages) {
+    redirect(pageHref(BASE_PATH, totalPages));
+  }
+
+  const photos = await prisma.photo.findMany({
+    where: NOT_DELETED,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    include: {
+      collections: { select: { collectionId: true } },
+    },
+    skip: (page - 1) * DASHBOARD_PAGE_SIZE,
+    take: DASHBOARD_PAGE_SIZE,
+  });
+
+  const subtitle =
+    totalPages > 1
+      ? `${plural(totalPhotos, "photo")} · Page ${page} of ${totalPages}`
+      : plural(totalPhotos, "photo");
 
   // Build a collectionId → title lookup for album-kind collections only
   const albumMap = new Map(
@@ -46,7 +77,7 @@ export default async function PhotosPage() {
     <div>
       <SectionHeader
         title="Photos"
-        subtitle={`${totalPhotos} photos total`}
+        subtitle={subtitle}
         action={{ text: "+ Upload", href: "/dashboard/photos/upload" }}
       />
 
@@ -129,6 +160,8 @@ export default async function PhotosPage() {
           ))}
         </div>
       )}
+
+      <DashboardPagination basePath={BASE_PATH} page={page} totalPages={totalPages} />
     </div>
   );
 }

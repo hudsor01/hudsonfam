@@ -1,0 +1,157 @@
+// DATA-02 (audit BUG-02): the dashboard Photos page pages through the whole
+// library at 48 per page via ?page=, with no 60-photo cap.
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+
+// ============================================================
+// Mock setup (must be before imports of modules under test)
+// ============================================================
+
+const calls: string[] = [];
+
+vi.mock('next/server', () => ({
+  connection: async () => {
+    calls.push('connection');
+  },
+}));
+
+const mockRequireRole = vi.fn();
+vi.mock('@/lib/session', () => ({
+  requireRole: (...args: unknown[]) => {
+    calls.push('requireRole');
+    return mockRequireRole(...args);
+  },
+  getSession: vi.fn(),
+  requireSession: vi.fn(),
+}));
+
+class RedirectError extends Error {
+  constructor(public url: string) {
+    super(`NEXT_REDIRECT ${url}`);
+  }
+}
+const mockRedirect = vi.fn((url: string) => {
+  throw new RedirectError(url);
+});
+vi.mock('next/navigation', () => ({
+  redirect: (url: string) => mockRedirect(url),
+}));
+
+vi.mock('@/lib/dashboard-actions', () => ({ deletePhoto: vi.fn() }));
+
+vi.mock('@/app/(dashboard)/dashboard/photos/photo-actions', () => ({
+  PhotoActions: () => null,
+}));
+
+import '../mocks/prisma';
+import { prismaMock } from '../mocks/prisma';
+
+import PhotosPage from '@/app/(dashboard)/dashboard/photos/page';
+
+function photos(n: number) {
+  return Array.from({ length: n }, (_, i) => ({
+    id: `p-${i}`,
+    title: `Photo ${i}`,
+    uploadedById: 'owner-1',
+    collections: [],
+  }));
+}
+
+function setup(total: number, pageRows = Math.min(total, 48)) {
+  mockRequireRole.mockResolvedValue({ user: { id: 'owner-1', role: 'owner' }, session: { id: 's-1' } });
+  prismaMock.photo.count.mockResolvedValue(total);
+  prismaMock.photo.findMany.mockResolvedValue(photos(pageRows));
+  prismaMock.collection.findMany.mockResolvedValue([]);
+}
+
+async function renderPage(page?: string | string[]) {
+  const searchParams = Promise.resolve(page === undefined ? {} : { page });
+  render(await PhotosPage({ searchParams }));
+}
+
+describe('dashboard Photos page pagination (DATA-02)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calls.length = 0;
+  });
+
+  it('awaits connection() before the role check, with the unchanged role list', async () => {
+    setup(1);
+    await renderPage();
+    expect(calls.slice(0, 2)).toEqual(['connection', 'requireRole']);
+    expect(mockRequireRole).toHaveBeenCalledWith(['owner', 'admin', 'member']);
+  });
+
+  it('page 2 of 100 photos skips 48 and takes 48, stable order, trashed excluded', async () => {
+    setup(100);
+    await renderPage('2');
+    expect(prismaMock.photo.findMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { deletedAt: null },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: 48,
+        take: 48,
+      }),
+    );
+    expect(prismaMock.photo.count).toHaveBeenCalledWith({ where: { deletedAt: null } });
+  });
+
+  it('never uses the old 60-photo cap', async () => {
+    setup(200);
+    await renderPage();
+    for (const [args] of prismaMock.photo.findMany.mock.calls) {
+      expect(args.take).not.toBe(60);
+    }
+    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 0, take: 48 }),
+    );
+  });
+
+  it.each([undefined, 'abc', '0', '-1', '2.5'])('falls back to page 1 for %j', async (raw) => {
+    setup(100);
+    await renderPage(raw);
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 0, take: 48 }),
+    );
+  });
+
+  it('redirects a page past the end to the last page, before fetching photos', async () => {
+    setup(100);
+    await expect(renderPage('9')).rejects.toBeInstanceOf(RedirectError);
+    expect(mockRedirect).toHaveBeenCalledWith('/dashboard/photos?page=3');
+    expect(prismaMock.photo.findMany).not.toHaveBeenCalled();
+  });
+
+  it('redirects to the bare path when the last page is page 1', async () => {
+    setup(30);
+    await expect(renderPage('9')).rejects.toBeInstanceOf(RedirectError);
+    expect(mockRedirect).toHaveBeenCalledWith('/dashboard/photos');
+  });
+
+  it('never redirects an empty library', async () => {
+    setup(0);
+    await renderPage('9');
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(screen.getByText('No photos uploaded yet.')).toBeInTheDocument();
+  });
+
+  it('subtitle reads "1 photo" for a single photo, with no page suffix and no pagination bar', async () => {
+    setup(1);
+    await renderPage();
+    expect(screen.getByText('1 photo')).toBeInTheDocument();
+    expect(screen.queryByText(/photos total/)).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Photo pages' })).toBeNull();
+  });
+
+  it('subtitle reads "100 photos · Page 2 of 3" on page 2, with the pagination bar', async () => {
+    setup(100);
+    await renderPage('2');
+    expect(screen.getByText('100 photos · Page 2 of 3')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Photo pages' });
+    expect(nav.querySelector('[aria-current="page"]')).toHaveTextContent('2');
+    expect(screen.getByLabelText('Go to previous page')).toHaveAttribute('href', '/dashboard/photos');
+    expect(screen.getByLabelText('Go to next page')).toHaveAttribute('href', '/dashboard/photos?page=3');
+  });
+});
