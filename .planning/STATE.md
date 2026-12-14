@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T18:47:12.689Z"
-last_activity: 2026-12-14 -- Completed 47-01 (schema migrations M1-M4 rehearsed on local PG18)
+last_updated: "2026-12-14T18:56:30.000Z"
+last_activity: 2026-12-14 -- Completed 47-02 (one-off scripts deleted; canonical www SITE_URL)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 72
+  completed_plans: 73
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-01 complete (1/21); next 47-02
+Plan: 47-02 complete (2/21); next 47-03
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-01 (schema migrations M1-M4 rehearsed on local PG18; none applied to production). Resume file: `.planning/phases/47-correctness-data-integrity/47-01-SUMMARY.md`
+Last activity: 2026-12-14 -- Completed 47-02 (production one-off scripts deleted and guarded, DATA-09; every site URL from the www `SITE_URL` constant, DATA-07 code side). Resume file: `.planning/phases/47-correctness-data-integrity/47-02-SUMMARY.md`
 
 ## What's Done
 
@@ -63,7 +63,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
 | security | Switch prepare-image.ts to the heic-to/csp entry before CSP enforcement (HEIC conversion needs eval today) | with CSP enforcement |
 | ops | Browser copies of thumbnails cached under the pre-44 one-year immutable header expire on their own | accepted (D-12) |
-| seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | Phase 47 (canonical host); owner picks apex vs www |
+| seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | RESOLVED 2026-12-14 in 47-02 (16cae35, 6da0744): www via `src/lib/site.ts` SITE_URL (D-01); production check in 47-21 |
 | bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | quick task + one-off cleanup SQL (owner runs) |
 | bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | quick task |
 | bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | quick task (pre-existing) |
@@ -126,6 +126,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 46-09: final head 5f18118 pushed on its own owner go ("yes", 2026-12-14T15:38:25Z; branch only, no --force, origin/main unchanged at 503a574). Vercel status success; preview https://hudsonfam-li498yq25-hudson-dev.vercel.app built on Node 26 (engines override of the 24.x project setting), Vercel bun 1.3.14 accepted the 1.4.5 lockfile, Next 16.5.1, 1031/1031 pages. No PR opened
 - 47-01: native Postgres enums kept for user.role / Collection.kind / InviteToken.role: the pre-change Prisma client passed 18/18 read/write probe ops against the enum columns on the local PG18 rehearsal, so the CHECK-constraint fallback is not needed. Migrations M1-M4 (870d0db) are committed but UNAPPLIED; each goes to production only on its own owner go in 47-14..47-17
 - 47-01 (orchestrator security deviation): invite consumption is the new `InviteToken.consumedAt` (M3 adds and backfills it before nulling orphan usedById, and expires the orphans); the claim/pending/classify checks require consumedAt null AND usedById null, so neither the SET NULL FK nor pre-merge old-code finalizes can re-arm a consumed invite (f976997, 6a26632)
+- 47-02: `src/lib/site.ts` `SITE_URL = "https://www.thehudsonfam.com"` is the one origin for metadata, sitemap, robots and the memorial canonical/OG/JSON-LD; `auth-origins.ts` `PRODUCTION_URL` stays apex (Google OAuth). A whole-tree test forbids the apex literal under src/app and src/components. The three one-off scripts (fix-photo-data, verify-db-state, prisma/seed-content) are deleted and scripts-guard forbids UUID/cuid literals in scripts/*.ts and prisma/*.ts (ceb53ff)
 
 ## Blockers
 

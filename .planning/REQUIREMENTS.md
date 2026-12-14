@@ -78,7 +78,7 @@
 - [ ] **DATA-06**: A deleted photo can be recovered within a defined window (soft delete or a trash prefix), and a backup and restore runbook (Neon PITR window plus an R2 copy) is documented and has been tested once. _(audit DATA-02)_
 - [ ] **DATA-07**: Metadata, sitemap, robots and canonical URLs all use one canonical host, which matches the production redirect target. _(audit BUG-05)_
 - [ ] **DATA-08**: Public photo data is cached with `'use cache'` and tags and invalidated by every photo or collection mutation. The pg pool is registered with `attachDatabasePool` on Vercel. _(audit BUG-06, BUG-07)_
-- [ ] **DATA-09**: One-off scripts with hard-coded IDs that run against the production database are deleted or archived with a guard. _(audit OPS-01)_
+- [x] **DATA-09**: One-off scripts with hard-coded IDs that run against the production database are deleted or archived with a guard. _(audit OPS-01)_
 
 ### Quality, Accessibility, Testing & Docs — QUAL
 
@@ -163,7 +163,7 @@ Deferred — tracked, not in this milestone.
 | DATA-06 | Phase 47 | Pending |
 | DATA-07 | Phase 47 | Pending |
 | DATA-08 | Phase 47 | Pending |
-| DATA-09 | Phase 47 | Pending |
+| DATA-09 | Phase 47 | Complete |
 | QUAL-01 | Phase 48 | Pending |
 | QUAL-02 | Phase 48 | Pending |
 | QUAL-03 | Phase 48 | Pending |
