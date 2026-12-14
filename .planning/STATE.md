@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T19:08:00.000Z"
-last_activity: 2026-12-14 -- Completed 47-04 (public readers, sitemap and main dashboard readers hide trashed photos)
+last_updated: "2026-12-14T19:10:00.000Z"
+last_activity: 2026-12-14 -- Completed 47-05 (memorial and Featured managers hide trashed photos; read-path source scan)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 75
+  completed_plans: 76
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-04 complete (4/21); next 47-05
+Plan: 47-05 complete (5/21); next 47-06
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-04 (every public photo reader in `photo-queries.ts` filters `PUBLIC_PHOTO`, album cards fall back when the cover is trashed, the picker library filters `NOT_DELETED`; sitemap and dashboard home / Photos / Collections / album pages hide trashed photos; `(sortOrder, id)` tiebreak on those reads; DATA-06 and DATA-01 parts). Resume file: `.planning/phases/47-correctness-data-integrity/47-04-SUMMARY.md`
+Last activity: 2026-12-14 -- Completed 47-05 (memorial dashboard, memorial media and Featured managers list, count and offer only non-trashed photos; Featured cap counts non-trashed members with the over-limit message and the migrations copy for a missing row; `soft-delete-filters.test.ts` fails on any unfiltered Prisma photo read in src/app or src/lib, with temporary allowlist entries for collection-actions and api/photos (47-06) and api/images (47-09); DATA-06 and DATA-05 parts). Resume file: `.planning/phases/47-correctness-data-integrity/47-05-SUMMARY.md`
 
 ## What's Done
 
@@ -129,6 +129,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-02: `src/lib/site.ts` `SITE_URL = "https://www.thehudsonfam.com"` is the one origin for metadata, sitemap, robots and the memorial canonical/OG/JSON-LD; `auth-origins.ts` `PRODUCTION_URL` stays apex (Google OAuth). A whole-tree test forbids the apex literal under src/app and src/components. The three one-off scripts (fix-photo-data, verify-db-state, prisma/seed-content) are deleted and scripts-guard forbids UUID/cuid literals in scripts/*.ts and prisma/*.ts (ceb53ff)
 - 47-03: `deletePhoto` is one conditional `photo.updateMany` (`{ id, deletedAt: null }` -> deletedAt now, deletedById session user; count 0 -> NOT_FOUND); no row delete, no R2 call, memberships kept. Delete rights unchanged (owner/admin). Shared `NOT_DELETED` / `PUBLIC_PHOTO` / `TRASHED` / `TRASH_RETENTION_DAYS` / `trashCutoff` / `daysLeft` in client-safe `src/lib/soft-delete.ts`; Wave 0 mock adds `passthroughTransaction()` (f01e7cc, 9073051)
 - 47-04: public readers filter through `PUBLIC_PHOTO` (CollectionPhoto filter `{ photo: PUBLIC_PHOTO }`, also on album `_count` and the sitemap `some`); an album card uses its cover only when `published && deletedAt === null`, else the first visible photo; dashboard readers use `NOT_DELETED` (filtered relation `_count` form `{ photos: { where: { photo: NOT_DELETED } } }`); every sortOrder read in photo-queries and the album page orders `[{ sortOrder: "asc" }, { id: "asc" }]` (7d2e177, d1f0e79)
+- 47-05: Featured manager counts non-trashed members for the cap (D-21); over the cap it shows `Over the limit: the homepage shows the first {FEATURED_MAX}. Remove {n} to choose.` and the Live Preview shows the first FEATURED_MAX. `soft-delete-filters.test.ts` scans src/app + src/lib for Prisma photo reads; allowlist entries ending `removed in 47-NN.` fail once that plan's SUMMARY exists (89603af, 985ffe6)
 
 ## Blockers
 

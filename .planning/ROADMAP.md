@@ -591,7 +591,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 47-05-PLAN.md — Memorial/Featured manager filters (D-21 count) + source-scan test for every photo read path
+- [x] 47-05-PLAN.md — Memorial/Featured manager filters (D-21 count) + source-scan test for every photo read path
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -703,6 +703,6 @@ Plans:
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
-| 47. Correctness & Data Integrity | 4/21 | In Progress|  |
+| 47. Correctness & Data Integrity | 5/21 | In Progress|  |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
