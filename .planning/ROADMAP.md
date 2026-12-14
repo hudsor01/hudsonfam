@@ -533,7 +533,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 46-04-PLAN.md — vitest 5.1.2 + @testing-library/jest-dom 8.0.0 in one atomic commit; happy-dom 21.0.4 verified
+- [x] 46-04-PLAN.md — vitest 5.1.2 + @testing-library/jest-dom 8.0.0 in one atomic commit; happy-dom 21.0.4 verified
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -618,7 +618,7 @@ Plans:
 | 43. Upload Pipeline | 13/13 | Complete   | 2026-12-11 |
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
-| 46. Remaining Dependency Targets | 3/9 | In Progress|  |
+| 46. Remaining Dependency Targets | 4/9 | In Progress|  |
 | 47. Correctness & Data Integrity | 0/TBD | Not started | - |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
