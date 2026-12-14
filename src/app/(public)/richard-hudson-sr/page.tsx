@@ -29,6 +29,10 @@ function safeJsonLd(data: unknown): string {
 const getMemorialPhotos = cache(getPublicMemorialPhotos);
 
 export async function generateMetadata(): Promise<Metadata> {
+  // Request-time metadata, like the page body: the memorial reader is now a
+  // cached function (DATA-08), which prerendering would otherwise fill at
+  // build time with a database read.
+  await connection();
   const photos = await getMemorialPhotos();
   const firstPhoto = photos[0];
   const ogImage = firstPhoto

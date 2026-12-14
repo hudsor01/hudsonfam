@@ -286,6 +286,33 @@ describe('getPublicAlbumBySlug', () => {
     expect(await getPublicAlbumBySlug('x')).toBeNull();
   });
 
+  it.each(['../etc', 'UPPER', 'a'.repeat(81), '', 'has space', 'trip%2F..'])(
+    'rejects malformed slug %j without a query (T-47-44)',
+    async (slug) => {
+      expect(await getPublicAlbumBySlug(slug)).toBeNull();
+      expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+    }
+  );
+
+  it('queries a well-formed slug as before', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue(null);
+
+    await getPublicAlbumBySlug('family-trip');
+
+    expect(prismaMock.collection.findUnique).toHaveBeenCalledTimes(1);
+    expect(prismaMock.collection.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { slug: 'family-trip' } })
+    );
+  });
+
+  it('accepts an 80-character slug', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue(null);
+
+    await getPublicAlbumBySlug('a'.repeat(80));
+
+    expect(prismaMock.collection.findUnique).toHaveBeenCalledTimes(1);
+  });
+
   it('filters published, non-trashed photos and returns ids only', async () => {
     prismaMock.collection.findUnique.mockResolvedValue({
       title: 'T',

@@ -23,6 +23,9 @@ vi.mock('next/cache', async (importOriginal) => {
     cacheTag: () => {},
     unstable_cacheLife: () => {},
     unstable_cacheTag: () => {},
+    // The real updateTag throws outside a Server Action request scope; suites
+    // that assert invalidation mock next/cache locally with spies (DATA-08).
+    updateTag: () => {},
   };
 });
 

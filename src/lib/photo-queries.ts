@@ -1,4 +1,6 @@
+import { cacheLife, cacheTag } from "next/cache";
 import prisma from "@/lib/prisma";
+import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import { FEATURED_SLUG, FEATURED_MAX } from "@/lib/featured";
 import { NOT_DELETED, PUBLIC_PHOTO } from "@/lib/soft-delete";
 import type {
@@ -28,6 +30,9 @@ const BY_SORT_ORDER = [{ sortOrder: "asc" }, { id: "asc" }] as const;
  * Returns [] when the featured collection row is absent.
  */
 export async function getFeaturedPhotos(): Promise<PublicPhoto[]> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   const collection = await prisma.collection.findUnique({
     where: { slug: FEATURED_SLUG },
     select: {
@@ -73,6 +78,9 @@ export async function getUncollectedPhotos() {
 
 /** Public All Photos: published, not trashed, uncollected, ids only. */
 export async function getPublicUncollectedPhotos(): Promise<PublicPhoto[]> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   return prisma.photo.findMany({
     where: {
       ...PUBLIC_PHOTO,
@@ -91,6 +99,9 @@ export async function getPublicUncollectedPhotos(): Promise<PublicPhoto[]> {
  * only; a trashed or unpublished cover falls back to the first visible photo.
  */
 export async function getPublicAlbumCards(): Promise<PublicAlbumCard[]> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   const albums = await prisma.collection.findMany({
     where: { kind: COLLECTION_KIND.ALBUM },
     orderBy: { date: "desc" },
@@ -127,13 +138,32 @@ export async function getPublicAlbumCards(): Promise<PublicAlbumCard[]> {
   }));
 }
 
-/** Public album page data: published, non-trashed photos only, ids only. */
-export async function getPublicAlbumBySlug(slug: string): Promise<{
+/** Album slug shape (DATA-03 slugify output; 80 leaves room for legacy slugs). */
+const ALBUM_SLUG_RE = /^[a-z0-9-]{1,80}$/;
+
+type PublicAlbum = {
   title: string;
   description: string | null;
   kind: string;
   photos: PublicPhoto[];
-} | null> {
+};
+
+/**
+ * Public album page data: published, non-trashed photos only, ids only.
+ * The slug is part of the cache key, so a malformed (bot-supplied) slug is
+ * rejected here and never creates a cache entry (T-47-44).
+ */
+export async function getPublicAlbumBySlug(
+  slug: string,
+): Promise<PublicAlbum | null> {
+  if (!ALBUM_SLUG_RE.test(slug)) return null;
+  return readPublicAlbumBySlug(slug);
+}
+
+async function readPublicAlbumBySlug(slug: string): Promise<PublicAlbum | null> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   const album = await prisma.collection.findUnique({
     where: { slug },
     select: {
@@ -160,6 +190,9 @@ export async function getPublicAlbumBySlug(slug: string): Promise<{
 
 /** Memorial page photos: published, non-trashed only. */
 export async function getPublicMemorialPhotos(): Promise<PublicMemorialPhoto[]> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   const rows = await prisma.collectionPhoto.findMany({
     where: { collection: { slug: "memorial" }, ...PUBLISHED_PHOTO },
     orderBy: [...BY_SORT_ORDER],
