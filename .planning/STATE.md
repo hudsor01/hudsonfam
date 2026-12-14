@@ -67,6 +67,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | quick task + one-off cleanup SQL (owner runs) |
 | bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | quick task |
 | bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | quick task (pre-existing) |
+| deps | Re-check eslint 10.17.0 when eslint-plugin-react, eslint-plugin-import and eslint-plugin-jsx-a11y (via eslint-config-next) declare eslint ^10 peer support; blocked 2026-12-14 by eslint-plugin-react@7.37.5 `eslint ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7 \|\| ^8 \|\| ^9.7`, eslint-plugin-import@2.32.0 `eslint ^2 \|\| ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7.2.0 \|\| ^8 \|\| ^9`, eslint-plugin-jsx-a11y@6.10.2 `eslint ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7 \|\| ^8 \|\| ^9` (46-07; eslint stays 9.39.4) | re-check before Phase 48 close (DEPS-17) or next milestone |
+| deps | Re-check typescript 7.0.2 when eslint-config-next and typescript-eslint peer ranges allow >=7; blocked 2026-12-14 by eslint-config-next 16.5.1 `typescript >=4.8.4 <6.1.0` and typescript-eslint 8.75.0 `typescript >=4.8.4 <6.1.0` (installed 8.74.0 same range; canary 16.6.0-canary.18 / 8.75.1-alpha.19 unchanged) (46-07; typescript stays ^6.0.3) | re-check before Phase 48 close (DEPS-17) or next milestone |
 
 ## Key Decisions (v6.0)
 
