@@ -1,15 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useZodForm } from "@/lib/form-utils";
+import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
 import { collectionFormSchema } from "@/lib/schemas";
-import { actionErrorMessage, ACTION_FALLBACK_MESSAGE, type ActionResult } from "@/lib/action-result";
+import { cn } from "@/lib/utils";
+import {
+  actionErrorMessage,
+  ACTION_FALLBACK_MESSAGE,
+  type ActionErrorCode,
+  type ActionResult,
+} from "@/lib/action-result";
 
 interface CollectionFormProps {
   action: (input: { title: string; description?: string }) => Promise<ActionResult>;
@@ -25,9 +31,20 @@ interface CollectionFormProps {
   successHref?: string;
 }
 
+// DATA-03 (UI-SPEC Surface 3): server codes about the title render inline under
+// Title; every other code stays a toast.
+const TITLE_ERROR_CODES: ReadonlySet<ActionErrorCode> = new Set([
+  "SLUG_RESERVED",
+  "SLUG_TAKEN",
+  "TITLE_REQUIRED",
+  "FIELD_TOO_LONG",
+]);
+
 export function CollectionForm({ action, initial, successHref }: CollectionFormProps) {
   const router = useRouter();
-  const [isPending, setIsPending] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const form = useZodForm({
     defaultValues: {
@@ -35,79 +52,113 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
       description: initial?.description ?? "",
     },
     schema: collectionFormSchema,
+    onSubmit: async ({ value }) => {
+      try {
+        const result = await action({
+          title: value.title,
+          description: value.description || undefined,
+        });
+        if (!result.ok) {
+          if (TITLE_ERROR_CODES.has(result.error)) {
+            setServerError(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
+            titleRef.current?.focus();
+            return;
+          }
+          // Errors are reported once, via toast (UI-SPEC 44) — no inline banner.
+          toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
+          return;
+        }
+        toast.success(initial ? "Collection updated" : "Collection created");
+        if (successHref) router.push(successHref);
+      } catch {
+        toast.error(ACTION_FALLBACK_MESSAGE);
+      }
+    },
+    // A failed attempt moves focus to the first invalid field.
+    onSubmitInvalid: () => {
+      const meta = form.state.fieldMeta;
+      if (meta.title?.errors.length) titleRef.current?.focus();
+      else if (meta.description?.errors.length) descriptionRef.current?.focus();
+    },
   });
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     e.stopPropagation();
-
-    form.handleSubmit();
-
-    if (!form.state.isValid) return;
-
-    setIsPending(true);
-    try {
-      const values = form.state.values;
-      const result = await action({
-        title: values.title,
-        description: values.description || undefined,
-      });
-      // Errors are reported once, via toast (UI-SPEC 44) — no inline banner.
-      if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
-        return;
-      }
-      toast.success(initial ? "Collection updated" : "Collection created");
-      if (successHref) router.push(successHref);
-    } catch {
-      toast.error(ACTION_FALLBACK_MESSAGE);
-    } finally {
-      setIsPending(false);
-    }
+    await form.handleSubmit();
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5 max-w-2xl">
       <form.Field name="title">
-        {(field) => (
-          <Input
-            label="Title"
-            name="title"
-            value={field.state.value}
-            onChange={(e) => field.handleChange(e.target.value)}
-            onBlur={field.handleBlur}
-            error={field.state.meta.errors.join(", ") || undefined}
-          />
-        )}
+        {(field) => {
+          const showError = field.state.meta.isBlurred || form.state.submissionAttempts > 0;
+          const error =
+            serverError ?? (showError ? fieldErrorMessage(field.state.meta.errors) : undefined);
+          return (
+            <Input
+              ref={titleRef}
+              label="Title"
+              name="title"
+              value={field.state.value}
+              onChange={(e) => {
+                setServerError(null);
+                field.handleChange(e.target.value);
+              }}
+              onBlur={field.handleBlur}
+              error={error}
+            />
+          );
+        }}
       </form.Field>
 
       <form.Field name="description">
-        {(field) => (
-          <div className="space-y-1.5">
-            <Label htmlFor="description">Description</Label>
-            <textarea
-              id="description"
-              name="description"
-              rows={3}
-              value={field.state.value}
-              onChange={(e) => field.handleChange(e.target.value)}
-              onBlur={field.handleBlur}
-              className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-foreground caret-primary placeholder:text-text-dim focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 resize-y field-sizing-content"
-              placeholder="What is this collection about?"
-            />
-            {field.state.meta.errors.length > 0 && (
-              <p className="text-xs text-destructive mt-1">
-                {field.state.meta.errors.join(", ")}
-              </p>
-            )}
-          </div>
-        )}
+        {(field) => {
+          const showError = field.state.meta.isBlurred || form.state.submissionAttempts > 0;
+          const error = showError ? fieldErrorMessage(field.state.meta.errors) : undefined;
+          return (
+            <div className="space-y-1.5">
+              <Label htmlFor="description">Description</Label>
+              <textarea
+                ref={descriptionRef}
+                id="description"
+                name="description"
+                rows={3}
+                value={field.state.value}
+                onChange={(e) => field.handleChange(e.target.value)}
+                onBlur={field.handleBlur}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "description-error" : undefined}
+                className={cn(
+                  "w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-foreground caret-primary placeholder:text-text-dim focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 resize-y field-sizing-content",
+                  error && "border-destructive"
+                )}
+                placeholder="What is this collection about?"
+              />
+              {error && (
+                <p id="description-error" className="text-xs text-destructive mt-1">
+                  {error}
+                </p>
+              )}
+            </div>
+          );
+        }}
       </form.Field>
 
       <div className="flex gap-3 pt-2">
-        <Button type="submit" disabled={isPending}>
-          {initial ? "Update Collection" : "Create Collection"}
-        </Button>
+        <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting] as const}>
+          {([canSubmit, isSubmitting]) => (
+            <Button type="submit" disabled={!canSubmit || isSubmitting}>
+              {isSubmitting
+                ? initial
+                  ? "Saving..."
+                  : "Creating..."
+                : initial
+                  ? "Update Collection"
+                  : "Create Collection"}
+            </Button>
+          )}
+        </form.Subscribe>
         <Link href="/dashboard/photos/albums">
           <Button type="button" variant="ghost">
             Cancel
