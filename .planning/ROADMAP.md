@@ -635,7 +635,7 @@ Plans:
 
 **Wave 16** *(blocked on Wave 15 completion)*
 
-- [ ] 47-16-PLAN.md — Apply M3 user FKs + D-20 data fixes on owner go
+- [x] 47-16-PLAN.md — Apply M3 user FKs + D-20 data fixes on owner go
 
 **Wave 17** *(blocked on Wave 16 completion)*
 
@@ -703,6 +703,6 @@ Plans:
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
-| 47. Correctness & Data Integrity | 15/21 | In Progress|  |
+| 47. Correctness & Data Integrity | 16/21 | In Progress|  |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |

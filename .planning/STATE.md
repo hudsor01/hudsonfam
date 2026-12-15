@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-14T22:50:00.000Z"
-last_activity: 2026-12-14 -- Completed 47-15 (M2 20261214120100_enums_drop_redundant_indexes applied to production on owner go)
+last_updated: "2026-12-15T01:00:00.000Z"
+last_activity: 2026-12-15 -- Completed 47-16 (M3 20261214120200_user_fks_data_fixes applied to production on owner go)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 86
+  completed_plans: 87
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-15 complete (15/21); next 47-16
+Plan: 47-16 complete (16/21); next 47-17
 Status: Executing
-Last activity: 2026-12-14 -- Completed 47-15 (owner "yes" at 2026-12-14T22:43:09Z to the named question for `20261214120100_enums_drop_redundant_indexes` only; P-APPLY hold-aside: exactly that one pending, deploy exit 0 applied only it, held dirs restored. Post-check: public.user.role UserRole, Collection.kind CollectionKind default album, InviteToken.role InviteRole default member; enum labels as planned; 0 redundant indexes; counts unchanged; M1 and M2 finished; production /, /photos, /login 200). Resume file: `.planning/phases/47-correctness-data-integrity/47-15-SUMMARY.md`
+Last activity: 2026-12-15 -- Completed 47-16 (owner "yes" at 2026-12-15T00:53:37Z to the named question for `20261214120200_user_fks_data_fixes` only; P-APPLY hold-aside: exactly that one pending, deploy exit 0 applied only it, held dir restored. Post-check: five user FKs (uploadedById RESTRICT, other four SET NULL, all ON UPDATE CASCADE), createdBy nullable, 0 orphan usedById, 0 duplicate position groups, 2/2 invites consumedAt set, featured 0..8, counts unchanged, M1-M3 finished; production /, /photos, /login 200). Resume file: `.planning/phases/47-correctness-data-integrity/47-16-SUMMARY.md`
 
 ## What's Done
 
@@ -140,6 +140,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-13: backups only add. The workflow's only removal is `rclone deletefile` of dumps under `db/` beyond the newest 30, after a verified upload; photos go through `rclone copy` (never sync/move/delete), so purged photos stay in the backup bucket. Secrets reach run scripts only via env (no `${{ }}` in any run body), every run body starts with `set -euo pipefail`, and `backup-workflow.test.ts` enforces it. The eight repo secrets: BACKUP_DATABASE_URL, R2_ACCOUNT_ID, R2_SRC_ACCESS_KEY_ID, R2_SRC_SECRET_ACCESS_KEY, R2_SRC_BUCKET, R2_DST_ACCESS_KEY_ID, R2_DST_SECRET_ACCESS_KEY, R2_DST_BUCKET (owner creates in 47-18). The runbook names buckets only as `<main-bucket>`/`<backup-bucket>` (361a818, e99498d)
 - 47-14: M1 (soft-delete columns + index) is live in production; previews share the DB. M2-M4 remain pending in production and each needs its own owner go (47-15/16/17)
 - 47-15: M2 (enums + redundant index drop) is live in production. Schema checks via information_schema must filter `table_schema = 'public'`: Neon's own `neon_auth.user` also has a text `role` column. M3 and M4 still need their own go (47-16/17)
+- 47-16: M3 (user FKs, consumedAt, orphan-invite and featured-position fixes) is live in production. Main's pre-merge upload code can still create duplicate positions until the merge; 47-21 re-checks the duplicate-group count. Album slugs other than memorial/featured contain personal details and are never written to committed files
 
 ## Blockers
 
