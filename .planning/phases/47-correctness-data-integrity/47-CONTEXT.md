@@ -82,6 +82,9 @@ No new user-facing capabilities beyond what the requirements name. The Trash vie
   - renumber `sortOrder` in the 2 collections with duplicate positions, keeping their current visual order (sortOrder, then id)
 - **D-21:** The Featured cap counts only non-trashed members.
 
+### Owner decision during execution (2026-12-15)
+- **D-22:** No external backups. The owner dropped the second R2 bucket, the nightly `pg_dump` + photo-mirror workflow, the `backup_ro` role, the eight GitHub secrets and the restore rehearsal: they add monthly cost and upkeep to a simple family site. **Supersedes D-11, D-12 (nightly dumps; the Neon 6-hour window stays), D-13, D-15 and D-19**, and narrows D-14 to a recovery runbook (`docs/recovery-runbook.md`: Trash, Neon PITR, CRON_SECRET). Recovery is the 30-day Trash plus Neon point-in-time restore; a purge is final. The workflow and its test were removed (00847f3); 47-18 closes without execution.
+
 ### Carried forward
 - **D-16:** Every migration (FKs, enums, surface-collection seed, soft-delete column) is a step you confirm; none is applied automatically. Claude never runs `prisma migrate`/`db push` against production without your explicit go for that migration.
   - The surface seed uses `INSERT … ON CONFLICT DO NOTHING`, so it is idempotent.

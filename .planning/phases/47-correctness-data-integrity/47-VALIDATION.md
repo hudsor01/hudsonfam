@@ -72,8 +72,8 @@ Task ID = `{plan}-{task}`. Test names are files under `src/__tests__/` (`lib/`, 
 | 47-12-01 | 47-12 | 12 | DATA-08 | T-47-SC | registry evidence | curl registry age check (>= 48 h) | n/a | ⬜ pending |
 | 47-12-02 | 47-12 | 12 | DATA-08 | T-47-SC | checkpoint:human-verify | package.json has no @vercel/functions before approval | n/a | ⬜ pending |
 | 47-12-03 | 47-12 | 12 | DATA-08 | T-47-SC, T-47-46/47 | static + build | `bun install --frozen-lockfile` + `bunx vitest run prisma-pool server-only-guard` + `bun run build` | prisma-pool ❌ created here | ⬜ pending |
-| 47-13-01 | 47-13 | 13 | DATA-06 | T-47-48..53 | static | `bunx vitest run backup-workflow` + YAML parse | ❌ created here | ⬜ pending |
-| 47-13-02 | 47-13 | 13 | DATA-06 | T-47-48..53 | static | `bunx vitest run backup-workflow` (runbook rules) + heading count | ✅ extend | ⬜ pending |
+| 47-13-01 | 47-13 | 13 | DATA-06 | T-47-48..53 | static | `bunx vitest run backup-workflow` + YAML parse | ❌ created here | ➖ dropped (D-22, owner 2026-12-15) |
+| 47-13-02 | 47-13 | 13 | DATA-06 | T-47-48..53 | static | `bunx vitest run backup-workflow` (runbook rules) + heading count | ✅ extend | ➖ dropped (D-22, owner 2026-12-15) |
 | 47-14-01 | 47-14 | 14 | DATA-06, DATA-04 | T-47-54..56 | full gate + read-only | frozen install, typecheck, lint, test, build; Neon SELECT pre-check | n/a | ⬜ pending |
 | 47-14-02 | 47-14 | 14 | DATA-04/06 | T-47-54 | checkpoint:decision | migration dir exists; owner go recorded | n/a | ⬜ pending |
 | 47-14-03 | 47-14 | 14 | DATA-06 | T-47-54..56 | apply + read-only | P-APPLY; post-check SELECTs; scoped clean tree; SUMMARY commit | n/a | ⬜ pending |
@@ -86,9 +86,9 @@ Task ID = `{plan}-{task}`. Test names are files under `src/__tests__/` (`lib/`, 
 | 47-17-01 | 47-17 | 17 | DATA-05 | T-47-64/65 | read-only | Neon SELECT surface rows | n/a | ⬜ pending |
 | 47-17-02 | 47-17 | 17 | DATA-05 | T-47-64 | checkpoint:decision | owner go recorded | n/a | ⬜ pending |
 | 47-17-03 | 47-17 | 17 | DATA-05, DATA-04 | T-47-64/65 | apply + drift | P-APPLY; `prisma migrate diff --exit-code` against production = 0 | n/a | ⬜ pending |
-| 47-18-01 | 47-18 | 18 | DATA-06 | T-47-66/67/69 | checkpoint:human-action | `gh secret list` has the 8 names; backup_ro privilege SELECTs | n/a | ⬜ pending |
-| 47-18-02 | 47-18 | 18 | DATA-06 | T-47-68 | checkpoint:human-action | restore rehearsal counts match (owner-run) | n/a | ⬜ pending |
-| 47-18-03 | 47-18 | 18 | DATA-06 | T-47-66 | static + commit | `bunx vitest run backup-workflow` + commit file set | ✅ | ⬜ pending |
+| 47-18-01 | 47-18 | 18 | DATA-06 | T-47-66/67/69 | checkpoint:human-action | `gh secret list` has the 8 names; backup_ro privilege SELECTs | n/a | ➖ dropped (D-22, owner 2026-12-15) |
+| 47-18-02 | 47-18 | 18 | DATA-06 | T-47-68 | checkpoint:human-action | restore rehearsal counts match (owner-run) | n/a | ➖ dropped (D-22, owner 2026-12-15) |
+| 47-18-03 | 47-18 | 18 | DATA-06 | T-47-66 | static + commit | `bunx vitest run backup-workflow` + commit file set | ✅ | ➖ dropped (D-22, owner 2026-12-15) |
 | 47-19-01 | 47-19 | 19 | DATA-01..08 | T-47-70 | checkpoint:decision | scoped clean tree + branch check | n/a | ⬜ pending |
 | 47-19-02 | 47-19 | 19 | DATA-01..08 | T-47-70/72 | deploy + curl | Vercel status success; preview curl checks | n/a | ⬜ pending |
 | 47-19-03 | 47-19 | 19 | DATA-01/03/06/07/08 | T-47-71, T-47-78 | checkpoint:human-verify | owner UAT steps 1-11 with 4 dedicated test photos; SELECT-only before/after snapshot of non-UAT Photo/CollectionPhoto identical (DATA-02 paging covered by 47-08 tests) | n/a | ⬜ pending |
@@ -96,7 +96,7 @@ Task ID = `{plan}-{task}`. Test names are files under `src/__tests__/` (`lib/`, 
 | 47-20-02 | 47-20 | 20 | DATA-01..09 | T-47-73/74 | CI | `gh pr checks` all green | n/a | ⬜ pending |
 | 47-20-03 | 47-20 | 20 | DATA-01..09 | T-47-73 | checkpoint:human-action | PR state MERGED | n/a | ⬜ pending |
 | 47-21-01 | 47-21 | 21 | DATA-01/06/07/08 | T-47-75/77 | production read-only | cron 401; robots/sitemap on www; 0 duplicate groups | n/a | ⬜ pending |
-| 47-21-02 | 47-21 | 21 | DATA-06 | T-47-75/76 | checkpoint:human-action | latest Backup run conclusion success; cron counts reported | n/a | ⬜ pending |
+| 47-21-02 | 47-21 | 21 | DATA-06 | T-47-75 | checkpoint:human-action | cron counts reported | n/a | ⬜ pending |
 | 47-21-03 | 47-21 | 21 | DATA-06 | T-47-76 | commit | SUMMARYs committed on phase/48-tests-ci-automation | n/a | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
@@ -110,7 +110,7 @@ Requirement coverage summary:
 | DATA-03 | 47-07 | slug, collection-actions, collection-form |
 | DATA-04 | 47-01, 47-14..47-17 | schema-integrity + local drift diff; production post-checks + drift diff |
 | DATA-05 | 47-01, 47-05, 47-17 | M4 `INSERT 0 0` re-run; fresh-DB surface rows; production post-check |
-| DATA-06 | 47-01, 47-03..47-05, 47-09, 47-10, 47-13, 47-18, 47-21 | soft-delete, soft-delete-filters, trash, trash-actions, cron-purge-trash, images-auth, trash-grid, trash-page, backup-workflow; restore rehearsal; first backup run |
+| DATA-06 | 47-01, 47-03..47-05, 47-09, 47-10, 47-21 | soft-delete, soft-delete-filters, trash, trash-actions, cron-purge-trash, images-auth, trash-grid, trash-page; first cron run (backup-workflow, restore rehearsal and first backup run dropped, D-22) |
 | DATA-07 | 47-02, 47-21 | site-url, robots-sitemap, prod-readiness; production curl |
 | DATA-08 | 47-11, 47-12 | cache-tags, photo-queries, prisma-pool; `bun run build` |
 | DATA-09 | 47-02 | scripts-guard |
@@ -123,7 +123,7 @@ Wave 0 runs in plan 47-03 Task 1 (mocks and stubs); each new test file is create
 
 - [ ] `src/__tests__/mocks/prisma.ts` — `photo.updateMany/deleteMany/aggregate`, `collectionPhoto.aggregate`, `passthroughTransaction()` for `$transaction` (callback + array); `$queryRaw` already present (47-03-01)
 - [ ] Tests that mock `next/cache` wholesale gain `updateTag`/`revalidateTag` stubs (47-03-01)
-- [ ] New test files: `schema-integrity` (47-01-03), `scripts-guard` (47-02-01), `site-url` (47-02-02), `soft-delete` (47-03-01), `soft-delete-filters` (47-05-02), `sort-order` (47-06-01), `slug` (47-07-01), `pagination`, `plural`, `dashboard-pagination` (47-08-01), `dashboard-photos-page` (47-08-02), `trash`, `trash-actions` (47-09-01), `api/cron-purge-trash` (47-09-02), `trash-copy` (47-10-01), `trash-grid` (47-10-02), `trash-page` (47-10-03), `cache-tags` (47-11-03), `prisma-pool` (47-12-03), `backup-workflow` (47-13-01)
+- [ ] New test files: `schema-integrity` (47-01-03), `scripts-guard` (47-02-01), `site-url` (47-02-02), `soft-delete` (47-03-01), `soft-delete-filters` (47-05-02), `sort-order` (47-06-01), `slug` (47-07-01), `pagination`, `plural`, `dashboard-pagination` (47-08-01), `dashboard-photos-page` (47-08-02), `trash`, `trash-actions` (47-09-01), `api/cron-purge-trash` (47-09-02), `trash-copy` (47-10-01), `trash-grid` (47-10-02), `trash-page` (47-10-03), `cache-tags` (47-11-03), `prisma-pool` (47-12-03), `backup-workflow` (47-13-01; removed with the workflow, D-22)
 - [x] Framework install: none (Vitest present)
 
 ---
@@ -133,8 +133,8 @@ Wave 0 runs in plan 47-03 Task 1 (mocks and stubs); each new test file is create
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
 | Each migration applied to production | DATA-04/05/06 | Owner-confirmed step (D-16) | Owner go per migration; `prisma migrate deploy`; post-apply SELECT checks |
-| Restore rehearsal recorded | DATA-06 | Needs Neon, R2, owner-created secrets | Runbook procedure on a throwaway Neon branch + scratch R2 prefix; record result in `docs/` |
-| First nightly backup run | DATA-06 | GitHub schedule + owner secrets; `workflow_dispatch` needs the workflow on main | After the merge (47-21): owner triggers `workflow_dispatch`; Claude confirms the run and summary with `gh run view` |
+| ~~Restore rehearsal recorded~~ (dropped, D-22) | DATA-06 | Needs Neon, R2, owner-created secrets | Runbook procedure on a throwaway Neon branch + scratch R2 prefix; record result in `docs/` |
+| ~~First nightly backup run~~ (dropped, D-22) | DATA-06 | GitHub schedule + owner secrets; `workflow_dispatch` needs the workflow on main | After the merge (47-21): owner triggers `workflow_dispatch`; Claude confirms the run and summary with `gh run view` |
 | First cron purge run | DATA-06 | Vercel Cron runs on production only | After the merge (47-21): owner presses Run in Vercel Cron Jobs; counts recorded |
 | Cache invalidation + Trash UI on preview | DATA-06/08 | Cross-instance cache behavior | 47-19 UAT: trash/restore/purge dedicated non-personal test photos only on the preview; public preview pages update; before/after snapshot proves no existing photo changed |
 

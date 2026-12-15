@@ -257,7 +257,7 @@
 - [x] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation (completed 2026-12-12)
 - [x] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking (completed 2026-12-13)
 - [x] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed (completed 2026-12-14, PR #36)
-- [ ] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + backup runbook, canonical host, caching, script cleanup
+- [ ] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + recovery runbook, canonical host, caching, script cleanup
 - [ ] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Renovate, bun audit gate and final zero-reachable-high audit
 - [ ] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync
 
@@ -568,7 +568,7 @@ Plans:
   1. Adding photos after removals never produces duplicate `sortOrder`, the sortable grid reflects server order after refresh, and the owner can page through every photo with no 60-photo cap
   2. The collection form shows readable validation messages and empty, duplicate or reserved slugs give a clear error or a unique slug
   3. The schema enforces user-reference FKs and enums for role, collection kind and invite role, and a fresh Neon branch has `memorial` and `featured` via an idempotent migration
-  4. A deleted photo can be recovered within a defined window, and a backup/restore runbook (Neon PITR plus R2 copy) is documented and tested once
+  4. A deleted photo can be recovered within a defined window, and a recovery runbook (Trash plus Neon PITR) is documented (external backup copy dropped by owner decision 2026-12-15)
   5. Metadata, sitemap, robots and canonical URLs use one canonical host; public photo data uses `'use cache'` with tags invalidated by every mutation; the pg pool uses `attachDatabasePool`; hard-coded prod-ID scripts are deleted or guarded
 
 **Plans**: 21 plans
@@ -623,7 +623,7 @@ Plans:
 
 **Wave 13** *(blocked on Wave 12 completion)*
 
-- [x] 47-13-PLAN.md — Nightly backup GitHub Action (pg_dump + R2 rclone copy) + backup/restore runbook
+- [x] 47-13-PLAN.md — Nightly backup GitHub Action (pg_dump + R2 rclone copy) + backup/restore runbook (workflow removed later, dropped by owner decision 2026-12-15; runbook is now docs/recovery-runbook.md)
 
 **Wave 14** *(blocked on Wave 13 completion)*
 
@@ -643,7 +643,7 @@ Plans:
 
 **Wave 18** *(blocked on Wave 17 completion)*
 
-- [ ] 47-18-PLAN.md — Owner backup infra setup + one-time restore rehearsal recorded
+- [x] 47-18-PLAN.md — Owner backup infra setup + one-time restore rehearsal recorded (dropped by owner decision 2026-12-15; closed by its SUMMARY without execution)
 
 **Wave 19** *(blocked on Wave 18 completion)*
 
@@ -655,7 +655,7 @@ Plans:
 
 **Wave 21** *(blocked on Wave 20 completion)*
 
-- [ ] 47-21-PLAN.md — Post-merge production checks, first cron run, first backup run
+- [ ] 47-21-PLAN.md — Post-merge production checks, first cron run
 **Owner decisions**: Canonical host apex vs www; whether to keep full-resolution originals (UPL-F1, deferred from Phase 43 D-01) informs soft-delete/trash design.
 **Notes**: Contains migrations (FKs, enums, surface-collection seed, soft-delete). Each is an owner-confirmed step, never auto-applied.
 **UI hint**: yes
@@ -703,6 +703,6 @@ Plans:
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
-| 47. Correctness & Data Integrity | 17/21 | In Progress|  |
+| 47. Correctness & Data Integrity | 18/21 | In Progress|  |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |

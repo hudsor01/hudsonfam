@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-15T01:25:00.000Z"
-last_activity: 2026-12-15 -- Completed 47-17 (M4 seed applied on owner go; all four Phase 47 migrations live; production schema has no drift)
+last_updated: "2026-12-15T01:50:00.000Z"
+last_activity: 2026-12-15 -- 47-18 dropped by owner decision D-22 (no external backups; workflow removed, recovery runbook)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 88
+  completed_plans: 89
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-17 complete (17/21); next 47-18 (owner setup + restore rehearsal)
+Plan: 47-18 closed, dropped (18/21); next 47-19 (push go, preview UAT)
 Status: Executing
-Last activity: 2026-12-15 -- Completed 47-17 (owner "yes" at 2026-12-15T01:21:29Z to the named question for `20261214120300_seed_surface_collections` only; P-APPLY with nothing held aside: exactly that one pending, deploy exit 0 applied only it. Post-check: both surfaces unchanged (seeded_id false, nothing inserted), 5 collections, M1-M4 finished, 0 unfinished/rolled back overall; `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` exit 0; production /, /photos, /richard-hudson-sr 200). Resume file: `.planning/phases/47-correctness-data-integrity/47-17-SUMMARY.md`
+Last activity: 2026-12-15 -- 47-18 closed without execution: the owner dropped external backups (D-22: no backup bucket, tokens, backup_ro role, secrets or restore rehearsal). `.github/workflows/backup.yml` and `backup-workflow.test.ts` removed; `docs/recovery-runbook.md` replaces the backup runbook (Trash, Neon PITR, CRON_SECRET); typecheck, lint, 100 files / 1783 tests green (00847f3). Only owner setup left before the merge: CRON_SECRET in Vercel Production. Resume file: `.planning/phases/47-correctness-data-integrity/47-18-SUMMARY.md`
 
 ## What's Done
 
@@ -57,7 +57,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | ops | Owner: set Vercel project Node.js Version 24.x -> 26.x (engines.node 26.x already overrides it; builds warn) | optional (46-06) |
 | tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
 | security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
-| tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | drop in a later migration |
+| tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | RESOLVED 2026-12-14 in 47-15: M2 dropped it in production |
 | perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
 | ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | optional orphan sweep later |
 | security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
@@ -137,11 +137,12 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-10: the Trash UI (`/dashboard/photos/trash`, owner only, no sidebar entry) imports `restorePhoto`/`purgePhoto`/`emptyTrash` from `@/lib/trash-actions` directly and never removes a card optimistically: each card action runs in its own `useTransition` and calls `router.refresh()` inside it, so the pending state lasts until the refreshed list drops the card. Focus after removal goes from an index ref applied in `useEffect([items])`. Trash copy lives in pure `src/lib/trash-copy.ts`; the urgent days-left badge is `Badge variant="destructive"` (3 days or fewer). The Photos page queries the TRASHED count only for the owner (12a8aee, 7cdd0e9, 75f88cd)
 - 47-11: public photo readers are cached with `'use cache: remote'` + `cacheTag(PUBLIC_PHOTOS_TAG)` + `cacheLife("hours")` (one coarse tag `public-photos`, `src/lib/cache-tags.ts`); server actions invalidate with `updateTag` (only in `"use server"` modules), route handlers with `revalidateTag(tag, { expire: 0 })`, never the single-arg form. A generateMetadata that reads a cached reader on a dynamic page awaits `connection()` first (otherwise prerender runs the DB query at build time). `cache-tags.test.ts` enumerates every mutation and the Photo/Collection/CollectionPhoto writer modules; a new writer must be added there with its invalidation. Local `next build` runs in an APFS clone without `.env*` (87d5222, a64099c, 213b2b7)
 - 47-12: `@vercel/functions` is pinned exactly at 3.13.0 (not latest 4.0.0: Node >= 22, @vercel/oidc 6). Its real tree is 16 new names (@vercel/oidc 5.1.0 pulls @vercel/cli-exec -> execa 5 and @vercel/cli-config -> xdg-app-paths), all owner-approved ("approved", 2026-12-14T20:06:14Z). prisma.ts owns the pg Pool: `attachDatabasePool(pool)` then `new PrismaPg(pool, callbacks)`; min 0 and idleTimeoutMillis 5_000 so waitUntil does not pin functions. attachDatabasePool is a no-op without VERCEL_URL + VERCEL_REGION (7a51e9a)
-- 47-13: backups only add. The workflow's only removal is `rclone deletefile` of dumps under `db/` beyond the newest 30, after a verified upload; photos go through `rclone copy` (never sync/move/delete), so purged photos stay in the backup bucket. Secrets reach run scripts only via env (no `${{ }}` in any run body), every run body starts with `set -euo pipefail`, and `backup-workflow.test.ts` enforces it. The eight repo secrets: BACKUP_DATABASE_URL, R2_ACCOUNT_ID, R2_SRC_ACCESS_KEY_ID, R2_SRC_SECRET_ACCESS_KEY, R2_SRC_BUCKET, R2_DST_ACCESS_KEY_ID, R2_DST_SECRET_ACCESS_KEY, R2_DST_BUCKET (owner creates in 47-18). The runbook names buckets only as `<main-bucket>`/`<backup-bucket>` (361a818, e99498d)
+- 47-13 (SUPERSEDED by D-22 on 2026-12-15: the backup workflow, its secrets and the restore rehearsal were dropped; see 47-18): backups only add. The workflow's only removal is `rclone deletefile` of dumps under `db/` beyond the newest 30, after a verified upload; photos go through `rclone copy` (never sync/move/delete), so purged photos stay in the backup bucket. Secrets reach run scripts only via env (no `${{ }}` in any run body), every run body starts with `set -euo pipefail`, and `backup-workflow.test.ts` enforces it. The eight repo secrets: BACKUP_DATABASE_URL, R2_ACCOUNT_ID, R2_SRC_ACCESS_KEY_ID, R2_SRC_SECRET_ACCESS_KEY, R2_SRC_BUCKET, R2_DST_ACCESS_KEY_ID, R2_DST_SECRET_ACCESS_KEY, R2_DST_BUCKET (owner creates in 47-18). The runbook names buckets only as `<main-bucket>`/`<backup-bucket>` (361a818, e99498d)
 - 47-14: M1 (soft-delete columns + index) is live in production; previews share the DB. M2-M4 remain pending in production and each needs its own owner go (47-15/16/17)
 - 47-15: M2 (enums + redundant index drop) is live in production. Schema checks via information_schema must filter `table_schema = 'public'`: Neon's own `neon_auth.user` also has a text `role` column. M3 and M4 still need their own go (47-16/17)
 - 47-16: M3 (user FKs, consumedAt, orphan-invite and featured-position fixes) is live in production. Main's pre-merge upload code can still create duplicate positions until the merge; 47-21 re-checks the duplicate-group count. Album slugs other than memorial/featured contain personal details and are never written to committed files
 - 47-17: all four Phase 47 migrations are live in production and production matches schema.prisma (read-only migrate diff exit 0). Previews of this branch can now run against the shared database
+- 47-18 / D-22: no external backups (owner, 2026-12-15). Recovery is the 30-day Trash plus Neon's 6-hour PITR (`docs/recovery-runbook.md`); a purge is final. Do not reintroduce a backup bucket, dump job or mirror without a new owner decision
 
 ## Blockers
 
