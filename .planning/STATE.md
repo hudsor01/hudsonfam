@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-15T01:00:00.000Z"
-last_activity: 2026-12-15 -- Completed 47-16 (M3 20261214120200_user_fks_data_fixes applied to production on owner go)
+last_updated: "2026-12-15T01:25:00.000Z"
+last_activity: 2026-12-15 -- Completed 47-17 (M4 seed applied on owner go; all four Phase 47 migrations live; production schema has no drift)
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 87
+  completed_plans: 88
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-16 complete (16/21); next 47-17
+Plan: 47-17 complete (17/21); next 47-18 (owner setup + restore rehearsal)
 Status: Executing
-Last activity: 2026-12-15 -- Completed 47-16 (owner "yes" at 2026-12-15T00:53:37Z to the named question for `20261214120200_user_fks_data_fixes` only; P-APPLY hold-aside: exactly that one pending, deploy exit 0 applied only it, held dir restored. Post-check: five user FKs (uploadedById RESTRICT, other four SET NULL, all ON UPDATE CASCADE), createdBy nullable, 0 orphan usedById, 0 duplicate position groups, 2/2 invites consumedAt set, featured 0..8, counts unchanged, M1-M3 finished; production /, /photos, /login 200). Resume file: `.planning/phases/47-correctness-data-integrity/47-16-SUMMARY.md`
+Last activity: 2026-12-15 -- Completed 47-17 (owner "yes" at 2026-12-15T01:21:29Z to the named question for `20261214120300_seed_surface_collections` only; P-APPLY with nothing held aside: exactly that one pending, deploy exit 0 applied only it. Post-check: both surfaces unchanged (seeded_id false, nothing inserted), 5 collections, M1-M4 finished, 0 unfinished/rolled back overall; `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` exit 0; production /, /photos, /richard-hudson-sr 200). Resume file: `.planning/phases/47-correctness-data-integrity/47-17-SUMMARY.md`
 
 ## What's Done
 
@@ -141,6 +141,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-14: M1 (soft-delete columns + index) is live in production; previews share the DB. M2-M4 remain pending in production and each needs its own owner go (47-15/16/17)
 - 47-15: M2 (enums + redundant index drop) is live in production. Schema checks via information_schema must filter `table_schema = 'public'`: Neon's own `neon_auth.user` also has a text `role` column. M3 and M4 still need their own go (47-16/17)
 - 47-16: M3 (user FKs, consumedAt, orphan-invite and featured-position fixes) is live in production. Main's pre-merge upload code can still create duplicate positions until the merge; 47-21 re-checks the duplicate-group count. Album slugs other than memorial/featured contain personal details and are never written to committed files
+- 47-17: all four Phase 47 migrations are live in production and production matches schema.prisma (read-only migrate diff exit 0). Previews of this branch can now run against the shared database
 
 ## Blockers
 
