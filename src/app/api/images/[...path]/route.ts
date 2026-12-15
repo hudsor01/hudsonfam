@@ -92,7 +92,7 @@ export async function GET(
   // Accepted policy (SEC-02, src/lib/image-cache.ts): a published image the
   // Vercel CDN cached before the photo was trashed can keep being served from
   // the CDN for up to 55 minutes; moving to Trash is not an instant takedown
-  // (documented in the runbook).
+  // (documented in docs/recovery-runbook.md).
   if (photo.deletedAt) {
     const session = await getActiveSession();
     if (!session || actorFromSession(session).role !== "owner") {
