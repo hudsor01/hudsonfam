@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-15T01:50:00.000Z"
-last_activity: 2026-12-15 -- 47-18 dropped by owner decision D-22 (no external backups; workflow removed, recovery runbook)
+last_updated: "2026-12-16T03:40:00.000Z"
+last_activity: 2026-12-16 -- 47-19 branch pushed, preview built clean, preview UAT 11/11 PASS, library snapshot unchanged
 progress:
   total_phases: 9
   completed_phases: 6
   total_plans: 92
-  completed_plans: 89
+  completed_plans: 90
   percent: 67
 ---
 
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 47
-Plan: 47-18 closed, dropped (18/21); next 47-19 (push go, preview UAT)
+Plan: 47-19 complete (19/21); next 47-20 (PR go; owner merges)
 Status: Executing
-Last activity: 2026-12-15 -- 47-18 closed without execution: the owner dropped external backups (D-22: no backup bucket, tokens, backup_ro role, secrets or restore rehearsal). `.github/workflows/backup.yml` and `backup-workflow.test.ts` removed; `docs/recovery-runbook.md` replaces the backup runbook (Trash, Neon PITR, CRON_SECRET); typecheck, lint, 100 files / 1783 tests green (00847f3). Only owner setup left before the merge: CRON_SECRET in Vercel Production. Resume file: `.planning/phases/47-correctness-data-integrity/47-18-SUMMARY.md`
+Last activity: 2026-12-16 -- 47-19: ecb4f0a pushed on the owner go (branch only, main unchanged); Vercel preview success with 0 build warnings; anonymous checks pass (cron 401, www robots/sitemap, Trash redirects to /login, /photos 200); preview UAT 11/11 PASS using four disposable test photos, and the non-UAT before/after snapshot (counts + md5) is identical. Found a pre-existing keyboard-reorder bug in the vendored Sortable (see Deferred Items). Only owner setup left before the merge: CRON_SECRET in Vercel Production. Resume file: `.planning/phases/47-correctness-data-integrity/47-19-SUMMARY.md`
 
 ## What's Done
 
@@ -58,6 +58,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
 | security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
 | tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | RESOLVED 2026-12-14 in 47-15: M2 dropped it in production |
+| a11y | Keyboard reorder never saves: `src/components/ui/sortable.tsx` `onDragEnd` returns when `event.activatorEvent.defaultPrevented`, and dnd-kit's KeyboardSensor always preventDefaults the start key, so keyboard drops are discarded (pointer drags work). Pre-existing since 0491e6e; found in 47-19 UAT | owner decision: fix in Phase 47 (new push go) or Phase 48 |
 | perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
 | ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | optional orphan sweep later |
 | security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
@@ -143,6 +144,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 47-16: M3 (user FKs, consumedAt, orphan-invite and featured-position fixes) is live in production. Main's pre-merge upload code can still create duplicate positions until the merge; 47-21 re-checks the duplicate-group count. Album slugs other than memorial/featured contain personal details and are never written to committed files
 - 47-17: all four Phase 47 migrations are live in production and production matches schema.prisma (read-only migrate diff exit 0). Previews of this branch can now run against the shared database
 - 47-18 / D-22: no external backups (owner, 2026-12-15). Recovery is the 30-day Trash plus Neon's 6-hour PITR (`docs/recovery-runbook.md`); a purge is final. Do not reintroduce a backup bucket, dump job or mirror without a new owner decision
+- 47-19: preview UAT runs on the shared production DB with disposable test photos only, proven by SELECT-only before/after counts and md5 digests of pre-T0 Photo and CollectionPhoto rows. A signed-out dashboard request returns 200 with a streamed redirect to /login (Next.js behaviour, same on production), not a 307
 
 ## Blockers
 
