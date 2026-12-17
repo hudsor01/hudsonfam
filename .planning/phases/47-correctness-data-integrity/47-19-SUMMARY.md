@@ -86,11 +86,34 @@ The signed-out dashboard response is a 200 with a streamed redirect, not a 307. 
    - dnd-kit's KeyboardSensor calls `preventDefault()` on the Enter or Space key that starts the drag, so every keyboard drop is discarded. The item snaps back and no server call is made.
    - Pointer drags work. The code dates from the component's addition (0491e6e); Phase 47 did not touch this file.
    - Reproduced on the preview: Enter, then ArrowRight showed the move preview, and Enter left the order unchanged.
+   - **Fixed in 39b3ee2** (owner go to fix in Phase 47): the bail-out is removed from onDragStart, onDragEnd and onDragCancel, with a regression test (`src/__tests__/components/sortable-keyboard.test.tsx`). See the keyboard re-check below.
 2. **Upload publishes immediately.** Photo.published was true straight after upload, before any album was added. Existing upload behaviour, so exposure starts at upload rather than at add-to-album.
 3. **Extension focus stop.** An unnamed Tab stop after the Trash cards is an attribute-less zero-size div injected by a browser extension (it also appears on the plain-text robots.txt). It is not part of the app.
 
 ## Deviations
 - The upload form's collection picker shows titles only, so the two "UAT 47" albums could not be told apart there. Photos were uploaded with no album and then added to `uat-47` from the card menu, which is the same server action as step 2.
 - A pointer drag on the image body does nothing. Reordering needs the card's grip handle, which is the designed behaviour.
+
+## Keyboard re-check (after 39b3ee2)
+- Push go "yes" recorded 2026-12-16T13:10:13Z for HEAD 39b3ee2 only. b18bc0d and 39b3ee2 pushed to the phase branch; main still 4217b387, unchanged.
+- Preview https://hudsonfam-ft1qdzdoh-hudson-dev.vercel.app: Vercel status success, build 1033/1033 pages, 0 warnings.
+- T0 2026-12-17T02:47:28Z. One test album (`UAT 47 Keyboard`) and two plain colour test photos (A, B) uploaded into it; the Trash was empty before the test.
+
+| # | Step (keyboard only: focus on the grip handle, no pointer) | Result |
+|---|---|---|
+| 1 | Space, ArrowRight, Space on A: toast `Order saved`; DB B=0, A=1 | PASS |
+| 2 | Reload: order B, A persists | PASS |
+| 3 | Enter, ArrowLeft, Enter on A: toast `Order saved`; DB A=0, B=1 | PASS |
+| 4 | Space, ArrowRight, Escape: no toast, order unchanged (A=0, B=1) | PASS |
+| 5 | Cleanup: album deleted; A and B moved to Trash; Empty Trash (`All 2 photos in Trash...`) | PASS |
+
+| Measure | Before | After | Verdict |
+|---|---|---|---|
+| Non-UAT CollectionPhoto memberships | 14 · 23426497d2ff1e3dea15da0b5fbb5439 | 14 · 23426497d2ff1e3dea15da0b5fbb5439 | MATCH |
+| Non-UAT Photo rows | 19 · 7ce376b6408dff9ad065c90c38c9cc51 | 19 · 7ce376b6408dff9ad065c90c38c9cc51 | MATCH |
+| Trashed photos | 0 | 0 | MATCH |
+| Albums | 3 | 3 | MATCH |
+| Photos created since T0 | 0 | 0 | MATCH |
+| UAT albums | 0 | 0 | MATCH |
 
 ## Self-Check: PASSED

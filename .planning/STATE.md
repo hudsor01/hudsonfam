@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-16T03:40:00.000Z"
+last_updated: "2026-12-17T03:00:00.000Z"
 last_activity: 2026-12-16 -- 47-19 branch pushed, preview built clean, preview UAT 11/11 PASS, library snapshot unchanged
 progress:
   total_phases: 9
@@ -27,7 +27,7 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 Phase: 47
 Plan: 47-19 complete (19/21); next 47-20 (PR go; owner merges)
 Status: Executing
-Last activity: 2026-12-16 -- 47-19: ecb4f0a pushed on the owner go (branch only, main unchanged); Vercel preview success with 0 build warnings; anonymous checks pass (cron 401, www robots/sitemap, Trash redirects to /login, /photos 200); preview UAT 11/11 PASS using four disposable test photos, and the non-UAT before/after snapshot (counts + md5) is identical. Found a pre-existing keyboard-reorder bug in the vendored Sortable (see Deferred Items). Only owner setup left before the merge: CRON_SECRET in Vercel Production. Resume file: `.planning/phases/47-correctness-data-integrity/47-19-SUMMARY.md`
+Last activity: 2026-12-17 -- keyboard reorder fixed in 39b3ee2 (owner go), pushed on a new owner go (main unchanged); preview https://hudsonfam-ft1qdzdoh-hudson-dev.vercel.app green with 0 warnings; keyboard re-check PASS (Space and Enter drops save and persist, Escape cancels) with the library snapshot identical before/after. Earlier, 2026-12-16 -- 47-19: ecb4f0a pushed on the owner go (branch only, main unchanged); Vercel preview success with 0 build warnings; anonymous checks pass (cron 401, www robots/sitemap, Trash redirects to /login, /photos 200); preview UAT 11/11 PASS using four disposable test photos, and the non-UAT before/after snapshot (counts + md5) is identical. Found a pre-existing keyboard-reorder bug in the vendored Sortable (now fixed in 39b3ee2). Only owner setup left before the merge: CRON_SECRET in Vercel Production. Resume file: `.planning/phases/47-correctness-data-integrity/47-19-SUMMARY.md`
 
 ## What's Done
 
@@ -58,7 +58,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
 | security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
 | tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | RESOLVED 2026-12-14 in 47-15: M2 dropped it in production |
-| a11y | Keyboard reorder never saves: `src/components/ui/sortable.tsx` `onDragEnd` returns when `event.activatorEvent.defaultPrevented`, and dnd-kit's KeyboardSensor always preventDefaults the start key, so keyboard drops are discarded (pointer drags work). Pre-existing since 0491e6e; found in 47-19 UAT | owner decision: fix in Phase 47 (new push go) or Phase 48 |
+| a11y | Keyboard reorder never saves: `src/components/ui/sortable.tsx` `onDragEnd` returns when `event.activatorEvent.defaultPrevented`, and dnd-kit's KeyboardSensor always preventDefaults the start key, so keyboard drops are discarded (pointer drags work). Pre-existing since 0491e6e; found in 47-19 UAT | RESOLVED in 39b3ee2 (owner go to fix in Phase 47); regression test added; keyboard re-check on the preview PASS (47-19 summary) |
 | perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
 | ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | optional orphan sweep later |
 | security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
