@@ -735,7 +735,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [x] 49-07-PLAN.md — Signup and reset migrated; ban/invite labels; forms guard (QUAL-05/06)
-- [ ] 49-08-PLAN.md — Alt-text worker core over injected IO (QUAL-09)
+- [x] 49-08-PLAN.md — Alt-text worker core over injected IO (QUAL-09)
 - [ ] 49-09-PLAN.md — Review state model, review schema, review/retry/queue actions (QUAL-09)
 - [ ] 49-10-PLAN.md — Public alt from altText; accessible Radix lightbox; memorial drops the Photo.caption fallback, OG alt from alt text (QUAL-06/09, D-19)
 
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 7/23 | In Progress|  |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 8/23 | In Progress|  |
