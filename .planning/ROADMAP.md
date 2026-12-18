@@ -690,7 +690,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 48-04-PLAN.md — Memorial metadata/render, image orientation + single decode, sitemap priority tests replace prod-readiness scans
+- [x] 48-04-PLAN.md — Memorial metadata/render, image orientation + single decode, sitemap priority tests replace prod-readiness scans
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -733,5 +733,5 @@ Plans:
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
-| 48. Tests, CI & Automation | 3/7 | In Progress|  |
+| 48. Tests, CI & Automation | 4/7 | In Progress|  |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
