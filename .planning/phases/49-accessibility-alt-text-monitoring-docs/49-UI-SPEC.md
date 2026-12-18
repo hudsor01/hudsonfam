@@ -10,7 +10,7 @@ created: 2026-12-18
 
 # Phase 49 — UI Design Contract
 
-> Visual and interaction contract for: the alt-text review flow on the Photos dashboard (badge, filter, Generate missing, review dialog), the public lightbox rebuilt as a Radix dialog, keyboard-visible photo actions, labeled/migrated auth and invite forms, token-only toasts and favicon, and the copy for the hydration-monitor alert issue. Pre-populated from 49-CONTEXT.md (D-01..D-12 and Claude's Discretion) and 47-UI-SPEC.md (spacing, type, color and dashboard conventions are reused as-is). No new design tokens, no new shadcn components, no new dependencies for UI. Nothing was asked of the user; open points are decided in favor of existing patterns and marked "default".
+> Visual and interaction contract for: the alt-text review flow on the Photos dashboard (badge, filter, Queue missing, review dialog; generation runs in a worker on the owner's Mac, so these controls only queue photos and the UI says so), the public lightbox rebuilt as a Radix dialog, keyboard-visible photo actions, labeled/migrated auth and invite forms, token-only toasts and favicon, and the copy for the hydration-monitor alert issue. Pre-populated from 49-CONTEXT.md (D-01..D-12 and Claude's Discretion) and 47-UI-SPEC.md (spacing, type, color and dashboard conventions are reused as-is). No new design tokens, no new shadcn components, no new dependencies for UI. Nothing was asked of the user; open points are decided in favor of existing patterns and marked "default".
 
 ---
 
@@ -21,7 +21,7 @@ created: 2026-12-18
 | Tool | shadcn (`components.json` present; style new-york, base radix, Tailwind v4) |
 | Preset | not applicable (tokens live in `src/styles/globals.css`) |
 | Component library | radix (via shadcn) |
-| Icon library | lucide-react (`Sparkles`, `RotateCcw`, `X`, `ChevronLeft`, `ChevronRight`, `Check`) |
+| Icon library | lucide-react (`Sparkles`, `Clock`, `RotateCcw`, `X`, `ChevronLeft`, `ChevronRight`, `Check`) |
 | Font | Headings `font-serif` (Georgia); body `font-sans` (system-ui), from `globals.css` |
 
 Components reused (all installed; none added, none removed): `dialog`, `badge`, `button`, `card`, `input`, `textarea`, `label`, `sonner`, `dropdown-menu`, `tooltip`, `alert-dialog` (unchanged), plus `src/lib/form-utils.tsx` field helpers.
@@ -87,7 +87,7 @@ Accent (`primary`) reserved for (this phase, exhaustive):
 - the invite form's existing submit button (unchanged)
 - focus rings (`ring`) on every control, including `:focus-visible` on photo actions and lightbox controls
 
-Never accent: the "Review alt text" badge, filter pills, Generate missing, Reject, Try again, lightbox controls.
+Never accent: the "Review alt text" and "Queued" badges, filter pills, Queue missing, Reject, Try again, lightbox controls.
 
 Destructive reserved for (exhaustive):
 - the `No alt text` badge (`Badge variant="destructive"`, existing from Phase 47)
@@ -97,7 +97,7 @@ Destructive reserved for (exhaustive):
 
 Not destructive: `Reject` is an outline button with normal text (it discards a suggestion, not data; nothing is lost that cannot be regenerated with Try again).
 
-Contrast rules: new information-bearing text uses `foreground`, `muted-foreground` (5.1:1 on card) or `destructive` (5.8:1). Not used for new text: `text-dim`, `warning`, `primary` as text. Success text (`success` on `popover`/`card`) must be verified at 4.5:1 in the token test added with the sonner/icon work; if it measures below 4.5:1, success toasts keep `popover-foreground` text and show the success color only on the icon. Inherited brand constraint (primary-foreground on primary about 3.9:1) is noted, not changed in this phase; large-text/bold use only, and the Accept button label is 14px/500, so it is recorded as a known residual in the audit notes rather than silently ignored.
+Contrast rules: new information-bearing text uses `foreground`, `muted-foreground` (5.12:1 on card, 4.75:1 on background; never on `bg-muted`, 4.24:1) or `destructive` (5.8:1). Not used for new text: `text-dim`, `warning`, `primary` as text. Success text (`success` on `popover`/`card`) must be verified at 4.5:1 in the token test added with the sonner/icon work; if it measures below 4.5:1, success toasts keep `popover-foreground` text and show the success color only on the icon. Inherited brand constraint (primary-foreground on primary about 3.9:1) is noted, not changed in this phase; large-text/bold use only, and the Accept button label is 14px/500, so it is recorded as a known residual in the audit notes rather than silently ignored.
 
 Toasts (QUAL-04): `src/components/ui/sonner.tsx` stays `theme="light"` and maps every `--normal/-success/-error` variable to light-theme tokens (`--popover`, `--popover-foreground`, `--border`, `--success`, `--destructive`). No `dark:` utilities, no `useTheme`, no hard-coded color. Add a test asserting the file contains only `var(--...)` references and no `next-themes` import.
 
@@ -105,7 +105,7 @@ Favicon (QUAL-04): `src/app/icon.tsx` imports `PRIMARY` and `PRIMARY_FOREGROUND`
 
 ---
 
-## Surface 1 — Photos dashboard: review badge, filter, Generate missing
+## Surface 1 — Photos dashboard: review badge, filter, Queue missing
 
 **Files:** `src/app/(dashboard)/dashboard/photos/page.tsx`, `photo-actions.tsx`, new `alt-text-review.tsx` (client), server actions in `src/lib/photo-alt-actions.ts`.
 
@@ -113,10 +113,11 @@ Favicon (QUAL-04): `src/app/icon.tsx` imports `PRIMARY` and `PRIMARY_FOREGROUND`
 
 **Photo card changes (inside existing card markup):**
 - Footer (`p-2`) keeps the album label (`text-xs text-muted-foreground truncate`). Below it (`mt-1`), when the photo needs attention, render ONE badge-styled `<button type="button">` that opens the review dialog (a real button, so it is Tab-reachable and Enter/Space activated):
-  - Suggestion present and not yet reviewed: badge-styled with explicit classes `bg-secondary text-secondary-foreground border border-border` (`src/components/ui/badge.tsx` has no `secondary` variant; style the `<button>` with these classes, do not assume a variant), `Sparkles` icon (aria-hidden), label `Review alt text`.
-  - No suggestion (failed, pending or never generated) and no reviewed alt: `Badge variant="destructive"`, label `No alt text`.
+  - Suggestion present and not yet reviewed: badge-styled with explicit classes `bg-secondary text-secondary-foreground border border-border` (`src/components/ui/badge.tsx` has no `secondary` variant; style the `<button>` with these classes, do not assume a variant), `Sparkles` icon (aria-hidden), label `Review alt text`. This stays the badge even when a fresh suggestion has been queued via Try again (the existing suggestion is still there to review).
+  - Queued (no suggestion yet, no reviewed alt, and a suggestion has been requested so the worker will pick it up): badge-styled with explicit classes `bg-card text-muted-foreground border border-dashed border-border`, `Clock` icon (`muted-foreground` on `card` is 5.12:1; not `bg-muted`, where it is 4.24:1) (lucide, aria-hidden; add to the icon list), label `Queued`. The dashed border and Clock icon, not color alone, distinguish it from the solid `Review alt text` and destructive `No alt text` badges. It is still a button that opens the dialog, so a reviewer can write their own text without waiting.
+  - No suggestion, not queued (never requested, or the worker recorded a failure if the schema stores one): `Badge variant="destructive"`, label `No alt text`. A worker failure is not a separate badge; it uses this state, and the dialog shows the failure alert (Surface 2).
   - Reviewed: no badge.
-- Accessible name for each badge button includes the photo: `aria-label="Review alt text for {name}"` / `aria-label="Add alt text for {name}"` where `name = photo.title || "photo"`. Visible text is a prefix of the label (WCAG 2.5.3).
+- Accessible name for each badge button includes the photo: `aria-label="Review alt text for {name}"` / `aria-label="Queued: add alt text for {name}"` / `aria-label="Add alt text for {name}"` where `name = photo.title || "photo"`. Visible text is a prefix of the label (WCAG 2.5.3).
 - Thumbnail `alt`: `photo.altText || photo.title || "Photo"` (dashboard only; owner/members already see titles here).
 - Button hit area: minimum 24px tall (`h-6 px-2`), per 47 convention.
 
@@ -128,22 +129,21 @@ Favicon (QUAL-04): `src/app/icon.tsx` imports `PRIMARY` and `PRIMARY_FOREGROUND`
 - A test renders the card, focuses the trigger and asserts the wrapper classes include `group-focus-within:opacity-100`; no hover-only visibility remains on any `PhotoActions` wrapper.
 
 **Filter row** (new, server-rendered, above the grid; `flex flex-wrap items-center gap-2 mb-6`):
-- Three link pills driven by `?alt=` (`all` default, `review`, `missing`), preserving no other params except resetting `page`. Pills are `Link`s with `aria-current="page"` on the active one inside `<nav aria-label="Filter photos by alt text">`.
+- Four link pills driven by `?alt=` (`all` default, `review`, `queued`, `missing`), preserving no other params except resetting `page`. Pills are `Link`s with `aria-current="page"` on the active one inside `<nav aria-label="Filter photos by alt text">`.
 - Inactive pill: `text-sm text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-3 py-1.5` (same recipe as the Photos action-row links). Active pill: same plus `bg-secondary text-foreground border-ring` (not accent fill).
-- Labels: `All photos`, `Needs review ({n})`, `No alt text ({n})`. Counts come from server queries (published, not trashed). Counts of 0 still render the pill.
+- Labels: `All photos`, `Needs review ({n})`, `Queued ({n})`, `No alt text ({n})`. The groups do not overlap: `queued` is photos with no suggestion, no reviewed alt and a pending request; `missing` is photos with no suggestion, no reviewed alt and no pending request. Counts come from server queries (published, not trashed). Counts of 0 still render the pill.
 - Pagination base path carries the filter (`?alt=review&page=2`); page 1 omits `page`.
-- Filtered empty state (Card `padding="lg" className="text-center"`): `review`: heading `Nothing to review.` body `Every suggestion has been handled.`; `missing`: heading `Every photo has alt text.` body `Nothing is missing right now.`; both with `Button variant="outline" size="sm" asChild` → `Show all photos`.
+- Filtered empty state (Card `padding="lg" className="text-center"`): `review`: heading `Nothing to review.` body `Every suggestion has been handled.`; `queued`: heading `Nothing is queued.` body `No photos are waiting for the worker.`; `missing`: heading `Every photo has alt text.` body `Nothing is missing right now.`; all with `Button variant="outline" size="sm" asChild` → `Show all photos`.
 
-**Generate missing** (client button in the existing action row, visible to owner and admin only, same roles that can review per D-07):
-- `Button variant="outline" size="sm" className="gap-2"` with `Sparkles` icon, label `Generate missing`. Placed after Trash and before `Upload Photos`.
-- Confirmation: none (non-destructive, idempotent, only photos without any suggestion are touched).
-- Disabled with `aria-disabled` and a tooltip `Every photo already has a suggestion.` when the count of photos with no suggestion is 0.
-- Pending: label `Generating...`, button `disabled`, `aria-busy="true"`; a polite live region (`sr-only`, `role="status"`) says `Generating alt text. This can take a minute.`
-- The action processes a bounded batch per call (default 5 photos, sequential, so it fits one serverless invocation; the same code path as upload and Try again). If more remain after a batch, the result reports it and the owner presses the button again.
-- Success toast: `Generated alt text for {n} photo(s).` (use `plural`). All photos done: `All photos have alt text suggestions.`
-- Partial: toast.error `Generated {ok} of {total}. {failed} couldn't be written. Choose Generate missing again to retry.`
-- Total failure or AI unavailable: toast.error `Couldn't reach the alt text writer. Try again in a few minutes.`
-- On settle: `router.refresh()`; focus stays on the button.
+**Queue missing** (client button in the existing action row, visible to owner and admin only, same roles that can review per D-07):
+- `Button variant="outline" size="sm" className="gap-2"` with `Sparkles` icon, label `Queue missing`. Placed after Trash and before `Upload Photos`.
+- Behavior: marks every live photo that has no suggestion and no reviewed alt text as queued, and returns at once. It never calls the model (Vercel cannot). Suggestions are written later by the worker on the owner's Mac. No batches, no waiting.
+- Confirmation: none (non-destructive, idempotent; photos already queued, suggested or reviewed are untouched).
+- Disabled with `aria-disabled` and a tooltip `Every photo already has a suggestion or is queued.` when the count of photos to queue is 0.
+- Pending (brief, only for the round trip): label `Queuing...`, button `disabled`, `aria-busy="true"`; a polite live region (`sr-only`, `role="status"`) says `Queuing photos for alt text.` No long-running state exists.
+- Success toast (`toast.success`, `plural`): `Queued {n} photo(s) for alt text. Suggestions arrive on the worker's next run, within about {ALT_WORKER_INTERVAL_MINUTES} minutes, while the Mac is on.` Nothing to queue (race): `Nothing to queue. Every photo already has a suggestion or is queued.`
+- Failure: toast.error via `actionErrorMessage(code, ACTION_FALLBACK_MESSAGE)`. There is no partial-success state.
+- On settle: `router.refresh()` (cards switch to the `Queued` badge); focus stays on the button.
 
 ---
 
@@ -154,7 +154,7 @@ Favicon (QUAL-04): `src/app/icon.tsx` imports `PRIMARY` and `PRIMARY_FOREGROUND`
 **Focal anchor:** the photo preview at the top of the dialog. The alt-text field directly below it is the primary input, and the caption field is secondary.
 
 **Layout (`DialogContent` `sm:max-w-lg`, scrollable on small screens):**
-1. `DialogTitle`: `Review alt text` (no suggestion yet: `Add alt text`).
+1. `DialogTitle`: `Review alt text` (no suggestion yet, including queued: `Add alt text`).
 2. `DialogDescription`: `Alt text is read aloud to people who can't see the photo. Describe what's visible. Add names only if you want them there.`
 3. Preview: `next/image` of `/api/images/{id}?size=medium` (`aspect-[4/3] w-full object-contain bg-muted rounded-md`), `alt=""` (decorative here; the field below is the subject of the dialog).
 4. Alt text field: `Label` `Alt text`, `Textarea rows=3`, helper `text-xs text-muted-foreground` `{n}/300`, programmatic `aria-describedby` to helper and error ids. Required.
@@ -168,7 +168,7 @@ Favicon (QUAL-04): `src/app/icon.tsx` imports `PRIMARY` and `PRIMARY_FOREGROUND`
 |--------|---------|----------|
 | `Accept` | default (primary) | Saves current field values as reviewed. Label is `Accept` while the values equal the saved suggestion, `Save changes` once either field was edited or rejected-then-typed. Disabled when alt is empty (error shown). Pending `Saving...` |
 | `Reject` | outline | Clears BOTH fields, moves focus to the Alt text field, and shows helper-state copy `Write your own alt text. It can't be empty.` (D-06: never reverts to the generic text). Does not save by itself; nothing changes server-side until the reviewer saves |
-| `Try again` | ghost, `RotateCcw` icon, `gap-2` | Requests a fresh suggestion for this photo, replacing both fields only after the response arrives. If the reviewer has unsaved edits, the replacement still happens (they asked for it) and the previous values stay recoverable until close; no extra confirm. Pending `Writing...` |
+| `Try again` | ghost, `RotateCcw` icon, `gap-2` | Marks this photo for a fresh suggestion and returns at once. Fields stay editable and keep their current values; nothing is replaced in the dialog. The worker writes the new suggestion on its next run, and the reviewer sees it the next time they open the dialog. Pending is only the brief round trip: label `Queuing...`, then the status line below. Idempotent: pressing it again while queued changes nothing |
 | `Cancel` | ghost | Closes without saving. If fields were edited: no confirm (edits are small, reopening restores saved values) |
 
 - Edit is inline: fields are always editable; there is no separate edit mode.
@@ -181,8 +181,8 @@ Favicon (QUAL-04): `src/app/icon.tsx` imports `PRIMARY` and `PRIMARY_FOREGROUND`
 | State | Presentation |
 |-------|--------------|
 | Suggestion present (loaded) | Fields pre-filled, `Accept` enabled |
-| Generating (opened while generation pending, or after Try again) | Fields `disabled` with `aria-busy`, status region: `Writing a suggestion...`; `Accept` disabled |
-| AI failure (no suggestion, or Try again failed) | Alert above fields: `bg-destructive/10 border border-destructive/25 text-destructive rounded-md p-3 text-sm`, text `We couldn't write a suggestion. Try again or write your own.` Fields enabled and empty (or keep the previous values on failed Try again). `Accept` works once alt is non-empty |
+| Queued (opened on a queued photo, or after Try again succeeds) | Fields stay enabled and editable (empty if no suggestion yet, otherwise the current values). Status region (`role="status"`, plain `text-sm text-muted-foreground`): `A new suggestion is queued. It arrives on the worker's next run, within about {ALT_WORKER_INTERVAL_MINUTES} minutes, while the Mac is on. You can write your own now.` `Accept` works once alt is non-empty. No disabled or busy fields |
+| Worker failure (only if the schema records a failure; otherwise this state does not exist and the photo shows as `No alt text` with no alert) | Alert above fields: `bg-destructive/10 border border-destructive/25 text-destructive rounded-md p-3 text-sm`, text `The last attempt to write a suggestion failed. Try again or write your own.` Fields enabled and empty. `Accept` works once alt is non-empty |
 | Validation error | Under the field, `text-xs text-destructive mt-1`: alt empty `Alt text is required`; alt too long `Alt text must be 300 characters or fewer`; caption too long `Caption must be 200 characters or fewer`. Shown on blur or after a submit attempt (47 rule); first invalid field gets focus |
 | Save success | Dialog closes, toast.success `Alt text saved`, `router.refresh()` |
 | Save failure | Dialog stays open, toast.error via `actionErrorMessage(code, ACTION_FALLBACK_MESSAGE)` |
@@ -256,34 +256,34 @@ Voice: plain, warm, no exclamation marks, "alt text" lower case except at senten
 | Element | Copy |
 |---------|------|
 | Primary CTA (review dialog) | `Accept` (unchanged values) / `Save changes` (edited) |
-| Primary CTA (page-level) | `Generate missing` |
-| Review badge | `Review alt text` (suggestion present) · `No alt text` (none) |
-| Filter pills | `All photos` · `Needs review ({n})` · `No alt text ({n})` |
+| Primary CTA (page-level) | `Queue missing` |
+| Review badge | `Review alt text` (suggestion present) · `Queued` (requested, waiting for the worker) · `No alt text` (none, not requested) |
+| Filter pills | `All photos` · `Needs review ({n})` · `Queued ({n})` · `No alt text ({n})` |
 | Filter empty (review) | `Nothing to review.` / `Every suggestion has been handled.` + `Show all photos` |
+| Filter empty (queued) | `Nothing is queued.` / `No photos are waiting for the worker.` + `Show all photos` |
 | Filter empty (missing) | `Every photo has alt text.` / `Nothing is missing right now.` + `Show all photos` |
-| Dialog title | `Review alt text` · `Add alt text` (no suggestion) |
+| Dialog title | `Review alt text` · `Add alt text` (no suggestion, including queued) |
 | Dialog description | `Alt text is read aloud to people who can't see the photo. Describe what's visible. Add names only if you want them there.` |
 | Field labels | `Alt text` · `Caption (optional)` |
 | Caption helper | `Only shown in the dashboard.` |
 | Reject helper | `Write your own alt text. It can't be empty.` |
 | Dialog buttons | `Reject` · `Try again` · `Cancel` · `Accept` / `Save changes` |
-| Pending labels | `Saving...` · `Writing...` · `Generating...` · plus existing auth pending labels |
-| Generating status | `Writing a suggestion...` · `Generating alt text. This can take a minute.` |
-| Success toasts | `Alt text saved` · `Generated alt text for {n} photo(s).` · `All photos have alt text suggestions.` |
-| Error: AI failure (dialog alert) | `We couldn't write a suggestion. Try again or write your own.` |
-| Error: AI unavailable (toast) | `Couldn't reach the alt text writer. Try again in a few minutes.` |
-| Error: partial generate | `Generated {ok} of {total}. {failed} couldn't be written. Choose Generate missing again to retry.` |
+| Pending labels | `Saving...` · `Queuing...` · plus existing auth pending labels |
+| Queued status (dialog) | `A new suggestion is queued. It arrives on the worker's next run, within about {ALT_WORKER_INTERVAL_MINUTES} minutes, while the Mac is on. You can write your own now.` |
+| Queuing status (live region) | `Queuing photos for alt text.` |
+| Success toasts | `Alt text saved` · `Queued {n} photo(s) for alt text. Suggestions arrive on the worker's next run, within about {ALT_WORKER_INTERVAL_MINUTES} minutes, while the Mac is on.` · `Nothing to queue. Every photo already has a suggestion or is queued.` · Try again: `Queued a new suggestion. It arrives on the worker's next run, within about {ALT_WORKER_INTERVAL_MINUTES} minutes, while the Mac is on.` |
+| Error: worker failure (dialog alert, only if the schema records it) | `The last attempt to write a suggestion failed. Try again or write your own.` |
 | Error: validation | `Alt text is required` · `Alt text must be 300 characters or fewer` · `Caption must be 200 characters or fewer` |
 | Error: generic action | `ACTION_FALLBACK_MESSAGE` = `Something went wrong. Try again.` (existing) |
 | Error: stale item | `NOT_FOUND` = `That item no longer exists. Refresh the page and try again.` (existing) |
-| Generate disabled tooltip | `Every photo already has a suggestion.` |
+| Queue disabled tooltip | `Every photo already has a suggestion or is queued.` |
 | Lightbox labels | `Photo viewer` · `Close photo viewer` · `Previous photo` · `Next photo` · `{i} of {n}` · `View photo {i} of {n}` |
 | Public alt fallback | `The Hudson Family photo` (only when no alt text exists) |
 | Destructive confirmation | None new in this phase. `Reject` is not destructive: it only clears the form fields and saves nothing until the reviewer saves. Existing Move to Trash / Delete permanently confirmations (47-UI-SPEC) are unchanged |
 
 Pluralization uses the shared `plural(n, "photo")` helper; a literal "(s)" never renders.
 
-New action codes: none required. Reuse `PERMISSION_DENIED`, `NOT_FOUND`, `INVALID_INPUT`, `FIELD_TOO_LONG`. If the implementation needs to distinguish AI unavailability from invalid input, add `AI_UNAVAILABLE` to `ACTION_ERROR_CODES` with copy `Couldn't reach the alt text writer. Try again in a few minutes.` in `ACTION_ERROR_COPY` (default).
+New action codes: none required. Reuse `PERMISSION_DENIED`, `NOT_FOUND`, `INVALID_INPUT`, `FIELD_TOO_LONG`. No `AI_UNAVAILABLE` code: the web app never calls the model.
 
 ---
 
@@ -291,7 +291,7 @@ New action codes: none required. Reuse `PERMISSION_DENIED`, `NOT_FOUND`, `INVALI
 
 - Every control has an accessible name that contains its visible text (WCAG 2.5.3); per-card controls include the photo name.
 - Every form input has a real `<label>` (auth, invite, review dialog); no placeholder-only labels.
-- Field errors tied with `aria-invalid` + `aria-describedby`; status changes (generating, counter, lightbox position) announced through `role="status"` / `aria-live="polite"`; form-level errors use `role="alert"`.
+- Field errors tied with `aria-invalid` + `aria-describedby`; status changes (queued, counter, lightbox position) announced through `role="status"` / `aria-live="polite"`; form-level errors use `role="alert"`.
 - Photo actions are reachable and visible on keyboard focus (`focus-within`) and always visible on touch.
 - Lightbox is a true `role="dialog"` with trapped focus, Escape, focus return and 44px targets; images have meaningful alt text.
 - Dialogs: initial focus defined (review dialog: Alt text field; lightbox: Close); Escape closes; focus returns to the opener or the defined fallback.
@@ -316,11 +316,11 @@ No `npx shadcn add` runs in this phase.
 ## Decisions Recorded as Defaults (not asked)
 
 1. The review badge is a real button in the card footer (not over the thumbnail), so it never collides with the hover/focus actions menu in the top-right corner.
-2. Two badge states: `Review alt text` (secondary) when a suggestion exists, `No alt text` (destructive) when none, matching D-04's "unreviewed / missing" filter split.
-3. Filter is server-side via `?alt=review|missing` link pills with counts, not a client-side toggle, so it composes with Phase 47 pagination.
-4. Single dialog, always-editable fields; `Reject` clears both fields and requires the reviewer's own text (D-06); `Try again` replaces fields on response only.
+2. Three badge states: `Review alt text` (secondary) when a suggestion exists, `Queued` (muted, dashed border, Clock icon) when requested and waiting for the worker, `No alt text` (destructive) when none and not requested, matching D-04's filter split plus a `Queued` pill.
+3. Filter is server-side via `?alt=review|queued|missing` link pills (plus All, with no param) with counts, not a client-side toggle, so it composes with Phase 47 pagination.
+4. Single dialog, always-editable fields; `Reject` clears both fields and requires the reviewer's own text (D-06); `Try again` only queues a new suggestion and never changes or locks the fields.
 5. `Accept` becomes `Save changes` when edited; nothing is saved until Accept/Save changes.
-6. Generate missing runs in bounded batches (5) per click and is repeatable; no background queue is introduced.
+6. `Queue missing` and `Try again` never generate. They mark photos for the Mac-side worker (D-03) and return at once; the UI states that suggestions arrive on the worker's next run, while the Mac is on. The minutes figure in every string comes from one shared constant `ALT_WORKER_INTERVAL_MINUTES` (in `src/lib/`), which the launchd timer interval must match. A test pins the plist `StartInterval` to that constant. No batches, no long pending state.
 7. Alt limit 300 chars, caption 200 chars (zod), counters shown.
 8. Public components receive `{ id, alt }`; alt equals reviewed alt or the AI suggestion, else null, then the generic fallback is applied in the component.
 9. Lightbox controls are 44px on the public site; dashboard controls stay 32px.
@@ -340,3 +340,5 @@ No `npx shadcn add` runs in this phase.
 - [x] Dimension 6 Registry Safety: PASS
 
 **Approval:** approved 2026-12-18 (gsd-ui-checker: APPROVED, 0 BLOCK, 4 FLAG; the Dim 2 and the badge-variant notes were fixed in the spec)
+
+Revised 2026-12-18 for the self-hosted worker (D-01..D-03 revised). Re-verified: APPROVED, 0 BLOCK, 5 FLAG. The fixes were applied: the Queued badge moved to `bg-card` (5.12:1), the filter default lists all four states, and the timing copy comes from one constant. The remaining flags are the accepted `Cancel`, inherited 600 weight and inherited `px-2.5`.

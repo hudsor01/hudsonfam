@@ -13,15 +13,29 @@ Finish v7.0 with UI consistency and accessibility, meaningful alt text on every 
 <decisions>
 ## Implementation Decisions
 
-### AI alt-text provider (QUAL-09)
-- **D-01:** Vercel AI Gateway with a Claude vision model. On Vercel it authenticates through the project's OIDC token, so the owner creates no API key. No new secret is expected; if research finds one is unavoidable, stop and bring it back to the owner instead of adding it. Research must confirm the AI Gateway free monthly credit terms, whether any one-time dashboard step is needed (which would be an owner action on their go), and the exact gateway model id. Model choice is Claude's discretion: the cheapest current Claude model with good vision quality.
-- **D-02:** Generation runs in the background right after upload, via `after()`, like the email sends. The upload response time is unchanged, and an AI failure, timeout or exhausted credit never fails or slows an upload. A failed generation leaves the photo without a suggestion and visible as "needs alt text" in the review filter (D-04).
-- **D-03:** Backfill of existing photos (19 live today, all published, none with a caption) must run on Vercel, not from the owner's machine. No local keys or `vercel env pull` steps. Use an owner-triggered server action, e.g. a "Generate missing" control in the review filter. The same code path serves new uploads and the backfill, and "Try again" (D-06).
+### AI alt-text provider (QUAL-09) — revised 2026-12-18 after research
+- **D-01 (revised):** The model is the owner's self-hosted `mlx-community/Qwen3.6-35B-A3B-4bit` on this Mac, which has vision weights. Research showed Claude is not in the Vercel AI Gateway free tier: requests get a 403, and credits must be purchased. The owner chose self-hosting. The existing `com.mlx.general-chat` launchd server on port 8081 runs `mlx_lm`, which is text-only and drops images. So a separate vision server (`mlx-vlm` or equivalent, OpenAI-compatible) serves the same model on a new localhost-only port, e.g. 127.0.0.1:8082.
+  - Claude sets it up as a plan step, with the owner's explicit go for each install. The 8081 server, its launchd job and Tailscale stay untouched.
+  - It must not keep a second ~19 GB copy of the model resident all the time. The Mac has 64 GB. Start it on demand per worker run, or use another bounded approach; research decides.
+  - The owner deleted the unused Qwen3.5-27B and Qwen2.5-7B caches on 2026-12-18. Only Qwen3.6-35B-A3B remains.
+  - No AI Gateway, no `ai` package unless research shows it is needed, and no new Vercel env var or secret.
+- **D-02 (revised):** The upload route is unchanged. No AI call at upload and no `after()` hook for AI. A new photo has no suggestion until the worker runs, and shows as needing alt text (D-04).
+- **D-03 (revised):** Generation runs in a worker on this Mac. It is a project script that:
+  - selects live photos that need a suggestion (no suggestion yet, or regeneration requested);
+  - reads the medium WebP from R2;
+  - calls the local vision server;
+  - writes the suggestion to the database. The write must never overwrite reviewed text.
+
+  It uses `.env.local` for database and R2 credentials. Claude never reads or prints the values. It is scheduled by a launchd timer, about every 15 minutes (interval is Claude's discretion), and runs on demand with `bun run alt:generate`.
+  - The first run is the backfill of the 19 live photos.
+  - Installing the launchd timer on the Mac is a plan step that needs the owner's go.
+  - Worktrees cannot run live DB/R2 scripts, so these steps run sequentially on the main checkout.
+  - The dashboard "Generate missing" control and the dialog's "Try again" cannot call the model from Vercel. They only mark photos for regeneration, and the worker does the work on its next run. The UI says so plainly.
 
 ### Review flow (QUAL-09)
 - **D-04:** Review lives in the Photos dashboard (`/dashboard/photos`). Each photo card shows a "Review alt text" badge until its suggestion is handled, and a filter shows only unreviewed photos or photos without alt text. One dialog per photo handles accept, edit and reject for both alt text and caption.
 - **D-05:** Before review, the public site uses the AI suggestion as the alt text. It falls back to the current generic text only when no suggestion exists (generation failed or still pending).
-- **D-06:** "Reject" opens the edit box empty so the reviewer writes their own, and every photo still ends with meaningful alt text. A "Try again" button requests a fresh AI suggestion. Rejecting never silently reverts to the generic text.
+- **D-06:** "Reject" opens the edit box empty so the reviewer writes their own, and every photo still ends with meaningful alt text. "Try again" queues a fresh AI suggestion, which the worker (D-03) generates on its next run. Rejecting never silently reverts to the generic text.
 - **D-07:** Whoever can already edit the photo can review it: the uploader, plus owner and admin. Reuse the existing photo-edit authorization. No new permission concept. Server actions follow the existing `requireRole` → zod `safeParse` → typed `ActionResult` pattern.
 
 ### Alt-text content rules (QUAL-09)
@@ -64,7 +78,7 @@ Finish v7.0 with UI consistency and accessibility, meaningful alt text on every 
 - `.planning/research/v7.0-audit-raw.json`: raw audit data (#79 lists the dead code)
 
 ### Seeds
-- `.planning/seeds/SEED-002-qwen-photo-captions.md`: original caption/alt idea. The provider is now Vercel AI Gateway (D-01), not Qwen.
+- `.planning/seeds/SEED-002-qwen-photo-captions.md`: original caption/alt idea. The provider is the self-hosted Qwen3.6-35B-A3B on this Mac (revised D-01), with a vision server and a Mac-side worker.
 - `.planning/seeds/SEED-007-cloudflare-rocket-loader-synthetic.md`: hydration check spec and history. The alert channel is now a GitHub issue (D-12), not ntfy.
 
 ### Prior phase decisions that constrain this phase
@@ -81,7 +95,7 @@ Finish v7.0 with UI consistency and accessibility, meaningful alt text on every 
 ### Reusable Assets
 - `src/components/ui/dialog.tsx` (Radix) for the lightbox and the alt-text review dialog
 - `src/lib/form-utils.tsx` plus the existing TanStack forms (e.g. upload, collection) as the migration pattern
-- `src/lib/email.ts` `after()` pattern for background work after a response
+- `scripts/` Bun scripts with `.env.local` (e.g. `scripts/regen-thumbnails.ts`) as the pattern for the Mac-side worker. `scripts-guard.test.ts` forbids hard-coded ids in `scripts/`.
 - `src/lib/photo-queries.ts` public readers, which filter `published: true`, exclude trashed photos and return id-only shapes. Add alt text there deliberately.
 
 ### Established Patterns
@@ -90,7 +104,7 @@ Finish v7.0 with UI consistency and accessibility, meaningful alt text on every 
 - Colors come only from `globals.css` `@theme`. A no-gradients test exists.
 
 ### Integration Points
-- `src/app/api/photos/route.ts` (upload): schedule generation after the photo row is created
+- `src/app/api/photos/route.ts` (upload): unchanged by D-02. New rows simply start without a suggestion.
 - `src/lib/images.ts`: the medium derivative is the natural input image for the model (small, already WebP)
 - `src/app/(dashboard)/dashboard/photos/page.tsx`, `photo-actions.tsx`: badge, filter, review dialog
 - Public alt sites: `album-photo-grid.tsx`, `photo-grid-preview.tsx`, `lightbox.tsx` (each currently uses "The Hudson Family photo")
