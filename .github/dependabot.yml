@@ -1,15 +1,16 @@
 version: 2
-# Dependency automation for this repo is handled by Renovate (see renovate.json):
-# security-only updates, OSV alerts, automerge, and a 48h minimum release age
-# mirroring the Aikido Safe Chain gate.
+# Security signalling is GitHub Dependabot alerts (on) plus the `bun audit` gate
+# in .github/workflows/audit.yml (every PR and daily on main), which is the
+# PR-side check.
 #
-# Dependabot is intentionally disabled to avoid duplicate / obsolete PRs:
+# Dependabot security updates and version-update PRs are off:
+#   - npm version-update PRs are disabled below via open-pull-requests-limit: 0.
 #   - Repo-level "Dependabot security updates" are OFF
 #     (Settings > Code security and analysis).
-#   - npm version-update PRs are disabled below via open-pull-requests-limit: 0.
+# Fixes are manual bumps that respect the 48 h minimum package age.
 #
-# This repo uses Bun (bun.lock) — there is no package-lock.json for the npm
-# ecosystem to track, so Dependabot lockfile PRs were stale by construction.
+# This repo uses Bun (bun.lock) - there is no package-lock.json for the npm
+# ecosystem to track, so Dependabot lockfile PRs would be stale by construction.
 updates:
   - package-ecosystem: "npm"
     directory: "/"
