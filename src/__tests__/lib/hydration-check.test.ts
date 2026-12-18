@@ -17,9 +17,12 @@ import {
 const require = createRequire(import.meta.url);
 const alert = require("../../../scripts/hydration-alert.cjs");
 
+// Next 16.5 empties window.__next_f once its client runtime has consumed the
+// inline RSC chunks (next/dist/client/app-index.js: `length = 0`), so a
+// hydrated page has an EMPTY array whose push the runtime has replaced.
 const good = {
-  isArray: true,
-  nextFLength: 3,
+  runtimeAttached: true,
+  nextVersion: "16.5.1",
   rocketScripts: 0,
   title: "The Hudson Family",
 };
@@ -29,12 +32,12 @@ describe("evaluate", () => {
     expect(evaluate(good)).toEqual([]);
   });
 
-  it("flags a missing or empty window.__next_f", () => {
-    expect(evaluate({ ...good, isArray: false })).toContain(
-      "window.__next_f missing or empty",
+  it("flags a page where the Next.js runtime never started", () => {
+    expect(evaluate({ ...good, runtimeAttached: false })).toContain(
+      "Next.js client runtime did not start",
     );
-    expect(evaluate({ ...good, nextFLength: 0 })).toContain(
-      "window.__next_f missing or empty",
+    expect(evaluate({ ...good, nextVersion: null })).toContain(
+      "Next.js client runtime did not start",
     );
   });
 
@@ -53,13 +56,13 @@ describe("evaluate", () => {
   it("reports all three in order", () => {
     expect(
       evaluate({
-        isArray: false,
-        nextFLength: 0,
+        runtimeAttached: false,
+        nextVersion: null,
         rocketScripts: 1,
         title: "x",
       }),
     ).toEqual([
-      "window.__next_f missing or empty",
+      "Next.js client runtime did not start",
       'script[type="text/rocketscript"] found',
       'document.title missing "The Hudson Family"',
     ]);
