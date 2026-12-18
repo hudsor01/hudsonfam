@@ -31,7 +31,7 @@
   --animate-slide-in-right: slide-in-right 0.3s var(--ease-smooth);
   --animate-slide-in-left: slide-in-left 0.3s var(--ease-smooth);
 
-  /* Semantic palette — theme-agnostic accents (job pipeline, sources, scores) */
+  /* Semantic palette — shared accents behind the semantic tokens used by badges, alerts and progress states */
   --color-green: oklch(0.79 0.19 155);
   --color-purple: oklch(0.65 0.20 300);
   --color-emerald: oklch(0.77 0.17 162);
