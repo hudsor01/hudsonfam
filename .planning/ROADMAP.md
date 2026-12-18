@@ -770,7 +770,7 @@ Plans:
 
 **Wave 10** *(blocked on Wave 9 completion)*
 
-- [ ] 49-19-PLAN.md — Push the 49-18 summary commit and merge on one owner go naming both; production verified
+- [x] 49-19-PLAN.md — Push the 49-18 summary commit and merge on one owner go naming both; production verified
 
 **Wave 11** *(blocked on Wave 10 completion)*
 
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 18/23 | In Progress|  |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 19/23 | In Progress|  |

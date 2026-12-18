@@ -1,9 +1,12 @@
 // QUAL-10 / SEED-007: external hydration check of production.
 //
 // Run with Node in CI: `node scripts/hydration-check.mjs`. Loads the site in
-// headless Chromium and asserts that Next.js hydrated: window.__next_f is a
-// populated array, no script was rewritten to type="text/rocketscript", and
-// the document title carries the site name. When HYDRATION_REPORT is set, a
+// headless Chromium and asserts that Next.js hydrated: its client runtime
+// took over window.__next_f (replaced its push) and set window.next.version,
+// no script was rewritten to type="text/rocketscript", and the document title
+// carries the site name. Next 16.5 empties __next_f after consuming the
+// inline chunks (next/dist/client/app-index.js), so an empty array is the
+// healthy state; a page whose scripts never ran keeps the native push. When HYDRATION_REPORT is set, a
 // `{ failures }` JSON file is written there for the alert step. Exits 1 on
 // failure. Prints only the failure list, never headers or cookies.
 import fs from "node:fs";
@@ -15,13 +18,13 @@ export const ATTEMPTS = 2;
 export const RETRY_WAIT_MS = 10000;
 
 /**
- * @param {{ isArray: boolean, nextFLength: number, rocketScripts: number, title: string }} snapshot
+ * @param {{ runtimeAttached: boolean, nextVersion: string | null, rocketScripts: number, title: string }} snapshot
  * @returns {string[]} failed assertion names (empty when healthy)
  */
 export function evaluate(snapshot) {
   const failures = [];
-  if (!snapshot.isArray || snapshot.nextFLength <= 0) {
-    failures.push("window.__next_f missing or empty");
+  if (!snapshot.runtimeAttached || !snapshot.nextVersion) {
+    failures.push("Next.js client runtime did not start");
   }
   if (snapshot.rocketScripts > 0) {
     failures.push('script[type="text/rocketscript"] found');
@@ -43,10 +46,13 @@ async function main() {
         await page.goto(HYDRATION_URL, { waitUntil: "load", timeout: 30000 });
         await page.waitForTimeout(SETTLE_MS);
         const snapshot = await page.evaluate(() => ({
-          isArray: Array.isArray(window.__next_f),
-          nextFLength: Array.isArray(window.__next_f)
-            ? window.__next_f.length
-            : 0,
+          runtimeAttached:
+            Array.isArray(window.__next_f) &&
+            window.__next_f.push !== Array.prototype.push,
+          nextVersion:
+            typeof window.next?.version === "string"
+              ? window.next.version
+              : null,
           rocketScripts: document.querySelectorAll(
             'script[type="text/rocketscript"]',
           ).length,
