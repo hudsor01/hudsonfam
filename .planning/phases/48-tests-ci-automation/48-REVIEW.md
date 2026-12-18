@@ -38,14 +38,14 @@ findings:
   warning: 7
   info: 4
   total: 11
-status: issues_found
+status: resolved
 ---
 
 # Phase 48: Code Review Report
 
 **Reviewed:** 2026-12-18
 **Depth:** standard (`bun.lock` excluded: its only change is the `effect` override; `renovate.json` deleted)
-**Status:** issues_found
+**Status:** resolved
 
 The reviewer read in full the workflows, `dependabot.yml`, `package.json` and the tests that carry the phase's claims: workflow-hygiene, package-hygiene, no-constant-copies, both recipe slug-guard files, session, images-auth and setup. It read most of photos-upload-atomic, noindex-metadata and images-single-decode, and parts of prod-readiness and production-bugs. It grepped or skimmed the remaining render tests.
 
@@ -123,6 +123,25 @@ The warnings are all about tests that could pass while the behaviour they guard 
 - **Also noted, no change:**
   - `cancel-in-progress: true` on `main` pushes is pre-existing and documented in the `ci.yml` header.
   - The required `audit` check turning PRs red on a new advisory is intended (D-02).
+
+## Fixes applied
+
+Gate after all fixes: `bun run lint` 0 warnings, `bun run typecheck` clean, `bun run test` 111 files / 1824 tests passing. No production code or workflow changed; every mutation was reverted (`git diff --quiet` clean) and never committed.
+
+| Finding | Commit | RED proof | Result |
+|---|---|---|---|
+| WR-01 | dc9b844 | Route logging `String(err)` or the raw `err` failed the strengthened 502-log test | Fixed. Asserts the exact logged args and that a secret on a non-message property is absent. Spy restored in `afterEach`. Note: `errorSummary` logs the (capped) message by design, so the test no longer puts the secret in the message |
+| WR-04 | dc9b844 | A probe describe without the reset inherited an earlier owner session (expected 401, failed) | Fixed. `mockGetSession` (default null) and `mockSend` reset in each `beforeEach` |
+| WR-02 | 90aa1a2 | An extra `sharp(Buffer.from(buffer))` decode in `processImage` gave 2 decodes, expected 1 | Fixed. Counts every `sharp()` call without raw input |
+| WR-03 | 1c1d976 | With R2 credentials unset, old teardown left `['', '']` instead of `[undefined, undefined]` | Fixed. Deletes the variable when originally undefined |
+| WR-05 | e8db3c1 | Temporary `.yaml` workflow with `${{secrets.X}}` was caught | Fixed. Filter is `/\.ya?ml$/` |
+| WR-06 | e8db3c1 | Temporary `${{secrets.X}}`, `secrets: inherit` and `run:` with `${{ github.event.pull_request.title }}` each failed their check | Fixed. Whitespace-insensitive secrets ban plus run-script injection check; real workflows pass |
+| IN-04 | e8db3c1 | `bun-version: 1.4.4` in audit.yml failed the new assertion | Fixed. Every `bun-version` must equal `packageManager` |
+| WR-07 | c2f5c70 | Temporary probe test with `let FEATURED_MAX = 10` and `var IMAGE_SIZES = 1` was flagged | Fixed (code part). Scans all non-test `src`, includes `export { }`, flags let/var, scope documented. Dependabot setting needs no code change |
+| IN-01 | b030848 | Not-found title (`Recipe Not Found`) failed `toBe('Almond Cookies')` | Fixed |
+| IN-03 | b348d0c | `effect@3.20.0` in `bun.lock` failed the new assertion | Fixed |
+
+IN-02 and the `cancel-in-progress` setting were left unchanged as instructed.
 
 ---
 
