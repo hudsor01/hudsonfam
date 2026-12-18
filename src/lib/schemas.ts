@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ALT_CAPTION_MAX, ALT_COPY, ALT_TEXT_MAX } from "@/lib/alt-text-config";
 import { AUTH_COPY } from "@/lib/auth-errors";
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
 
@@ -37,10 +38,31 @@ export const collectionFormSchema = z.object({
 
 export type CollectionFormValues = z.infer<typeof collectionFormSchema>;
 
+// ─── Alt text review (QUAL-09) ────────────────────────────────────────────────
+const altTextField = z
+  .string()
+  .trim()
+  .min(1, ALT_COPY.altRequired)
+  .max(ALT_TEXT_MAX, ALT_COPY.altTooLong);
+const altCaptionField = z.string().trim().max(ALT_CAPTION_MAX, ALT_COPY.captionTooLong);
+
+/** Dialog form: no photo id, caption kept as typed. */
+export const altTextReviewFormSchema = z.object({
+  altText: altTextField,
+  caption: altCaptionField,
+});
+
+export type AltTextReviewFormValues = z.infer<typeof altTextReviewFormSchema>;
+
 // ─── Server-side primitives (AUTHZ-07) ────────────────────────────────────────
 // Shape checks only; length rules mapped to FIELD_TOO_LONG / TITLE_REQUIRED run
 // in the actions using TEXT_LIMITS after the shape parse.
 export const idSchema = z.string().min(1).max(64);
+export const altTextReviewSchema = z.object({
+  photoId: idSchema,
+  altText: altTextField,
+  caption: altCaptionField.transform((v) => v || null),
+});
 export const photoIdListSchema = z.array(idSchema).min(1).max(2000);
 export const photoLayoutSchema = z.enum(["auto", "wide", "tall", "feature"]);
 export const publishedFlagSchema = z.boolean();

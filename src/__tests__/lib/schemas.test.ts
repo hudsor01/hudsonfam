@@ -7,6 +7,8 @@ import {
   loginFormSchema,
   resetFormSchema,
   signupFormSchema,
+  altTextReviewFormSchema,
+  altTextReviewSchema,
   collectionFormSchema,
   inviteFormSchema,
   inviteTokenSchema,
@@ -18,6 +20,7 @@ import {
   publishedFlagSchema,
   uploadTextFieldsSchema,
 } from '@/lib/schemas';
+import { ALT_COPY } from '@/lib/alt-text-config';
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from '@/lib/action-result';
 
 const NULL_FIELDS = { collectionId: null, published: null, title: null, caption: null, takenAt: null };
@@ -164,5 +167,50 @@ describe('auth form schemas (QUAL-05, 49-04)', () => {
     expect(msgs(forgotFormSchema.safeParse({ email: 'x' }), 'email')).toEqual(['Enter a valid email address.']);
     expect(msgs(resetFormSchema.safeParse({ password: 'short' }), 'password')).toEqual(['Use at least 8 characters.']);
     expect(resetFormSchema.safeParse({ password: 'longenough' }).success).toBe(true);
+  });
+});
+
+describe('altTextReviewSchema (QUAL-09)', () => {
+  const ok = { photoId: 'p1', altText: '  a dog  ', caption: '' };
+
+  it('trims alt text and maps an empty caption to null', () => {
+    const r = altTextReviewSchema.safeParse(ok);
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data).toEqual({ photoId: 'p1', altText: 'a dog', caption: null });
+  });
+
+  it('keeps a trimmed caption', () => {
+    const r = altTextReviewSchema.safeParse({ ...ok, caption: ' Rex ' });
+    expect(r.success && r.data.caption).toBe('Rex');
+  });
+
+  it('rejects empty or whitespace alt text', () => {
+    for (const altText of ['', '   ']) {
+      const r = altTextReviewSchema.safeParse({ ...ok, altText });
+      expect(r.success).toBe(false);
+      if (!r.success) expect(r.error.issues[0].message).toBe(ALT_COPY.altRequired);
+    }
+  });
+
+  it('rejects alt text over the limit', () => {
+    const r = altTextReviewSchema.safeParse({ ...ok, altText: 'a'.repeat(301) });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0].message).toBe(ALT_COPY.altTooLong);
+  });
+
+  it('rejects a caption over the limit', () => {
+    const r = altTextReviewSchema.safeParse({ ...ok, caption: 'c'.repeat(201) });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0].message).toBe(ALT_COPY.captionTooLong);
+  });
+
+  it('requires a valid photo id', () => {
+    expect(altTextReviewSchema.safeParse({ ...ok, photoId: '' }).success).toBe(false);
+  });
+
+  it('the form schema has no photoId and keeps the caption as typed', () => {
+    const r = altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: '' });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.caption).toBe('');
   });
 });
