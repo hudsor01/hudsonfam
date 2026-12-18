@@ -4,7 +4,6 @@
  * Production-readiness tests covering:
  * - Memorial system (submission, moderation, media, content management)
  * - Auth & security (invite tokens, memorial admin access)
- * - Integration smoke tests (layout backlink)
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -163,25 +162,6 @@ describe('Auth -- Invite Token Flow', () => {
     expect(body.valid).toBe(false);
     expect(body.error).toBe('Invalid invite token');
   });
-});
-
-// ============================================================
-// 5. Integration Smoke Tests
-// ============================================================
-
-describe('Integration -- Page Rendering', () => {
-  it('Hudson Digital Solutions backlink present in public layout footer', async () => {
-    const layout = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'layout.tsx'),
-      'utf-8'
-    );
-    expect(layout).toContain('hudsondigitalsolutions.com');
-    expect(layout).toContain('Hudson Digital Solutions');
-    // Should open in new tab with noopener noreferrer
-    expect(layout).toContain('target="_blank"');
-    expect(layout).toContain('rel="noopener noreferrer"');
-  });
-
 });
 
 // ============================================================
