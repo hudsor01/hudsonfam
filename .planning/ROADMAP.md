@@ -746,7 +746,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 49-13-PLAN.md — Photos dashboard filter, counts, badges, Queue missing (QUAL-09)
+- [x] 49-13-PLAN.md — Photos dashboard filter, counts, badges, Queue missing (QUAL-09)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 12/23 | In Progress|  |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 13/23 | In Progress|  |
