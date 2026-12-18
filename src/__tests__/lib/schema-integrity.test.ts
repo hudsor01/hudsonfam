@@ -2,7 +2,7 @@
 // DATA-04 / DATA-05 / DATA-06: static guard for the Phase 47 schema (user FKs, enums, soft-delete column)
 // and the four hand-authored migrations that produce it.
 import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = process.cwd();
@@ -235,5 +235,57 @@ describe('DATA-05 migration M4: idempotent surface seed', () => {
   it('is idempotent on slug', () => {
     expect(sql.m4).toContain('ON CONFLICT ("slug") DO NOTHING;');
     expect(sql.m4).not.toMatch(/^\s*(UPDATE|DELETE|TRUNCATE|DROP)\s/im);
+  });
+});
+
+describe('QUAL-09 / D-17 Photo alt-text columns (49-02)', () => {
+  const M5 = '20261218120000_photo_alt_text';
+  const raw = (): string => {
+    expect(existsSync(join(migrationsDir, M5, 'migration.sql'))).toBe(true);
+    return readMigration(M5);
+  };
+
+  it('Photo has the six nullable alt-text columns and keeps caption', () => {
+    const photo = block('model', 'Photo');
+    for (const [col, type] of [
+      ['altText', 'String'],
+      ['captionSuggestion', 'String'],
+      ['altGeneratedAt', 'DateTime'],
+      ['altReviewedAt', 'DateTime'],
+      ['altRequestedAt', 'DateTime'],
+      ['altAttemptedAt', 'DateTime'],
+      ['caption', 'String'],
+    ]) {
+      expect(photo).toMatch(new RegExp(`^\\s+${col}\\s+${type}\\?`, 'm'));
+    }
+  });
+
+  it('the migration is the last directory and sorts right after the Phase 47 seed migration', () => {
+    const names = readdirSync(migrationsDir)
+      .filter((n) => n !== 'migration_lock.toml')
+      .sort();
+    expect(names[names.length - 1]).toBe(M5);
+    expect(names[names.indexOf(M5) - 1]).toBe(M4);
+  });
+
+  it('is one additive ALTER TABLE with six ADD COLUMN clauses', () => {
+    const body = stripComments(raw());
+    expect(body.match(/;/g)).toHaveLength(1);
+    expect(body).toMatch(/^ALTER TABLE "Photo"/);
+    expect(body.match(/ADD COLUMN/g)).toHaveLength(6);
+    expect(body).toContain('ADD COLUMN "altText" TEXT');
+    expect(body).toContain('ADD COLUMN "captionSuggestion" TEXT');
+    for (const c of ['altGeneratedAt', 'altReviewedAt', 'altRequestedAt', 'altAttemptedAt']) {
+      expect(body).toContain(`ADD COLUMN "${c}" TIMESTAMP(3)`);
+    }
+    expect(body).not.toMatch(/NOT NULL|DEFAULT|DROP|UPDATE|CREATE INDEX/i);
+  });
+
+  it('the header documents the owner gate and ordering', () => {
+    const sqlRaw = raw();
+    expect(sqlRaw).toContain("applied by the owner's go in plan 49-16");
+    expect(sqlRaw).toContain('never automatically');
+    expect(sqlRaw).toContain('BEFORE the deploy');
+    expect(sqlRaw).toMatch(/PRE-CHECK[\s\S]*SELECT column_name FROM information_schema\.columns/);
   });
 });

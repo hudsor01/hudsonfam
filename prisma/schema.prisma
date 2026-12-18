@@ -25,23 +25,29 @@ enum InviteRole {
 }
 
 model Photo {
-  id            String            @id @default(cuid())
-  title         String?
-  caption       String?
-  originalPath  String
-  thumbnailPath String
-  width         Int
-  height        Int
-  takenAt       DateTime?
-  uploadedById  String
-  uploadedBy    User              @relation("PhotoUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
-  createdAt     DateTime          @default(now())
-  published     Boolean           @default(false)
-  deletedAt     DateTime? // soft delete (DATA-06); null = live, set = in the Trash
-  deletedById   String?
-  deletedBy     User?             @relation("PhotoDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
-  collections   CollectionPhoto[]
-  coverOf       Collection[]      @relation("CollectionCover")
+  id                String            @id @default(cuid())
+  title             String?
+  caption           String?
+  originalPath      String
+  thumbnailPath     String
+  width             Int
+  height            Int
+  takenAt           DateTime?
+  uploadedById      String
+  uploadedBy        User              @relation("PhotoUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  createdAt         DateTime          @default(now())
+  published         Boolean           @default(false)
+  deletedAt         DateTime? // soft delete (DATA-06); null = live, set = in the Trash
+  deletedById       String?
+  deletedBy         User?             @relation("PhotoDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+  altText           String? // public alt (D-05): AI suggestion until reviewed, then the reviewer's text
+  captionSuggestion String? // AI caption, dashboard-only until accepted into caption (D-09, D-17)
+  altGeneratedAt    DateTime? // last successful worker write
+  altReviewedAt     DateTime? // null = needs review (D-04)
+  altRequestedAt    DateTime? // queue flag set by Try again / Queue missing, cleared by the worker (D-03)
+  altAttemptedAt    DateTime? // last worker attempt, success or failure (failure cooldown, D-17)
+  collections       CollectionPhoto[]
+  coverOf           Collection[]      @relation("CollectionCover")
 
   @@index([uploadedById, createdAt])
   @@index([published])
