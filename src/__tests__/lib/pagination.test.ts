@@ -85,4 +85,12 @@ describe('pageHref', () => {
   it('adds ?page= for later pages', () => {
     expect(pageHref('/dashboard/photos', 3)).toBe('/dashboard/photos?page=3');
   });
+
+  it('keeps a filter on page 1 (no page param)', () => {
+    expect(pageHref('/dashboard/photos?alt=review', 1)).toBe('/dashboard/photos?alt=review');
+  });
+
+  it('appends page with & when the base path already has a query', () => {
+    expect(pageHref('/dashboard/photos?alt=review', 2)).toBe('/dashboard/photos?alt=review&page=2');
+  });
 });
