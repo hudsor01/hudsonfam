@@ -200,12 +200,12 @@ export async function getPublicMemorialPhotos(): Promise<PublicMemorialPhoto[]> 
     orderBy: [...BY_SORT_ORDER],
     select: {
       caption: true,
-      photo: { select: { id: true, caption: true } },
+      photo: { select: { id: true, altText: true } },
     },
   });
 
   return rows.map((cp) => ({
-    id: cp.photo.id,
-    caption: cp.caption ?? cp.photo.caption ?? null,
+    ...toPublicPhoto(cp.photo),
+    caption: cp.caption ?? null,
   }));
 }

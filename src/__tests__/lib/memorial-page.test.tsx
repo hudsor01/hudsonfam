@@ -33,7 +33,7 @@ beforeEach(() => {
 
 describe('memorial generateMetadata', () => {
   it('builds title, canonical, OG profile, twitter large card and robots from the first photo', async () => {
-    readerMock.mockResolvedValue([{ id: 'm1', caption: 'At the lake' }]);
+    readerMock.mockResolvedValue([{ id: 'm1', alt: 'A man fishing at a lake', caption: 'At the lake' }]);
     const md = await generateMetadata();
 
     expect(calls).toEqual(['connection', 'reader']);
@@ -45,12 +45,14 @@ describe('memorial generateMetadata', () => {
     expect(og.url).toBe(CANONICAL);
     expect(og.images[0]).toEqual({
       url: `${SITE_URL}/api/images/m1?size=medium`,
-      alt: 'At the lake',
+      alt: 'A man fishing at a lake',
     });
 
-    const tw = md.twitter as { card: string; images: string[] };
+    const tw = md.twitter as { card: string; images: unknown[] };
     expect(tw.card).toBe('summary_large_image');
-    expect(tw.images).toEqual([`${SITE_URL}/api/images/m1?size=medium`]);
+    expect(tw.images).toEqual([
+      { url: `${SITE_URL}/api/images/m1?size=medium`, alt: 'A man fishing at a lake' },
+    ]);
 
     expect(md.keywords).toEqual(
       expect.arrayContaining(['Richard Hudson', 'Richard Hudson Sr', 'Richard Hudson memorial']),
@@ -58,11 +60,26 @@ describe('memorial generateMetadata', () => {
     expect(md.robots).toMatchObject({ index: true, follow: true });
   });
 
-  it('falls back to a default alt when the photo has no caption', async () => {
-    readerMock.mockResolvedValue([{ id: 'm1', caption: null }]);
+  it('OG and twitter alt come from the photo alt, never the caption', async () => {
+    readerMock.mockResolvedValue([
+      { id: 'm1', alt: 'A man fishing at a lake', caption: 'At the lake' },
+    ]);
     const md = await generateMetadata();
+    const url = `${SITE_URL}/api/images/m1?size=medium`;
+    const og = md.openGraph as { images: unknown[] };
+    expect(og.images[0]).toEqual({ url, alt: 'A man fishing at a lake' });
+    const tw = md.twitter as { images: unknown[] };
+    expect(tw.images).toEqual([{ url, alt: 'A man fishing at a lake' }]);
+  });
+
+  it('falls back to the memorial default alt when the photo has no alt, even with a caption', async () => {
+    readerMock.mockResolvedValue([{ id: 'm1', alt: null, caption: 'At the lake' }]);
+    const md = await generateMetadata();
+    const fallback = 'In loving memory of Richard Hudson Sr.';
     const og = md.openGraph as { images: { alt: string }[] };
-    expect(og.images[0].alt).toBe('In loving memory of Richard Hudson Sr.');
+    const tw = md.twitter as { images: { alt: string }[] };
+    expect(og.images[0].alt).toBe(fallback);
+    expect(tw.images[0].alt).toBe(fallback);
   });
 
   it('uses a summary card and no images when there are no photos', async () => {
@@ -77,7 +94,7 @@ describe('memorial generateMetadata', () => {
 
 describe('memorial page render', () => {
   it('renders the DB hero photo, scripture and two JSON-LD scripts, with no stock image, video or form', async () => {
-    readerMock.mockResolvedValue([{ id: 'm1', caption: null }]);
+    readerMock.mockResolvedValue([{ id: 'm1', alt: null, caption: null }]);
     const { container } = render(await RichardHudsonSrMemorialPage());
 
     const hero = screen.getByAltText('Richard Hudson Sr.');
