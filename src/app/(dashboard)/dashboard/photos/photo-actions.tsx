@@ -35,6 +35,7 @@ import { buildPhotoMenu, type MenuCollection } from "./photo-menu";
 
 interface PhotoActionsProps {
   photoId: string;
+  photoName: string;
   role: Role;
   isPhotoOwner: boolean;
   collections: MenuCollection[];
@@ -45,6 +46,7 @@ interface PhotoActionsProps {
 
 export function PhotoActions({
   photoId,
+  photoName,
   role,
   isPhotoOwner,
   collections,
@@ -103,8 +105,9 @@ export function PhotoActions({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="p-1.5 rounded-md bg-background/80 text-text-dim hover:text-foreground hover:bg-background transition-colors"
-            aria-label="Photo actions"
+            id={`photo-actions-${photoId}`}
+            className="p-1.5 rounded-md bg-background/80 text-text-dim hover:text-foreground hover:bg-background transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`Actions for ${photoName}`}
           >
             <MoreHorizontal className="size-4" />
           </button>

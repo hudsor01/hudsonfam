@@ -82,7 +82,7 @@ function openMenu(trigger: HTMLElement) {
 }
 
 async function openCollectionsSubMenu() {
-  openMenu(screen.getByRole('button', { name: 'Photo actions' }));
+  openMenu(screen.getByRole('button', { name: /^Actions for / }));
   const sub = await screen.findByText('Add to collection');
   fireEvent.keyDown(sub.closest('[role="menuitem"]') as HTMLElement, { key: 'ArrowRight' });
 }
@@ -91,6 +91,7 @@ function renderOwner(deleteAction = vi.fn()) {
   render(
     <PhotoActions
       photoId="p-1"
+      photoName="IMG_1.jpg"
       role="owner"
       isPhotoOwner={false}
       collections={all}
@@ -133,13 +134,15 @@ describe('PhotoActions', () => {
     render(
       <PhotoActions
         photoId="p-1"
+        photoName="IMG_1.jpg"
+      photoName="IMG_1.jpg"
         role="member"
         isPhotoOwner={false}
         collections={[]}
         memberCollectionIds={[]}
       />
     );
-    openMenu(screen.getByRole('button', { name: 'Photo actions' }));
+    openMenu(screen.getByRole('button', { name: /^Actions for / }));
     expect(await screen.findByText('View Full Size')).toBeInTheDocument();
     expect(screen.queryByText('Add to collection')).not.toBeInTheDocument();
     expect(screen.queryByText('Move to Trash')).not.toBeInTheDocument();
@@ -195,6 +198,8 @@ describe('PhotoActions', () => {
     render(
       <PhotoActions
         photoId="p-1"
+        photoName="IMG_1.jpg"
+      photoName="IMG_1.jpg"
         role="admin"
         isPhotoOwner={false}
         collections={[albumA]}
@@ -206,7 +211,7 @@ describe('PhotoActions', () => {
   }
 
   async function openTrashDialog() {
-    openMenu(screen.getByRole('button', { name: 'Photo actions' }));
+    openMenu(screen.getByRole('button', { name: /^Actions for / }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Move to Trash' }));
     return screen.findByRole('alertdialog');
   }
@@ -279,5 +284,30 @@ describe('PhotoActions', () => {
     await confirmDelete();
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Photo moved to Trash'));
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+// QUAL-06: the trigger is named per photo and keyboard-focusable.
+describe('PhotoActions trigger naming and focus (QUAL-06)', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('names the trigger per photo, gives it a stable id, and keeps it focusable', () => {
+    render(
+      <PhotoActions
+        photoId="p1"
+        photoName="IMG_1.jpg"
+        role="member"
+        isPhotoOwner={false}
+        collections={[]}
+        memberCollectionIds={[]}
+      />
+    );
+    const trigger = screen.getByRole('button', { name: 'Actions for IMG_1.jpg' });
+    expect(trigger).toHaveAttribute('id', 'photo-actions-p1');
+    expect(trigger.getAttribute('tabindex')).not.toBe('-1');
+    trigger.focus();
+    expect(document.activeElement).toBe(trigger);
   });
 });

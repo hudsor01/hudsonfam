@@ -165,9 +165,13 @@ export default async function PhotosPage({
                     .find(Boolean) ?? "All Photos"}
                 </p>
               </div>
-              <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div
+                data-slot="photo-actions"
+                className="absolute top-1 right-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100"
+              >
                 <PhotoActions
                   photoId={photo.id}
+                  photoName={photo.title || "photo"}
                   role={actor.role}
                   isPhotoOwner={photo.uploadedById === actor.id}
                   collections={collections

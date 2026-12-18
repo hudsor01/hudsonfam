@@ -266,3 +266,26 @@ describe('dashboard Photos page Featured link and photo labels', () => {
     expect(document.body.innerHTML).not.toContain('Untitled');
   });
 });
+
+// QUAL-06: photo actions are visible on keyboard focus, never hover-only.
+describe('dashboard Photos page actions wrapper keyboard visibility (QUAL-06)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calls.length = 0;
+  });
+
+  it('gives every card actions wrapper the focus, open-menu and touch visibility classes', async () => {
+    setup(2);
+    await renderPage();
+    const wrappers = document.querySelectorAll('[data-slot="photo-actions"]');
+    expect(wrappers).toHaveLength(2);
+    for (const el of wrappers) {
+      const cls = el.className;
+      expect(cls).toContain('group-hover:opacity-100');
+      expect(cls).toContain('group-focus-within:opacity-100');
+      expect(cls).toContain('focus-within:opacity-100');
+      expect(cls).toContain('has-[[data-state=open]]:opacity-100');
+      expect(cls).toContain('[@media(hover:none)]:opacity-100');
+    }
+  });
+});
