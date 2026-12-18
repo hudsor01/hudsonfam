@@ -37,6 +37,9 @@ Finish v7.0 with UI consistency and accessibility, meaningful alt text on every 
 - **D-11:** It runs daily, plus `workflow_dispatch` for manual runs. The time slot is Claude's discretion. Avoid the top of the hour and keep it away from the Audit run at 06:17 UTC.
 - **D-12:** Alerting works by auto-opening a GitHub issue. The first failure opens one issue, which notifies the owner through GitHub. Later failures comment on that issue, and the next green run closes it. This needs `issues: write`, granted at job level on this workflow only. The `workflow-hygiene` guard is updated to allow exactly that one exception and still forbid every other `: write`. It uses the built-in `GITHUB_TOKEN`, not a PAT.
 
+### Theme contrast (owner decision 2026-12-18)
+- **D-13:** Keep the current brand colors. Measured WCAG AA shortfalls for normal text: `primary-foreground` on `primary` 3.93:1 and `primary` text on linen 3.65:1, `text-dim` 2.99-3.22:1, and `success` on linen 4.38:1 (4.71:1 on card). The owner chose not to darken them. Record them as a known residual in STATE.md. Do not change these token values in this phase. New UI must not add new failing pairings: use `foreground` or `muted-foreground` for new body text, and keep `text-dim` to the existing metadata uses.
+
 ### Claude's Discretion
 - Lightbox: rebuild it on the installed shadcn/Radix `dialog.tsx` (role, focus trap, Escape, focus return), keeping current navigation and the id-only props.
 - Photo actions: visible on `:focus-visible` and `:focus-within`, not hover-only, and reachable by Tab.
