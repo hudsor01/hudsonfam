@@ -86,9 +86,12 @@ export function PhotoLibraryPicker({
           <button
             disabled={disabled || adding === photo.id}
             onClick={() => handleAdd(photo.id)}
-            className="absolute inset-0 flex items-center justify-center bg-background/0 group-hover:bg-background/60 transition-colors disabled:pointer-events-none"
+            {...(!disabled && adding !== photo.id && {
+              "aria-label": `Add ${photo.title ?? photo.caption ?? "photo"}`,
+            })}
+            className="absolute inset-0 flex items-center justify-center bg-background/0 group-hover:bg-background/60 focus-visible:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring outline-none [@media(hover:none)]:bg-background/60 transition-colors disabled:pointer-events-none"
           >
-            <span className="opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium shadow-sm disabled:opacity-50">
+            <span className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity inline-flex items-center gap-1.5 bg-primary text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-medium shadow-sm disabled:opacity-50">
               {adding === photo.id ? "Adding..." : disabled ? "Cap reached" : "+ Add"}
             </span>
           </button>

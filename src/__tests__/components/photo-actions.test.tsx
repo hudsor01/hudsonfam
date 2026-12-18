@@ -135,7 +135,6 @@ describe('PhotoActions', () => {
       <PhotoActions
         photoId="p-1"
         photoName="IMG_1.jpg"
-      photoName="IMG_1.jpg"
         role="member"
         isPhotoOwner={false}
         collections={[]}
@@ -199,7 +198,6 @@ describe('PhotoActions', () => {
       <PhotoActions
         photoId="p-1"
         photoName="IMG_1.jpg"
-      photoName="IMG_1.jpg"
         role="admin"
         isPhotoOwner={false}
         collections={[albumA]}
