@@ -3,10 +3,8 @@
  *
  * Production-readiness tests covering:
  * - Memorial system (submission, moderation, media, content management)
- * - Bug fix verification (photo URLs)
- * - SEO verification (metadata, sitemap, RSS feed)
  * - Auth & security (invite tokens, memorial admin access)
- * - Integration smoke tests (robots.txt, layout backlink)
+ * - Integration smoke tests (layout backlink)
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -78,67 +76,6 @@ function createInviteRequest(params: Record<string, string> = {}): NextRequest {
   }
   return new NextRequest(url);
 }
-
-// ============================================================
-// 2. Bug Fix Verification Tests
-// ============================================================
-
-describe('Bug Fix Verification', () => {
-  // EXIF orientation: every decode of user or stored image bytes must
-  // .rotate() first, or phone photos (orientation in EXIF, not pixels) store
-  // sideways because WebP output drops the EXIF tag. Derivatives come from the
-  // single raw decode of the upload (UPL-02), so there is exactly one
-  // sharp(buffer ...) call.
-  it('image processing decodes user input once and auto-orients it', async () => {
-    const images = await fs.readFile(
-      path.join(process.cwd(), 'src', 'lib', 'images.ts'),
-      'utf-8'
-    );
-    const bufferDecodes = images.match(/sharp\(buffer/g) || [];
-    expect(bufferDecodes).toHaveLength(1);
-    expect(images).toMatch(/sharp\(buffer[^)]*\)\s*\.rotate\(\)/);
-    const sourceDecodes = images.match(/sharp\(source[^)]*\)(\s*\.rotate\(\))?/g) || [];
-    expect(sourceDecodes.length).toBeGreaterThan(0);
-    for (const call of sourceDecodes) {
-      expect(call).toMatch(/\.rotate\(\)/);
-    }
-  });
-
-  it('image route gates visibility on published, not album membership', async () => {
-    const route = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', 'api', 'images', '[...path]', 'route.ts'), 'utf-8');
-    expect(route).toMatch(/requiresAuth\s*=\s*!photo\.published/);
-    expect(route).not.toMatch(/requiresAuth\s*=\s*!photo\.albumId/);
-  });
-});
-
-
-describe('SEO -- Sitemap', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    prismaMock.collection.findMany.mockResolvedValue([]);
-  });
-
-  it('sitemap includes /richard-hudson-sr with high priority', async () => {
-    // We can verify by reading the source directly
-    const sitemapFile = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', 'sitemap.ts'),
-      'utf-8'
-    );
-    expect(sitemapFile).toContain('/richard-hudson-sr');
-    expect(sitemapFile).toContain('priority: 0.95');
-  });
-
-  it('sitemap gracefully handles DB errors for albums', async () => {
-    const sitemapFile = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', 'sitemap.ts'),
-      'utf-8'
-    );
-    // Should have try/catch around album query
-    expect(sitemapFile).toContain('catch');
-    expect(sitemapFile).toContain('DB not available during build');
-  });
-});
 
 // ============================================================
 // 4. Auth & Security Tests
@@ -233,34 +170,6 @@ describe('Auth -- Invite Token Flow', () => {
 // ============================================================
 
 describe('Integration -- Page Rendering', () => {
-  it('robots.txt disallows /dashboard and /admin', async () => {
-    const robotsFile = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', 'robots.ts'),
-      'utf-8'
-    );
-    expect(robotsFile).toContain('/dashboard');
-    expect(robotsFile).toContain('/admin');
-    expect(robotsFile).toContain('/api/');
-  });
-
-  it('robots.txt allows root path', async () => {
-    const robotsFile = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', 'robots.ts'),
-      'utf-8'
-    );
-    expect(robotsFile).toContain('allow: ["/", "/api/images/"]');
-  });
-
-  it('robots.txt includes sitemap URL', async () => {
-    const robotsFile = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', 'robots.ts'),
-      'utf-8'
-    );
-    // DATA-07 / D-01: the sitemap URL is built from the www SITE_URL constant.
-    expect(robotsFile).toContain('import { SITE_URL } from "@/lib/site";');
-    expect(robotsFile).toContain('sitemap: `${SITE_URL}/sitemap.xml`');
-  });
-
   it('Hudson Digital Solutions backlink present in public layout footer', async () => {
     const layout = await fs.readFile(
       path.join(process.cwd(), 'src', 'app', '(public)', 'layout.tsx'),

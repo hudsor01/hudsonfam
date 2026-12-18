@@ -142,9 +142,11 @@ describe('image utilities (R2-backed)', () => {
       expect(result.height).toBe(2400);
     });
 
-    it('bakes EXIF orientation 6 into pixels (3000x1500 -> 1200x2400)', async () => {
+    it('bakes EXIF orientation 6 into pixels on all three outputs (3000x1500 -> 1200x2400 / 1200x2400 / 800x1600)', async () => {
       await processImage(jpegOrient6, 'photo-123', 'album-1');
       expect(await dims(O)).toMatchObject({ width: 1200, height: 2400 });
+      expect(await dims(M)).toMatchObject({ width: 1200, height: 2400 });
+      expect(await dims(T)).toMatchObject({ width: 800, height: 1600 });
     });
 
     it('caps decode at the 2400x2400 client maximum (WR-04)', () => {
@@ -245,6 +247,13 @@ describe('image utilities (R2-backed)', () => {
   });
 
   describe('buildThumbnail', () => {
+    it('auto-orients a stored source with EXIF orientation 6', async () => {
+      const out = await buildThumbnail(jpegOrient6);
+      const m = await sharp(out).metadata();
+      expect(m.format).toBe('webp');
+      expect(m).toMatchObject({ width: 800, height: 1600 });
+    });
+
     it('800 wide for landscape 2400x1800', async () => {
       const src = await sharp({ create: { width: 2400, height: 1800, channels: 3, background: BG } }).webp().toBuffer();
       const out = await buildThumbnail(src);
