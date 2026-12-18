@@ -11,6 +11,12 @@ import { describe, it, expect, afterAll } from "vitest";
 
 const hasDb = !!process.env.DATABASE_URL;
 
+// Live network test against Neon, which suspends compute after 5 idle minutes.
+// Measured 2026-12-18: the cold wake plus three parallel pool connections takes
+// about 1.8 s alone and passed 5 s under full-suite CPU load (112 workers), so
+// Vitest's 5 s unit-test default is the wrong budget for this I/O.
+const LIVE_DB_TIMEOUT_MS = 30_000;
+
 describe("Neon runtime connection (CLOUD-01)", () => {
   let prismaClient: typeof import("@/lib/prisma")["default"] | undefined;
 
@@ -37,6 +43,7 @@ describe("Neon runtime connection (CLOUD-01)", () => {
       expect(userCount, "at least 1 user (owner) in seed").toBeGreaterThanOrEqual(1);
       expect(collectionCount, "at least 1 collection in seed").toBeGreaterThanOrEqual(1);
       expect(photoCount, "at least 1 photo in seed").toBeGreaterThanOrEqual(1);
-    }
+    },
+    LIVE_DB_TIMEOUT_MS,
   );
 });
