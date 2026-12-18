@@ -4,12 +4,17 @@
 // removed. A test must import the production-exported constant instead of
 // redeclaring it, otherwise drift between the copy and the real value goes
 // unnoticed. Deliberate guardrail (D-11): fails on any new local copy.
+//
+// Scope: UPPER_SNAKE names exported from any non-test file under src/ via
+// `export const|let|var NAME` or `export { NAME }` (re-exports included); a
+// test copy is flagged when it declares `const|let|var NAME =`. Not covered:
+// lowercase or camelCase constants, copies declared inside functions under a
+// different name, and values inlined as literals.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const SRC = path.resolve(process.cwd(), 'src');
-const PRODUCTION_DIRS = ['lib', 'app', 'components'].map((d) => path.join(SRC, d));
 const TESTS_DIR = path.join(SRC, '__tests__');
 
 function walk(dir: string, skipTests: boolean): string[] {
@@ -25,11 +30,17 @@ function walk(dir: string, skipTests: boolean): string[] {
 }
 
 describe('tests do not redeclare production constants (QUAL-01)', () => {
-  it('no test file declares a const that production code exports', () => {
+  it('no test file declares a copy of a constant that production code exports', () => {
     const exported = new Set<string>();
-    for (const file of PRODUCTION_DIRS.flatMap((d) => walk(d, true))) {
+    for (const file of walk(SRC, true)) {
       const src = fs.readFileSync(file, 'utf8');
-      for (const m of src.matchAll(/^export const ([A-Z][A-Z0-9_]+)\b/gm)) exported.add(m[1]);
+      for (const m of src.matchAll(/^export (?:const|let|var) ([A-Z][A-Z0-9_]+)\b/gm)) exported.add(m[1]);
+      for (const m of src.matchAll(/^export\s*\{([^}]*)\}/gm)) {
+        for (const part of m[1].split(',')) {
+          const name = part.trim().split(/\s+as\s+/).pop()!.trim();
+          if (/^[A-Z][A-Z0-9_]+$/.test(name)) exported.add(name);
+        }
+      }
     }
     expect(exported.size).toBeGreaterThan(0);
 
@@ -38,7 +49,7 @@ describe('tests do not redeclare production constants (QUAL-01)', () => {
       if (file === __filename) continue;
       const src = fs.readFileSync(file, 'utf8');
       for (const name of exported) {
-        if (new RegExp(`\\bconst\\s+${name}\\s*=`).test(src)) {
+        if (new RegExp(`\\b(?:const|let|var)\\s+${name}\\s*=`).test(src)) {
           offenders.push(`${path.relative(process.cwd(), file)}: ${name}`);
         }
       }
