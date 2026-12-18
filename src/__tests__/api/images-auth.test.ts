@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { NextRequest } from 'next/server';
 
 const mockGetSession = vi.fn();
@@ -53,6 +53,11 @@ async function* body() {
 describe('GET /api/images/[...path] auth gate', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks keeps implementations; reset so a test that forgets to set
+    // a session is anonymous, never an earlier test's user.
+    mockGetSession.mockReset();
+    mockGetSession.mockResolvedValue(null);
+    mockSend.mockReset();
     prismaMock.session.deleteMany.mockResolvedValue({ count: 1 });
     mockSend.mockResolvedValue({ Body: body(), ContentType: 'image/webp' });
   });
@@ -178,17 +183,31 @@ describe('cache headers (SEC-02)', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
-  it('other R2 errors are 502 no-store and log a summary, not the raw error', async () => {
-    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: true, originalPath: null } as never);
-    const raw = new Error('boom https://secret-host.example');
-    mockSend.mockRejectedValue(raw);
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const res = await call('p1');
-    expect(res.status).toBe(502);
-    expect(res.headers.get('Cache-Control')).toBe('no-store');
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.calls[0]).not.toContain(raw);
-    spy.mockRestore();
+  describe('R2 error logging', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('other R2 errors are 502 no-store and log a summary, not the raw error', async () => {
+      prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: true, originalPath: null } as never);
+      // A secret on a non-message property (like SDK request metadata) must
+      // never reach the log; the message itself is capped but logged by design.
+      const raw = Object.assign(new Error('boom'), {
+        config: { Authorization: 'secret-token-123' },
+      });
+      mockSend.mockRejectedValue(raw);
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const res = await call('p1');
+      expect(res.status).toBe(502);
+      expect(res.headers.get('Cache-Control')).toBe('no-store');
+      expect(spy).toHaveBeenCalledTimes(1);
+      const args = spy.mock.calls[0];
+      expect(args.some((a) => a instanceof Error)).toBe(false);
+      expect(args).toEqual(['[images] R2 GetObject failed', { name: 'Error', message: 'boom' }]);
+      const serialized = JSON.stringify(args);
+      expect(serialized).not.toContain('secret-token-123');
+      expect(serialized).not.toContain(' at ');
+    });
   });
 });
 
@@ -197,6 +216,9 @@ describe('size and object handling (QUAL-01)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetSession.mockReset();
+    mockGetSession.mockResolvedValue(null);
+    mockSend.mockReset();
     prismaMock.photo.findUnique.mockResolvedValue(published as never);
     mockSend.mockImplementation(async () => ({ Body: body(), ContentType: 'image/webp' }));
   });
