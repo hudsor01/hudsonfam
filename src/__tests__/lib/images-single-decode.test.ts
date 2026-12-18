@@ -45,7 +45,12 @@ describe('processImage single decode', () => {
 
     await processImage(upload, 'p1', 'a1');
 
-    const decodes = vi.mocked(sharp).mock.calls.filter(([input]) => input === upload);
+    // Every sharp() call that is not fed raw pixels is a decode, whatever the
+    // buffer (the upload, a copy or a transformed one).
+    const decodes = vi.mocked(sharp).mock.calls.filter(([, options]) => {
+      const opts = options as { raw?: unknown } | undefined;
+      return !opts || opts.raw === undefined;
+    });
     expect(decodes).toHaveLength(1);
     const puts = mockSend.mock.calls.map((c) => c[0]).filter((cmd) => cmd.Body !== undefined);
     expect(puts).toHaveLength(3);
