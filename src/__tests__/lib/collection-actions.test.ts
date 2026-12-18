@@ -1424,6 +1424,17 @@ describe('updateCollection — surface, ownership, and cover rules', () => {
       data: { description: 'New' },
     });
   });
+
+  it('an empty description clears it (stored as null)', async () => {
+    mockRequireRole.mockResolvedValue(fakeSession);
+    prismaMock.collection.findUnique.mockResolvedValue(ownerAlbum);
+
+    expect(await updateCollection('col1', { description: '' })).toEqual({ ok: true });
+    expect(prismaMock.collection.update).toHaveBeenCalledWith({
+      where: { id: 'col1' },
+      data: { description: null },
+    });
+  });
 });
 
 // ============================================================
@@ -1432,6 +1443,7 @@ describe('updateCollection — surface, ownership, and cover rules', () => {
 
 const prismaErr = (code: string) => Object.assign(new Error(code), { code });
 const FIELD_TOO_LONG = { ok: false, error: 'FIELD_TOO_LONG' };
+const DESCRIPTION_TOO_LONG = { ok: false, error: 'DESCRIPTION_TOO_LONG' };
 
 describe('AUTHZ-07 input validation (requireRole first, no prisma on bad shape)', () => {
   beforeEach(() => {
@@ -1584,9 +1596,9 @@ describe('AUTHZ-07 createCollection / updateCollection text rules', () => {
     });
   });
 
-  it('256-char title and 2001-char description return FIELD_TOO_LONG', async () => {
+  it('256-char title returns FIELD_TOO_LONG; 2001-char description returns DESCRIPTION_TOO_LONG', async () => {
     expect(await createCollection({ title: 'a'.repeat(256) })).toEqual(FIELD_TOO_LONG);
-    expect(await createCollection({ title: 'a', description: 'd'.repeat(2001) })).toEqual(FIELD_TOO_LONG);
+    expect(await createCollection({ title: 'a', description: 'd'.repeat(2001) })).toEqual(DESCRIPTION_TOO_LONG);
     expect(prismaMock.collection.create).not.toHaveBeenCalled();
   });
 
@@ -1606,9 +1618,9 @@ describe('AUTHZ-07 createCollection / updateCollection text rules', () => {
     await expect(createCollection({ title: 'Trip' })).rejects.toThrow('P1001');
   });
 
-  it('updateCollection: long title or description -> FIELD_TOO_LONG with no update', async () => {
+  it('updateCollection: long title -> FIELD_TOO_LONG, long description -> DESCRIPTION_TOO_LONG, no update', async () => {
     expect(await updateCollection('c1', { title: 'a'.repeat(256) })).toEqual(FIELD_TOO_LONG);
-    expect(await updateCollection('c1', { description: 'd'.repeat(2001) })).toEqual(FIELD_TOO_LONG);
+    expect(await updateCollection('c1', { description: 'd'.repeat(2001) })).toEqual(DESCRIPTION_TOO_LONG);
     expect(prismaMock.collection.update).not.toHaveBeenCalled();
   });
 });

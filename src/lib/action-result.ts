@@ -17,6 +17,7 @@ export const ACTION_ERROR_CODES = {
   OWNER_ACCOUNT_LOCKED: "OWNER_ACCOUNT_LOCKED",
   SELF_ACCOUNT_LOCKED: "SELF_ACCOUNT_LOCKED",
   FIELD_TOO_LONG: "FIELD_TOO_LONG",
+  DESCRIPTION_TOO_LONG: "DESCRIPTION_TOO_LONG",
   SLUG_TAKEN: "SLUG_TAKEN",
   SLUG_RESERVED: "SLUG_RESERVED",
 } as const;
@@ -51,6 +52,7 @@ export const ACTION_ERROR_COPY: Partial<Record<ActionErrorCode, string>> = {
   INVALID_INPUT: "That didn't look right. Refresh the page and try again.",
   NOT_FOUND: "That item no longer exists. Refresh the page and try again.",
   FIELD_TOO_LONG: FIELD_TOO_LONG_MESSAGE,
+  DESCRIPTION_TOO_LONG: FIELD_TOO_LONG_MESSAGE,
   SLUG_TAKEN: "An album with that name already exists. Try a different title.",
   SLUG_RESERVED: "That title is reserved for a site page. Choose a different title.",
   PERMISSION_DENIED: PERMISSION_DENIED_MESSAGE,

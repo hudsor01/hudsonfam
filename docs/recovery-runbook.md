@@ -46,6 +46,8 @@ To run the app on that branch instead of restoring in place, set `DATABASE_URL` 
 
 The pre-restore state is kept under the preserve name; delete it once you are sure. After either path, make one album change in the dashboard so the public photo cache refreshes. Photos uploaded after the restore point leave unused objects in the photo bucket; they are harmless.
 
+The reverse case needs a clean-up. A photo purged after the restore point comes back as a database row, but its image files are gone for good, so it shows as a placeholder tile (on the public site too, if it was published). After the restore, delete each such photo permanently from the dashboard. Deleting a photo whose files are already missing is safe.
+
 ## Trash purge cron
 
 The daily purge (`/api/cron/purge-trash`, 06:17 UTC, `vercel.json`) only runs when `CRON_SECRET` is set:

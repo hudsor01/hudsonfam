@@ -41,9 +41,9 @@ export const SERVER_ENV_SCHEMA = z.object({
    * DATA-06 / D-09: bearer secret Vercel Cron sends to /api/cron/purge-trash.
    * Optional so previews and local dev boot without it; the cron route fails
    * closed (401) when it is unset. The owner sets it in Vercel Production
-   * (plan 47-18). When present it must be at least 16 characters.
+   * (plan 47-18). When present it must be at least 32 characters (the runbook uses `openssl rand -hex 32`).
    */
-  CRON_SECRET: z.string().trim().min(16).optional(),
+  CRON_SECRET: z.string().trim().min(32).optional(),
 });
 
 type EnvRecord = Record<string, string | undefined>;
