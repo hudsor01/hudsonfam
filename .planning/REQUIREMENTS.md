@@ -70,13 +70,13 @@
 
 ### Correctness & Data Integrity — DATA
 
-- [ ] **DATA-01**: Adding photos after removing some never produces a duplicate `sortOrder`, and the sortable grid shows the server's order after a refresh. _(audit BUG-01)_
-- [ ] **DATA-02**: The owner can page through every photo in the dashboard; there is no longer a 60-photo cap. _(audit BUG-02)_
-- [ ] **DATA-03**: The collection form shows readable validation messages and can't submit invalid input. Creating a collection with an empty, duplicate or reserved slug gives a clear error or a unique slug. _(audit BUG-03, BUG-04)_
-- [ ] **DATA-04**: The schema enforces foreign keys on user-reference columns, drops the redundant index, and uses enums for role, collection kind and invite role. _(audit DATA-01)_
-- [ ] **DATA-05**: The `memorial` and `featured` surface collections are created by an idempotent migration, so a fresh Neon branch has them. _(audit DATA-02)_
-- [ ] **DATA-06**: A deleted photo can be recovered within a defined window (soft delete or a trash prefix), and a recovery runbook (Trash plus the Neon PITR window) is documented. _(audit DATA-02; the external backup copy and its restore test were dropped by owner decision 2026-12-15: no second bucket, dump job or rehearsal)_
-- [ ] **DATA-07**: Metadata, sitemap, robots and canonical URLs all use one canonical host, which matches the production redirect target. _(audit BUG-05)_
+- [x] **DATA-01**: Adding photos after removing some never produces a duplicate `sortOrder`, and the sortable grid shows the server's order after a refresh. _(audit BUG-01)_
+- [x] **DATA-02**: The owner can page through every photo in the dashboard; there is no longer a 60-photo cap. _(audit BUG-02)_
+- [x] **DATA-03**: The collection form shows readable validation messages and can't submit invalid input. Creating a collection with an empty, duplicate or reserved slug gives a clear error or a unique slug. _(audit BUG-03, BUG-04)_
+- [x] **DATA-04**: The schema enforces foreign keys on user-reference columns, drops the redundant index, and uses enums for role, collection kind and invite role. _(audit DATA-01)_
+- [x] **DATA-05**: The `memorial` and `featured` surface collections are created by an idempotent migration, so a fresh Neon branch has them. _(audit DATA-02)_
+- [x] **DATA-06**: A deleted photo can be recovered within a defined window (soft delete or a trash prefix), and a recovery runbook (Trash plus the Neon PITR window) is documented. _(audit DATA-02; the external backup copy and its restore test were dropped by owner decision 2026-12-15: no second bucket, dump job or rehearsal)_
+- [x] **DATA-07**: Metadata, sitemap, robots and canonical URLs all use one canonical host, which matches the production redirect target. _(audit BUG-05)_
 - [x] **DATA-08**: Public photo data is cached with `'use cache'` and tags and invalidated by every photo or collection mutation. The pg pool is registered with `attachDatabasePool` on Vercel. _(audit BUG-06, BUG-07)_
 - [x] **DATA-09**: One-off scripts with hard-coded IDs that run against the production database are deleted or archived with a guard. _(audit OPS-01)_
 
@@ -155,13 +155,13 @@ Deferred — tracked, not in this milestone.
 | DEPS-13 | Phase 46 | Complete |
 | DEPS-14 | Phase 46 | Complete |
 | DEPS-15 | Phase 46 | Complete |
-| DATA-01 | Phase 47 | Pending |
-| DATA-02 | Phase 47 | Pending |
-| DATA-03 | Phase 47 | Pending |
-| DATA-04 | Phase 47 | Pending |
-| DATA-05 | Phase 47 | Pending |
-| DATA-06 | Phase 47 | Pending |
-| DATA-07 | Phase 47 | Pending |
+| DATA-01 | Phase 47 | Complete |
+| DATA-02 | Phase 47 | Complete |
+| DATA-03 | Phase 47 | Complete |
+| DATA-04 | Phase 47 | Complete |
+| DATA-05 | Phase 47 | Complete |
+| DATA-06 | Phase 47 | Complete |
+| DATA-07 | Phase 47 | Complete |
 | DATA-08 | Phase 47 | Complete |
 | DATA-09 | Phase 47 | Complete |
 | QUAL-01 | Phase 48 | Pending |

@@ -257,7 +257,7 @@
 - [x] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation (completed 2026-12-12)
 - [x] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking (completed 2026-12-13)
 - [x] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed (completed 2026-12-14, PR #36)
-- [ ] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + recovery runbook, canonical host, caching, script cleanup
+- [x] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + recovery runbook, canonical host, caching, script cleanup (completed 2026-12-18)
 - [ ] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Renovate, bun audit gate and final zero-reachable-high audit
 - [ ] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync
 
@@ -651,11 +651,11 @@ Plans:
 
 **Wave 20** *(blocked on Wave 19 completion)*
 
-- [ ] 47-20-PLAN.md — Single phase PR on owner go, CI green, owner merges
+- [x] 47-20-PLAN.md — Single phase PR on owner go, CI green, owner merges
 
 **Wave 21** *(blocked on Wave 20 completion)*
 
-- [ ] 47-21-PLAN.md — Post-merge production checks, first cron run
+- [x] 47-21-PLAN.md — Post-merge production checks, first cron run
 **Owner decisions**: Canonical host apex vs www; whether to keep full-resolution originals (UPL-F1, deferred from Phase 43 D-01) informs soft-delete/trash design.
 **Notes**: Contains migrations (FKs, enums, surface-collection seed, soft-delete). Each is an owner-confirmed step, never auto-applied.
 **UI hint**: yes
@@ -703,6 +703,6 @@ Plans:
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
-| 47. Correctness & Data Integrity | 19/21 | In Progress|  |
+| 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 0/TBD | Not started | - |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |

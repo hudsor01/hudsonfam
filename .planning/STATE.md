@@ -2,15 +2,16 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: executing
-last_updated: "2026-12-17T03:00:00.000Z"
-last_activity: 2026-12-16 -- 47-19 branch pushed, preview built clean, preview UAT 11/11 PASS, library snapshot unchanged
+status: ready_to_plan
+last_updated: "2026-12-18T03:25:47.992Z"
+last_activity: 2026-12-18 -- Phase 47 merged (PR #37, 0c8f3fd), verified in production, review/verification/security closed
 progress:
   total_phases: 9
-  completed_phases: 6
+  completed_phases: 7
   total_plans: 92
-  completed_plans: 90
-  percent: 67
+  completed_plans: 92
+  percent: 78
+stopped_at: Phase 47 complete (21/21) — ready to discuss Phase 48
 ---
 
 # State
@@ -20,14 +21,14 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 47 — correctness & data integrity
+**Current focus:** Phase 48 — tests, ci & automation
 
 ## Current Position
 
-Phase: 47
-Plan: 47-19 complete (19/21); next 47-20 (PR go; owner merges)
-Status: Executing
-Last activity: 2026-12-17 -- keyboard reorder fixed in 39b3ee2 (owner go), pushed on a new owner go (main unchanged); preview https://hudsonfam-ft1qdzdoh-hudson-dev.vercel.app green with 0 warnings; keyboard re-check PASS (Space and Enter drops save and persist, Escape cancels) with the library snapshot identical before/after. Earlier, 2026-12-16 -- 47-19: ecb4f0a pushed on the owner go (branch only, main unchanged); Vercel preview success with 0 build warnings; anonymous checks pass (cron 401, www robots/sitemap, Trash redirects to /login, /photos 200); preview UAT 11/11 PASS using four disposable test photos, and the non-UAT before/after snapshot (counts + md5) is identical. Found a pre-existing keyboard-reorder bug in the vendored Sortable (now fixed in 39b3ee2). Only owner setup left before the merge: CRON_SECRET in Vercel Production. Resume file: `.planning/phases/47-correctness-data-integrity/47-19-SUMMARY.md`
+Phase: 48
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-18 -- Phase 47 complete. PR #37 merged on the owner's go (merge 0c8f3fd); production deploy green, www-only robots/sitemap, apex 308, cron 401 anonymous and 200 on a real Vercel Cron run (0/0/0), 0 duplicate positions. Code review 47-REVIEW (WR-01 and IN-01..03 fixed in 48482a9; WR-02 not reachable), verification passed 5/5 criteria and DATA-01..09, security 78/78 closed (T-47-34 fixed in 7ee2ecb). Branch phase/48-tests-ci-automation holds the 47-20/47-21 summaries, review, verification and security docs plus the two fix commits; local only, ships with the Phase 48 PR. Resume file: `.planning/phases/47-correctness-data-integrity/47-VERIFICATION.md`
 
 ## What's Done
 
