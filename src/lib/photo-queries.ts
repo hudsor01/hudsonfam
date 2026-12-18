@@ -118,7 +118,7 @@ export async function getPublicAlbumCards(): Promise<PublicAlbumCard[]> {
         where: PUBLISHED_PHOTO,
         orderBy: [...BY_SORT_ORDER],
         take: 1,
-        select: { photo: { select: { id: true, altText: true } } },
+        select: { photo: { select: { id: true } } },
       },
       _count: {
         select: { photos: { where: PUBLISHED_PHOTO } },
