@@ -718,8 +718,34 @@ Plans:
   4. A scheduled external check confirms production hydrates (`window.__next_f`, no `text/rocketscript`, correct title) and alerts the owner on failure
   5. Audit-identified dead code is removed, and `CLAUDE.md`, `STATE.md`, `PROJECT.md` and `globals.css` comments match the codebase
 
-**Plans**: TBD
-**Owner decisions**: AI alt-text provider (homelab Qwen is offline; decide in discuss-phase).
+**Plans**: 23 plans
+
+Plans:
+- [ ] 49-01-PLAN.md — Theme token mirror for favicon and placeholder SVG; sonner light-theme pin (QUAL-04)
+- [ ] 49-02-PLAN.md — Photo alt-text columns and additive migration, unapplied (QUAL-09, D-17)
+- [ ] 49-03-PLAN.md — Alt-text constants/copy, D-08 prompt and parser, loopback mlx-vlm lifecycle (QUAL-09)
+- [ ] 49-04-PLAN.md — Auth schemas; login and forgot on TanStack Form with labels; success alert AA (QUAL-05/06)
+- [ ] 49-05-PLAN.md — Keyboard-visible photo actions, picker and sortable controls (QUAL-06)
+- [ ] 49-06-PLAN.md — Hydration monitor: playwright check, issue alerting, workflow + guard (QUAL-10)
+- [ ] 49-07-PLAN.md — Signup and reset migrated; ban/invite labels; forms guard (QUAL-05/06)
+- [ ] 49-08-PLAN.md — Alt-text worker core over injected IO (QUAL-09)
+- [ ] 49-09-PLAN.md — Review state model, review schema, review/retry/queue actions (QUAL-09)
+- [ ] 49-10-PLAN.md — Public alt from altText; accessible Radix lightbox (QUAL-06/09)
+- [ ] 49-11-PLAN.md — Worker script, launchd plist renderer, addendum guardrails (QUAL-09)
+- [ ] 49-12-PLAN.md — Alt-text review badge and dialog (QUAL-09)
+- [ ] 49-13-PLAN.md — Photos dashboard filter, counts, badges, Queue missing (QUAL-09)
+- [ ] 49-14-PLAN.md — Dead code removal with analyzer proof (QUAL-07)
+- [ ] 49-15-PLAN.md — Docs match code; D-13 residual; docs-sync guard (QUAL-08)
+- [ ] 49-16-PLAN.md — Final gate, gate 1: production migration on owner go
+- [ ] 49-17-PLAN.md — Gate 2: mlx-vlm 0.8.5 install on owner go
+- [ ] 49-18-PLAN.md — Push and PR on owner go; all checks green
+- [ ] 49-19-PLAN.md — Merge on owner go; production verified
+- [ ] 49-20-PLAN.md — First hydration dispatch on owner go
+- [ ] 49-21-PLAN.md — Gate 3: worker clone on owner go
+- [ ] 49-22-PLAN.md — Gate 4: first live backfill with measurements
+- [ ] 49-23-PLAN.md — Gate 5: LaunchAgent install on owner go
+
+**Owner decisions**: AI alt-text provider decided (D-01 revised: self-hosted Qwen3.6 via mlx-vlm on the owner's Mac); execution gates D-18.
 **UI hint**: yes
 
 ### Progress (v7.0)
@@ -734,4 +760,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 0/23 | Planned | - |
