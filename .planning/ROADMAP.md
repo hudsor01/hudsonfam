@@ -686,7 +686,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 48-03-PLAN.md — Recipe slug guard tests, image proxy/requireRole/upload top-ups (QUAL-01); localStorage warning regression check (QUAL-03)
+- [x] 48-03-PLAN.md — Recipe slug guard tests, image proxy/requireRole/upload top-ups (QUAL-01); localStorage warning regression check (QUAL-03)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -733,5 +733,5 @@ Plans:
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
-| 48. Tests, CI & Automation | 2/7 | In Progress|  |
+| 48. Tests, CI & Automation | 3/7 | In Progress|  |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
