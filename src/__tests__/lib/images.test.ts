@@ -334,6 +334,23 @@ describe('image utilities (R2-backed)', () => {
         deleteImageFiles('photo-123', 'originals/album-1/photo-123.webp')
       ).rejects.toThrow(/DeleteObjects failed/);
     });
+
+    // T-47-34: the message is logged by callers, so it carries codes only.
+    it('error message has codes only: no object keys or provider messages', async () => {
+      mockSend.mockResolvedValue({
+        Errors: [
+          { Key: 'originals/album-1/photo-123.webp', Code: 'AccessDenied', Message: 'nope' },
+          { Key: 'derived/photo-123-thumbnail.webp', Code: 'AccessDenied', Message: 'nope' },
+        ],
+      });
+
+      const err = await deleteImageFiles('photo-123', 'originals/album-1/photo-123.webp').catch(
+        (e: Error) => e
+      );
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toBe('DeleteObjects failed for 2 object(s): AccessDenied');
+      expect((err as Error).message).not.toMatch(/photo-123|originals\/|derived\/|nope/);
+    });
   });
 
   describe('normalizeR2Endpoint', () => {
