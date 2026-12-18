@@ -9,20 +9,60 @@ import {
 } from "@/lib/auth-errors";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthAlert, FieldError } from "../auth-alert";
-import { fieldClass, newPasswordError, reportFieldErrors } from "../field-validation";
+import { useStore } from "@tanstack/react-form";
+import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
+import { resetFormSchema } from "@/lib/schemas";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { AuthAlert } from "../auth-alert";
 
 function ResetForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const [expired, setExpired] = useState(!token || searchParams.get("error") !== null);
-  const [password, setPassword] = useState("");
-  const [fieldError, setFieldError] = useState("");
+  /** Password error reported by the server; cleared when the password changes. */
+  const [serverPasswordError, setServerPasswordError] = useState<string | undefined>();
   const [alert, setAlert] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
+
+  const form = useZodForm({
+    defaultValues: { password: "" },
+    schema: resetFormSchema,
+    onSubmitInvalid: () => {
+      passwordRef.current?.focus();
+    },
+    onSubmit: async ({ value }) => {
+      const { password } = value;
+      setAlert(null);
+      try {
+        const result = await authClient.resetPassword({ newPassword: password, token: token! });
+        if (result.error) {
+          const code = normalizeAuthErrorCode(result.error.code);
+          if (isRateLimitedError(result.error)) {
+            setAlert(AUTH_COPY.rateLimited);
+          } else if (code === AUTH_ERROR_CODES.INVALID_TOKEN) {
+            setExpired(true);
+          } else if (code === AUTH_ERROR_CODES.PASSWORD_TOO_SHORT) {
+            setServerPasswordError(AUTH_COPY.passwordTooShort);
+          } else if (code === AUTH_ERROR_CODES.PASSWORD_TOO_LONG) {
+            setServerPasswordError(AUTH_COPY.passwordTooLong);
+          } else {
+            setAlert(AUTH_COPY.resetFailed);
+          }
+          return;
+        }
+        router.push("/login?reset=1");
+      } catch {
+        setAlert(AUTH_COPY.resetFailed);
+      }
+    },
+  });
+
+  // Subscribed so errors that already exist surface when a submit is attempted.
+  const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
 
   useEffect(() => {
     if (mounted.current && expired) headingRef.current?.focus();
@@ -39,65 +79,59 @@ function ResetForm() {
     );
   }
 
-  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setAlert(null);
-    const invalid = newPasswordError(password);
-    setFieldError(invalid ?? "");
-    if (reportFieldErrors(e.currentTarget, ["password"], { password: invalid })) return;
-    setLoading(true);
-    try {
-      const result = await authClient.resetPassword({ newPassword: password, token: token! });
-      if (result.error) {
-        const code = normalizeAuthErrorCode(result.error.code);
-        if (isRateLimitedError(result.error)) {
-          setAlert(AUTH_COPY.rateLimited);
-        } else if (code === AUTH_ERROR_CODES.INVALID_TOKEN) {
-          setExpired(true);
-        } else if (code === AUTH_ERROR_CODES.PASSWORD_TOO_SHORT) {
-          setFieldError(AUTH_COPY.passwordTooShort);
-        } else if (code === AUTH_ERROR_CODES.PASSWORD_TOO_LONG) {
-          setFieldError(AUTH_COPY.passwordTooLong);
-        } else {
-          setAlert(AUTH_COPY.resetFailed);
-        }
-        return;
-      }
-      router.push("/login?reset=1");
-    } catch {
-      setAlert(AUTH_COPY.resetFailed);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div>
       <h1 className="text-xl font-serif text-foreground mb-1">New Password</h1>
       <p className="text-sm text-muted-foreground mb-6">Choose a password for your account. If you signed in with Google, this adds a password too.</p>
       {alert && <AuthAlert message={alert} />}
-      <form onSubmit={handleSubmit} noValidate className="space-y-3">
-        <input
-          type="password"
-          name="password"
-          placeholder="New password"
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-            setFieldError("");
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void form.handleSubmit();
+        }}
+        className="space-y-3"
+      >
+        <form.Field name="password">
+          {(field) => {
+            const showError =
+              field.state.meta.errors.length > 0 &&
+              (field.state.meta.isBlurred || submissionAttempts > 0);
+            const clientError = showError ? fieldErrorMessage(field.state.meta.errors) : undefined;
+            const error = clientError ?? serverPasswordError;
+            return (
+              <div className="space-y-2">
+                <Label htmlFor="reset-password">New password</Label>
+                <Input
+                  id="reset-password"
+                  ref={passwordRef}
+                  type="password"
+                  name="password"
+                  placeholder="New password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={field.state.value}
+                  onChange={(e) => {
+                    setServerPasswordError(undefined);
+                    field.handleChange(e.target.value);
+                  }}
+                  onBlur={field.handleBlur}
+                  error={error}
+                />
+                {!error && <p className="text-xs text-text-dim">At least 8 characters.</p>}
+              </div>
+            );
           }}
-          required
-          minLength={8}
-          autoComplete="new-password"
-          aria-invalid={fieldError ? true : undefined}
-          aria-describedby={fieldError ? "password-error" : undefined}
-          className={fieldClass(Boolean(fieldError))}
-        />
-        <FieldError id="password-error" message={fieldError} />
-        {!fieldError && <p className="text-xs text-text-dim">At least 8 characters.</p>}
-        <button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
-          {loading ? "Saving..." : "Set Password"}
-        </button>
+        </form.Field>
+        <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting] as const}>
+          {([, isSubmitting]) => (
+            <button type="submit" disabled={isSubmitting} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
+              {isSubmitting ? "Saving..." : "Set Password"}
+            </button>
+          )}
+        </form.Subscribe>
       </form>
     </div>
   );
