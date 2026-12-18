@@ -424,8 +424,16 @@ describe('image utilities (R2-backed)', () => {
       } else {
         process.env.R2_BUCKET = originalR2Bucket;
       }
-      process.env.R2_ACCESS_KEY_ID = originalR2AccessKey ?? '';
-      process.env.R2_SECRET_ACCESS_KEY = originalR2SecretKey ?? '';
+      if (originalR2AccessKey === undefined) {
+        delete process.env.R2_ACCESS_KEY_ID;
+      } else {
+        process.env.R2_ACCESS_KEY_ID = originalR2AccessKey;
+      }
+      if (originalR2SecretKey === undefined) {
+        delete process.env.R2_SECRET_ACCESS_KEY;
+      } else {
+        process.env.R2_SECRET_ACCESS_KEY = originalR2SecretKey;
+      }
     });
 
     it('strips trailing /<bucket> from R2_ENDPOINT when present', async () => {
