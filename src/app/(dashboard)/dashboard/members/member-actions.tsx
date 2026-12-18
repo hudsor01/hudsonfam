@@ -22,6 +22,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface MemberActionsProps {
   userId: string;
@@ -133,13 +135,13 @@ export function MemberActions({ userId, currentRole, isBanned, isSelf }: MemberA
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-muted-foreground">Reason (optional)</label>
-              <input
+              <Label htmlFor="ban-reason" className="text-muted-foreground">Reason (optional)</Label>
+              <Input
+                id="ban-reason"
                 type="text"
                 value={banReason}
                 onChange={(e) => setBanReason(e.target.value)}
                 placeholder="Why is this user being banned?"
-                className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-text-dim focus:outline-none focus:border-primary"
               />
             </div>
             <AlertDialogFooter>

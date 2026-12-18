@@ -7,6 +7,7 @@ import { actionErrorMessage, ACTION_FALLBACK_MESSAGE, INVITE_EMAIL_ERROR } from 
 import { useZodForm } from "@/lib/form-utils";
 import { inviteFormSchema } from "@/lib/schemas";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export function InviteForm() {
   const [inviteLink, setInviteLink] = useState("");
@@ -82,10 +83,10 @@ export function InviteForm() {
             return (
               <>
                 <div className="flex items-end gap-4">
-                  <div className="flex-1">
+                  <div className="flex-1 space-y-2">
+                    <Label htmlFor="invite-email">Email</Label>
                     <Input
                       id="invite-email"
-                      label="Email"
                       type="email"
                       name="email"
                       required
