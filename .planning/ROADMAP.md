@@ -656,6 +656,7 @@ Plans:
 **Wave 21** *(blocked on Wave 20 completion)*
 
 - [x] 47-21-PLAN.md — Post-merge production checks, first cron run
+
 **Owner decisions**: Canonical host apex vs www; whether to keep full-resolution originals (UPL-F1, deferred from Phase 43 D-01) informs soft-delete/trash design.
 **Notes**: Contains migrations (FKs, enums, surface-collection seed, soft-delete). Each is an owner-confirmed step, never auto-applied.
 **UI hint**: yes
@@ -703,6 +704,7 @@ Plans:
 **Wave 7** *(blocked on Wave 6 completion)*
 
 - [x] 48-07-PLAN.md — Final gate, DEPS-16 owner decision in REQUIREMENTS/ROADMAP/STATE, residual risk, owner checklist
+
 **Owner decisions**: Owner adds the required checks `prisma validate · build`, `audit` and `Vercel` to `main` branch protection after their first PR run, confirms the production `CRON_SECRET` is at least 32 characters before merge, and gives the push, PR and merge go (D-02, D-14). Renovate dropped by owner decision 2026-12-18 (D-04, D-05).
 
 ### Phase 49: Accessibility, Alt Text, Monitoring & Docs
@@ -721,28 +723,69 @@ Plans:
 **Plans**: 23 plans
 
 Plans:
+**Wave 1**
+
 - [ ] 49-01-PLAN.md — Theme token mirror for favicon and placeholder SVG plus shrunk color allowlist; sonner.tsx already compliant, regression test only (QUAL-04)
 - [ ] 49-02-PLAN.md — Photo alt-text columns and additive migration, unapplied (QUAL-09, D-17)
 - [ ] 49-03-PLAN.md — Alt-text constants/copy, D-08 prompt and parser, loopback mlx-vlm lifecycle (QUAL-09)
 - [ ] 49-04-PLAN.md — Auth schemas; login and forgot on TanStack Form with labels; success alert AA (QUAL-05/06)
 - [ ] 49-05-PLAN.md — Keyboard-visible photo actions, picker and sortable controls (QUAL-06)
 - [ ] 49-06-PLAN.md — Hydration monitor: playwright check, issue alerting, workflow + guard (QUAL-10)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 49-07-PLAN.md — Signup and reset migrated; ban/invite labels; forms guard (QUAL-05/06)
 - [ ] 49-08-PLAN.md — Alt-text worker core over injected IO (QUAL-09)
 - [ ] 49-09-PLAN.md — Review state model, review schema, review/retry/queue actions (QUAL-09)
 - [ ] 49-10-PLAN.md — Public alt from altText; accessible Radix lightbox; memorial drops the Photo.caption fallback, OG alt from alt text (QUAL-06/09, D-19)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 49-11-PLAN.md — Worker script, launchd plist renderer, addendum guardrails (QUAL-09)
 - [ ] 49-12-PLAN.md — Alt-text review badge and dialog (QUAL-09)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 49-13-PLAN.md — Photos dashboard filter, counts, badges, Queue missing (QUAL-09)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
 - [ ] 49-14-PLAN.md — Dead code removal with analyzer proof (QUAL-07)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
 - [ ] 49-15-PLAN.md — Docs match code; D-13 residual; docs-sync guard (QUAL-08)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
 - [ ] 49-16-PLAN.md — Final gate, gate 1: production migration on owner go
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
 - [ ] 49-17-PLAN.md — Gate 2: mlx-vlm 0.8.5 install on owner go
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
 - [ ] 49-18-PLAN.md — Push the branch and open one PR on one owner go naming both; all checks green
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
 - [ ] 49-19-PLAN.md — Push the 49-18 summary commit and merge on one owner go naming both; production verified
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
 - [ ] 49-20-PLAN.md — First hydration dispatch on owner go
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
 - [ ] 49-21-PLAN.md — Gate 3: worker clone on owner go
+
+**Wave 13** *(blocked on Wave 12 completion)*
+
 - [ ] 49-22-PLAN.md — Gate 4: first live backfill with measurements
+
+**Wave 14** *(blocked on Wave 13 completion)*
+
 - [ ] 49-23-PLAN.md — Gate 5: LaunchAgent install on owner go
 
 **Owner decisions**: AI alt-text provider decided (D-01 revised: self-hosted Qwen3.6 via mlx-vlm on the owner's Mac); execution gates D-18.
