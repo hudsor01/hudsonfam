@@ -673,7 +673,36 @@ Plans:
   4. Renovate is installed with `security:only-security-updates`, 48h min age, a passing `renovate-config-validator` and an existing Dependency Dashboard issue
   5. CI fails on new high/critical advisories via a `bun audit` gate, and at close `bun audit` shows zero reachable high/critical advisories with residual risk (e.g. `effect` via `@prisma/config`) recorded in STATE.md
 
-**Plans**: TBD
+**Plans**: 7 plans, 7 waves (run one after another on the main tree)
+Plans:
+
+**Wave 1**
+
+- [ ] 48-01-PLAN.md — `effect` 3.22.6 override clears GHSA-7589 (D-09); overrides policy in package-hygiene
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 48-02-PLAN.md — CI `prisma validate · build` hermetic job, persist-credentials false, `Audit` workflow (PR + daily + manual), Renovate removed, workflow-hygiene guard
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 48-03-PLAN.md — Recipe slug guard tests, image proxy/requireRole/upload top-ups (QUAL-01); localStorage warning regression check (QUAL-03)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 48-04-PLAN.md — Memorial metadata/render, image orientation + single decode, sitemap priority tests replace prod-readiness scans
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 48-05-PLAN.md — Homepage, /photos, grid/lightbox and footer render tests replace the Phase 38 and backlink scans
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 48-06-PLAN.md — Dashboard page and noindex behaviour tests; production-bugs scans removed after a build-gate mutation proof; constant-copy guard
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 48-07-PLAN.md — Final gate, DEPS-16 owner decision in REQUIREMENTS/ROADMAP/STATE, residual risk, owner checklist
 **Owner decisions**: Owner must install/grant the Renovate GitHub app (owner action).
 
 ### Phase 49: Accessibility, Alt Text, Monitoring & Docs
