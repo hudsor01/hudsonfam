@@ -36,6 +36,7 @@ vi.mock('@/lib/auth', () => ({
 
 // Mock prisma
 import '../mocks/prisma';
+import { PUBLIC_PHOTOS_TAG } from '@/lib/cache-tags';
 import { prismaMock, passthroughTransaction } from '../mocks/prisma';
 
 // ============================================================
@@ -1737,8 +1738,6 @@ describe('createCollection — slug rules (DATA-03)', () => {
 // ============================================================
 
 describe('public photo cache invalidation (DATA-08)', () => {
-  const PUBLIC_PHOTOS_TAG = 'public-photos';
-
   type Case = {
     name: string;
     arrange: () => void;

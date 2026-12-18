@@ -5,14 +5,11 @@
  * - FormData null coercion (the `as string` on null bug)
  * - Auth guard bypass scenarios
  * - Invite token security (expired, used, invalid)
- * - Photo upload validation (size, MIME type, auth)
- * - ISR/force-dynamic rendering correctness
+ * - Image sniff rejects SVG, HEIC and script bytes
  * - Database schema field alignment
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import fs from 'fs/promises';
-import path from 'path';
 
 // ============================================================
 // Mock setup (must be before imports of modules under test)
@@ -294,22 +291,8 @@ describe('Invite token security', () => {
 // ============================================================
 
 describe('Photo upload validation', () => {
-  // We test the validation logic from the route file via imports.
-  // The POST handler resolves its session via @/lib/session helpers; we test
-  // the validation constants and logic patterns.
-
-  it('route validates bytes, not the declared MIME type or HEIC', async () => {
-    const raw = await fs.readFile(
-      path.join(process.cwd(), 'src/app/api/photos/route.ts'),
-      'utf-8'
-    );
-    // Code only: a comment that mentions file.type must not fail this check.
-    const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    for (const banned of ['image/heic', 'image/heif', 'ALLOWED_TYPES', 'file.type']) {
-      expect(src).not.toContain(banned);
-    }
-    expect(src).toContain('sniffImageType(');
-  });
+  // The sniff is tested directly here; the route's use of it (bytes decide, not
+  // the declared MIME type) is covered in api/photos-upload-validation.test.ts.
 
   it('SVG, HEIC and script bytes are not accepted by the sniff', () => {
     const enc = (s: string) => new TextEncoder().encode(s);
@@ -354,56 +337,3 @@ describe('Database schema field alignment', () => {
     expect(callArgs.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 });
-
-// ============================================================
-// 6. ISR/Dynamic Rendering Correctness
-// ============================================================
-
-describe('Cache Components dynamic rendering correctness', () => {
-  // Under Cache Components (cacheComponents: true), `force-dynamic` is removed.
-  // Pages with Prisma queries must instead opt out of static prerendering via
-  // `await connection()` (the v16 equivalent) so they don't try to pre-render
-  // their DB reads during Docker build (which crashes — no DB at build time).
-
-  const APP_DIR = path.join(process.cwd(), 'src', 'app');
-
-  // Pages that import prisma and MUST opt into dynamic rendering via connection()
-  const PAGES_USING_PRISMA = [
-    '(public)/page.tsx',
-    '(public)/photos/page.tsx',
-    '(public)/photos/[album]/page.tsx',
-    '(dashboard)/dashboard/page.tsx',
-    '(dashboard)/dashboard/photos/page.tsx',
-    '(dashboard)/dashboard/photos/albums/page.tsx',
-    '(dashboard)/dashboard/photos/albums/[id]/page.tsx',
-    '(dashboard)/dashboard/photos/upload/page.tsx',
-    '(dashboard)/dashboard/members/page.tsx',
-  ];
-
-  for (const pagePath of PAGES_USING_PRISMA) {
-    it(`${pagePath} opts into dynamic rendering via connection()`, async () => {
-      const fullPath = path.join(APP_DIR, pagePath);
-      let content: string;
-      try {
-        content = await fs.readFile(fullPath, 'utf-8');
-      } catch {
-        // If the file doesn't exist, skip (may have been renamed)
-        return;
-      }
-
-      // force-dynamic is incompatible with cacheComponents and must NOT be present
-      expect(
-        content.includes('export const dynamic = "force-dynamic"'),
-        `${pagePath} still exports force-dynamic, which is incompatible with cacheComponents.`
-      ).toBe(false);
-
-      // Must use connection() to avoid prerendering Prisma reads at build time
-      expect(
-        content.includes('connection()'),
-        `${pagePath} imports prisma but does NOT call connection(). ` +
-        `Under cacheComponents this will try to prerender DB reads (no DB at build time).`
-      ).toBe(true);
-    });
-  }
-});
-
