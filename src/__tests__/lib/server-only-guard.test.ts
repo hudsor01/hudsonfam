@@ -27,6 +27,7 @@ const CLIENT_SAFE_MODULES = [
   'src/lib/upload-constants.ts',
   'src/lib/permissions.ts',
   'src/lib/auth-errors.ts',
+  'src/lib/alt-text-state.ts',
   'src/lib/email-templates.ts',
 ];
 
