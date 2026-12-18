@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Lightbox from "@/components/public/lightbox";
+import { GENERIC_ALT } from "@/lib/alt-text-config";
 
 import type { PublicPhoto } from "@/lib/public-photo";
 
@@ -12,6 +13,9 @@ interface AlbumPhotoGridProps {
 
 export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  // One dialog serves every thumbnail, so remember the opener and hand focus
+  // back to it on close (UI-SPEC Surface 3).
+  const openerRef = useRef<HTMLButtonElement | null>(null);
 
   return (
     <>
@@ -19,12 +23,17 @@ export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
         {photos.map((photo, index) => (
           <button
             key={photo.id}
-            onClick={() => setLightboxIndex(index)}
-            className="perspective-midrange max-sm:snap-center max-sm:shrink-0 max-sm:w-[80vw] group relative aspect-square overflow-hidden rounded-lg bg-background border border-border hover:border-primary/40 transition-colors cursor-pointer"
+            type="button"
+            aria-label={`View photo ${index + 1} of ${photos.length}`}
+            onClick={(e) => {
+              openerRef.current = e.currentTarget;
+              setLightboxIndex(index);
+            }}
+            className="perspective-midrange max-sm:snap-center max-sm:shrink-0 max-sm:w-[80vw] group relative aspect-square overflow-hidden rounded-lg bg-background border border-border hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
           >
             <Image
               src={`/api/images/${photo.id}?size=thumbnail`}
-              alt="The Hudson Family photo"
+              alt={photo.alt ?? GENERIC_ALT}
               width={400}
               height={300}
               className="w-full h-full object-cover group-hover:scale-105 group-hover:rotate-y-1 hover:brightness-110 hover:saturate-110 transition-all duration-500"
@@ -35,14 +44,19 @@ export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
         ))}
       </div>
 
-      {/* Lightbox */}
-      {lightboxIndex !== null && (
-        <Lightbox
-          photos={photos}
-          initialIndex={lightboxIndex}
-          onClose={() => setLightboxIndex(null)}
-        />
-      )}
+      <Lightbox
+        photos={photos}
+        index={lightboxIndex ?? 0}
+        onIndexChange={setLightboxIndex}
+        open={lightboxIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setLightboxIndex(null);
+        }}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          openerRef.current?.focus();
+        }}
+      />
     </>
   );
 }

@@ -1,0 +1,104 @@
+// QUAL-06 / QUAL-09: the public lightbox is a Radix dialog (UI-SPEC Surface 3).
+import { describe, it, expect } from 'vitest';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
+
+import AlbumPhotoGrid from '@/components/public/album-photo-grid';
+import type { PublicPhoto } from '@/lib/public-photo';
+
+const photos: PublicPhoto[] = [
+  { id: 'a', alt: 'A dog on a porch' },
+  { id: 'b', alt: 'Two kids at the lake' },
+  { id: 'c', alt: null },
+];
+
+// The dialog's keydown handlers sit on the content; events fired on the
+// focused element bubble to them like real key presses.
+function press(key: string) {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key });
+}
+
+async function openSecond() {
+  render(<AlbumPhotoGrid photos={photos} />);
+  const opener = screen.getByRole('button', { name: 'View photo 2 of 3' });
+  opener.focus();
+  fireEvent.click(opener);
+  const dialog = await screen.findByRole('dialog', { name: 'Photo viewer' });
+  return { opener, dialog };
+}
+
+describe('Lightbox dialog', () => {
+  it('opens as a named dialog with description, status counter and focus on Close', async () => {
+    const { dialog } = await openSecond();
+
+    expect(
+      within(dialog).getByText(
+        'Photo 2 of 3. Use the left and right arrow keys to move between photos.'
+      )
+    ).toBeTruthy();
+    expect(within(dialog).getByRole('status').textContent).toBe('2 of 3');
+    const close = within(dialog).getByRole('button', { name: 'Close photo viewer' });
+    expect(document.activeElement).toBe(close);
+  });
+
+  it('navigates with arrow keys without wrapping and disables the ends', async () => {
+    const { dialog } = await openSecond();
+    const status = () => within(dialog).getByRole('status').textContent;
+    const prev = within(dialog).getByRole('button', { name: 'Previous photo' });
+    const next = within(dialog).getByRole('button', { name: 'Next photo' });
+
+    press('ArrowRight');
+    expect(status()).toBe('3 of 3');
+    expect((next as HTMLButtonElement).disabled).toBe(true);
+
+    press('ArrowLeft');
+    press('ArrowLeft');
+    expect(status()).toBe('1 of 3');
+    expect((prev as HTMLButtonElement).disabled).toBe(true);
+
+    press('ArrowLeft');
+    expect(status()).toBe('1 of 3');
+  });
+
+  it('navigates with the Next and Previous buttons', async () => {
+    const { dialog } = await openSecond();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next photo' }));
+    expect(within(dialog).getByRole('status').textContent).toBe('3 of 3');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Previous photo' }));
+    expect(within(dialog).getByRole('status').textContent).toBe('2 of 3');
+  });
+
+  it('closes on Escape and returns focus to the opening thumbnail', async () => {
+    const { opener } = await openSecond();
+    press('Escape');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('keeps Tab focus inside the dialog', async () => {
+    const { dialog } = await openSecond();
+    const close = within(dialog).getByRole('button', { name: 'Close photo viewer' });
+    const next = within(dialog).getByRole('button', { name: 'Next photo' });
+    next.focus();
+    press('Tab');
+    expect(document.activeElement).toBe(close);
+    close.focus();
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(next);
+  });
+
+  it('uses the photo alt, or the generic fallback when there is none', async () => {
+    const { dialog } = await openSecond();
+    expect(within(dialog).getByAltText('Two kids at the lake')).toBeTruthy();
+    press('ArrowRight');
+    expect(within(dialog).getByAltText('The Hudson Family photo')).toBeTruthy();
+  });
+
+  it('renders 44px controls and no title attribute or caption text', async () => {
+    const { dialog } = await openSecond();
+    for (const name of ['Close photo viewer', 'Previous photo', 'Next photo']) {
+      expect(within(dialog).getByRole('button', { name }).className).toContain('size-11');
+    }
+    expect(dialog.querySelector('img[title]')).toBeNull();
+    expect(document.body.querySelector('img[title]')).toBeNull();
+  });
+});

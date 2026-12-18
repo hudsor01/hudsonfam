@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { GENERIC_ALT } from "@/lib/alt-text-config";
 import type { PublicPhoto } from "@/lib/public-photo";
 
 interface PhotoGridPreviewProps {
@@ -18,7 +19,7 @@ export function PhotoGridPreview({ photos }: PhotoGridPreviewProps) {
           >
             <Image
               src={`/api/images/${photo.id}?size=thumbnail`}
-              alt="The Hudson Family photo"
+              alt={photo.alt ?? GENERIC_ALT}
               width={400}
               height={400}
               className="w-full h-full object-cover transition-opacity duration-200 group-hover:opacity-80"
