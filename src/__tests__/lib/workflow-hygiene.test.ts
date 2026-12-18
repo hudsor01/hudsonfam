@@ -35,6 +35,7 @@ describe("workflow hygiene", () => {
     const names = workflows.map((w) => w.file);
     expect(names).toContain("ci.yml");
     expect(names).toContain("audit.yml");
+    expect(names).toContain("hydration.yml");
   });
 
   it("pins every action to a 40-hex SHA with a version comment", () => {
@@ -62,7 +63,7 @@ describe("workflow hygiene", () => {
     }
   });
 
-  it("never pushes, tags, comments or ignores advisories", () => {
+  it("never pushes, tags or ignores advisories; only the hydration alert writes issues, through github-script", () => {
     const banned = [
       "pull_request_target",
       "git push",
@@ -70,11 +71,15 @@ describe("workflow hygiene", () => {
       "gh pr",
       "gh issue",
       "gh release",
-      "--ignore",
+      // `--ignore-scripts` is the safe install flag, not an advisory ignore.
+      "--ignore(?!-scripts)",
     ];
     for (const w of workflows) {
       for (const b of banned) {
-        expect(w.code.includes(b), `${w.file}: contains "${b}"`).toBe(false);
+        expect(
+          new RegExp(b.replace(/ /g, "\\s")).test(w.code),
+          `${w.file}: contains "${b}"`,
+        ).toBe(false);
       }
     }
   });
@@ -145,10 +150,21 @@ describe("workflow hygiene", () => {
       expect(w.code, `${w.file}: permissions`).toMatch(
         /^permissions:\s*\n\s+contents: read/m,
       );
-      expect(w.code.includes(": write"), `${w.file}: write permission`).toBe(
-        false,
-      );
     }
+    // D-12: exactly one write permission across all workflows: issues, at job
+    // level, in hydration.yml, next to contents: read.
+    const writes = workflows.flatMap((w) =>
+      w.code
+        .split("\n")
+        .filter((l) => l.includes(": write"))
+        .map((l) => ({ file: w.file, line: l })),
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0].file).toBe("hydration.yml");
+    expect(writes[0].line).toMatch(/^\s{6,}issues: write$/);
+    expect(wf("hydration.yml").code).toMatch(
+      /^ {4}permissions:\n {6}contents: read\n {6}issues: write$/m,
+    );
   });
 
   it("keeps the ci job names and the hermetic build commands (D-01, D-02)", () => {
@@ -178,5 +194,24 @@ describe("workflow hygiene", () => {
     expect(read(".github/dependabot.yml")).toContain(
       "open-pull-requests-limit: 0",
     );
+  });
+
+  it("runs the hydration monitor daily and on dispatch with job-level issues: write only (D-10..D-12)", () => {
+    const h = wf("hydration.yml");
+    const crons = [...h.code.matchAll(/^\s+- cron: "([^"]+)"/gm)].map((m) => m[1]);
+    expect(crons).toHaveLength(1);
+    expect(crons[0].split(" ")[0]).not.toBe("0");
+    expect(crons[0]).not.toBe("17 6 * * *");
+    expect(h.code).toMatch(/^\s{2}workflow_dispatch:/m);
+    expect(h.code).not.toMatch(/^\s{2}(pull_request|push|pull_request_target):/m);
+    expect(h.code).toMatch(/^\s+timeout-minutes: \d+$/m);
+    expect(h.code).toMatch(/^\s+group: hydration-check$/m);
+    expect(h.code).toContain("bun install --frozen-lockfile --ignore-scripts");
+    expect(h.code).toContain("bunx playwright install --with-deps chromium");
+    expect(h.code).toContain("node scripts/hydration-check.mjs");
+    expect(h.code).toMatch(/uses: actions\/github-script@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
+    expect(h.code).toContain("require('./scripts/hydration-alert.cjs')");
+    expect(h.code).toMatch(/^\s+continue-on-error: true$/m);
+    expect(h.code).toMatch(/if: steps\.check\.outcome != 'success'\n\s+run: exit 1/);
   });
 });
