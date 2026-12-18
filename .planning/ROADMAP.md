@@ -258,7 +258,7 @@
 - [x] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking (completed 2026-12-13)
 - [x] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed (completed 2026-12-14, PR #36)
 - [x] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + recovery runbook, canonical host, caching, script cleanup (completed 2026-12-18)
-- [ ] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Renovate, bun audit gate and final zero-reachable-high audit
+- [ ] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Dependabot alerts + daily/PR bun audit gate (Renovate dropped by owner decision 2026-12-18) and final zero-reachable-high audit
 - [ ] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync
 
 ### Phase Details
@@ -670,7 +670,7 @@ Plans:
   1. Behavioral tests cover the image proxy, upload route, `requireRole`, auth hooks and recipe slug traversal guard, and tests asserting their own constants are removed
   2. CI blocks merges on `next build` or `prisma validate` failure and checkout does not persist credentials
   3. Test output has no `localStorage is not available` ExperimentalWarning, fixed at the cause
-  4. Renovate is installed with `security:only-security-updates`, 48h min age, a passing `renovate-config-validator` and an existing Dependency Dashboard issue
+  4. Security update signalling runs without a bot: Dependabot alerts are on with PRs off, the per-PR and daily `bun audit` gate is the early warning, and `renovate.json` is gone (Renovate dropped by owner decision 2026-12-18)
   5. CI fails on new high/critical advisories via a `bun audit` gate, and at close `bun audit` shows zero reachable high/critical advisories with residual risk (e.g. `effect` via `@prisma/config`) recorded in STATE.md
 
 **Plans**: 7 plans, 7 waves (run one after another on the main tree)
@@ -703,7 +703,7 @@ Plans:
 **Wave 7** *(blocked on Wave 6 completion)*
 
 - [ ] 48-07-PLAN.md — Final gate, DEPS-16 owner decision in REQUIREMENTS/ROADMAP/STATE, residual risk, owner checklist
-**Owner decisions**: Owner must install/grant the Renovate GitHub app (owner action).
+**Owner decisions**: Owner adds the required checks `prisma validate · build`, `audit` and `Vercel` to `main` branch protection after their first PR run, confirms the production `CRON_SECRET` is at least 32 characters before merge, and gives the push, PR and merge go (D-02, D-14). Renovate dropped by owner decision 2026-12-18 (D-04, D-05).
 
 ### Phase 49: Accessibility, Alt Text, Monitoring & Docs
 

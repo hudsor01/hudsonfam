@@ -49,7 +49,7 @@
 - [x] **DEPS-13**: `eslint` 10.17.0 is landed if every plugin `eslint-config-next` depends on supports it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 9.39.4 for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_ Blocked 2026-12-14: eslint-plugin-react@7.37.5 `eslint ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7`, eslint-plugin-import@2.32.0 `eslint ^2 || ^3 || ^4 || ^5 || ^6 || ^7.2.0 || ^8 || ^9` and eslint-plugin-jsx-a11y@6.10.2 `eslint ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9` (all via eslint-config-next 16.5.1); eslint stays 9.39.4 / typescript stays ^6.0.3; re-check note in STATE.md.
 - [x] **DEPS-14**: `typescript` 7.0.2 is landed if `eslint-config-next` and `typescript-eslint` peer ranges allow it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 6.0.x for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_ Blocked 2026-12-14: eslint-config-next@16.5.1 `typescript >=4.8.4 <6.1.0` and typescript-eslint@8.75.0 `typescript >=4.8.4 <6.1.0`; eslint stays 9.39.4 / typescript stays ^6.0.3; re-check note in STATE.md.
 - [x] **DEPS-15**: The unused `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed (removing `motion` stands in for its 15.0.1 target, by owner decision), and the phantom `dotenv` import is declared. _(audit DEP-05)_
-- [ ] **DEPS-16**: Security update automation actually runs. The owner installs or authorizes Renovate for the repo, `renovate.json` uses the `security:only-security-updates` preset with a 48h minimum age and passes `renovate-config-validator`, and the Dependency Dashboard issue exists. _(audit DEP-07)_
+- [ ] **DEPS-16**: Security update signalling works without a bot: GitHub Dependabot alerts stay on with Dependabot PRs off (`open-pull-requests-limit: 0`), the `bun audit` gate (DEPS-17) runs on every PR and daily on `main` and is the early warning, and fixes are manual bumps that respect the 48 h minimum package age. `renovate.json` is removed. _(audit DEP-07; changed by owner decision 2026-12-18: Renovate dropped, its GitHub app was never installed and it never ran)_
 - [x] **DEPS-17**: CI fails on new high or critical advisories (a `bun audit` gate). At milestone close, `bun audit` shows zero reachable high or critical advisories, and any remaining risk (e.g. `effect` pinned by `@prisma/config`) is recorded in STATE.md. _(audit DEP-07, DEP-08)_
 
 ### Upload Pipeline — UPL
@@ -181,3 +181,4 @@ Coverage: 61/61 mapped, no orphans.
 
 ---
 *Requirements defined: 2026-12-06*
+*Last updated: 2026-12-18 (DEPS-16 changed by owner decision: Renovate dropped, Phase 48 D-04/D-05)*
