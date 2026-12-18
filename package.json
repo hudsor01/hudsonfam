@@ -69,6 +69,7 @@
     "eslint-config-next": "16.5.1",
     "happy-dom": "^21.0.4",
     "msw": "^3.0.10",
+    "playwright": "1.66.0",
     "prisma": "^7.10.1",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"

@@ -1,0 +1,88 @@
+// QUAL-10 / SEED-007: external hydration check of production.
+//
+// Run with Node in CI: `node scripts/hydration-check.mjs`. Loads the site in
+// headless Chromium and asserts that Next.js hydrated: window.__next_f is a
+// populated array, no script was rewritten to type="text/rocketscript", and
+// the document title carries the site name. When HYDRATION_REPORT is set, a
+// `{ failures }` JSON file is written there for the alert step. Exits 1 on
+// failure. Prints only the failure list, never headers or cookies.
+import fs from "node:fs";
+import { pathToFileURL } from "node:url";
+
+export const HYDRATION_URL = "https://thehudsonfam.com/";
+export const SETTLE_MS = 5000;
+export const ATTEMPTS = 2;
+export const RETRY_WAIT_MS = 10000;
+
+/**
+ * @param {{ isArray: boolean, nextFLength: number, rocketScripts: number, title: string }} snapshot
+ * @returns {string[]} failed assertion names (empty when healthy)
+ */
+export function evaluate(snapshot) {
+  const failures = [];
+  if (!snapshot.isArray || snapshot.nextFLength <= 0) {
+    failures.push("window.__next_f missing or empty");
+  }
+  if (snapshot.rocketScripts > 0) {
+    failures.push('script[type="text/rocketscript"] found');
+  }
+  if (!String(snapshot.title ?? "").includes("The Hudson Family")) {
+    failures.push('document.title missing "The Hudson Family"');
+  }
+  return failures;
+}
+
+async function main() {
+  const { chromium } = await import("playwright");
+  let failures = ["the check did not finish (see the run log)"];
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+      const page = await browser.newPage();
+      try {
+        await page.goto(HYDRATION_URL, { waitUntil: "load", timeout: 30000 });
+        await page.waitForTimeout(SETTLE_MS);
+        const snapshot = await page.evaluate(() => ({
+          isArray: Array.isArray(window.__next_f),
+          nextFLength: Array.isArray(window.__next_f)
+            ? window.__next_f.length
+            : 0,
+          rocketScripts: document.querySelectorAll(
+            'script[type="text/rocketscript"]',
+          ).length,
+          title: document.title,
+        }));
+        failures = evaluate(snapshot);
+      } catch {
+        failures = ["the check did not finish (see the run log)"];
+      } finally {
+        await page.close();
+      }
+      if (failures.length === 0) break;
+      if (attempt < ATTEMPTS) {
+        await new Promise((r) => setTimeout(r, RETRY_WAIT_MS));
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  if (process.env.HYDRATION_REPORT) {
+    fs.writeFileSync(
+      process.env.HYDRATION_REPORT,
+      JSON.stringify({ failures }),
+    );
+  }
+  if (failures.length > 0) console.error(`Hydration check failed: ${failures.join("; ")}`);
+  else console.log("Hydration check passed");
+  process.exitCode = failures.length ? 1 : 0;
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+  main().catch(() => {
+    console.error("Hydration check crashed");
+    process.exitCode = 1;
+  });
+}
