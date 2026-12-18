@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AUTH_COPY } from "@/lib/auth-errors";
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
 
 // 255 because the upload form sends the file's base name as the photo title.
@@ -75,3 +76,40 @@ export type InviteFormValues = z.infer<typeof inviteFormSchema>;
 
 // D-11: owner is never assignable through the Members UI.
 export const memberRoleSchema = z.enum(["member", "admin"]);
+
+// ─── Auth forms ───────────────────────────────────────────────────────────────
+export const PASSWORD_MIN_LENGTH = 8;
+/** Better Auth's default maxPasswordLength (PASSWORD_TOO_LONG above it). */
+export const PASSWORD_MAX_LENGTH = 128;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// abort: true stops at the first failing check so each field yields one message.
+const authEmail = z
+  .string()
+  .trim()
+  .min(1, { error: AUTH_COPY.emailRequired, abort: true })
+  .regex(EMAIL_PATTERN, AUTH_COPY.invalidEmail);
+
+const newPassword = z
+  .string()
+  .min(1, { error: AUTH_COPY.passwordRequired, abort: true })
+  .min(PASSWORD_MIN_LENGTH, { error: AUTH_COPY.passwordTooShort, abort: true })
+  .max(PASSWORD_MAX_LENGTH, AUTH_COPY.passwordTooLong);
+
+export const loginFormSchema = z.object({
+  email: authEmail,
+  password: z.string().min(1, AUTH_COPY.passwordRequired),
+});
+export type LoginFormValues = z.infer<typeof loginFormSchema>;
+
+export const signupFormSchema = z.object({
+  name: z.string().trim().min(1, AUTH_COPY.nameRequired),
+  password: newPassword,
+});
+export type SignupFormValues = z.infer<typeof signupFormSchema>;
+
+export const forgotFormSchema = z.object({ email: authEmail });
+export type ForgotFormValues = z.infer<typeof forgotFormSchema>;
+
+export const resetFormSchema = z.object({ password: newPassword });
+export type ResetFormValues = z.infer<typeof resetFormSchema>;

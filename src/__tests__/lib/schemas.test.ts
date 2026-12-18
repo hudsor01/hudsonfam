@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
+  EMAIL_PATTERN,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  forgotFormSchema,
+  loginFormSchema,
+  resetFormSchema,
+  signupFormSchema,
   collectionFormSchema,
   inviteFormSchema,
   inviteTokenSchema,
@@ -115,5 +122,47 @@ describe('memberRoleSchema', () => {
 
   it.each(['owner', '', 'superuser'])('rejects "%s"', (role) => {
     expect(memberRoleSchema.safeParse(role).success).toBe(false);
+  });
+});
+
+describe('auth form schemas (QUAL-05, 49-04)', () => {
+  const msgs = (r: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }, key: string) =>
+    r.error?.issues.filter((i) => i.path[0] === key).map((i) => i.message) ?? [];
+
+  it('exports the constants', () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(8);
+    expect(PASSWORD_MAX_LENGTH).toBe(128);
+    expect(EMAIL_PATTERN.test('a@b.co')).toBe(true);
+  });
+
+  it('login: empty yields exactly two issues', () => {
+    const r = loginFormSchema.safeParse({ email: '', password: '' });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues).toHaveLength(2);
+    expect(msgs(r, 'email')).toEqual(['Enter your email address.']);
+    expect(msgs(r, 'password')).toEqual(['Enter your password.']);
+  });
+
+  it('login: invalid email gives one message; trimmed email passes', () => {
+    const bad = loginFormSchema.safeParse({ email: 'nope', password: 'x' });
+    expect(msgs(bad, 'email')).toEqual(['Enter a valid email address.']);
+    expect(loginFormSchema.safeParse({ email: '  a@b.co  ', password: 'x' }).success).toBe(true);
+  });
+
+  it('signup rules', () => {
+    const ok = 'a'.repeat(8);
+    expect(msgs(signupFormSchema.safeParse({ name: '  ', password: ok }), 'name')).toEqual(['Enter your name.']);
+    expect(msgs(signupFormSchema.safeParse({ name: 'A', password: '' }), 'password')).toEqual(['Enter your password.']);
+    expect(msgs(signupFormSchema.safeParse({ name: 'A', password: 'short' }), 'password')).toEqual(['Use at least 8 characters.']);
+    expect(msgs(signupFormSchema.safeParse({ name: 'A', password: 'a'.repeat(129) }), 'password')).toEqual(['That password is too long.']);
+    expect(signupFormSchema.safeParse({ name: 'A', password: 'a'.repeat(8) }).success).toBe(true);
+    expect(signupFormSchema.safeParse({ name: 'A', password: 'a'.repeat(128) }).success).toBe(true);
+  });
+
+  it('forgot and reset', () => {
+    expect(msgs(forgotFormSchema.safeParse({ email: '' }), 'email')).toEqual(['Enter your email address.']);
+    expect(msgs(forgotFormSchema.safeParse({ email: 'x' }), 'email')).toEqual(['Enter a valid email address.']);
+    expect(msgs(resetFormSchema.safeParse({ password: 'short' }), 'password')).toEqual(['Use at least 8 characters.']);
+    expect(resetFormSchema.safeParse({ password: 'longenough' }).success).toBe(true);
   });
 });

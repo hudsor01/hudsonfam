@@ -1,16 +1,11 @@
 import { AUTH_COPY } from "@/lib/auth-errors";
+import { EMAIL_PATTERN, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/schemas";
 
 /**
  * Client-side field checks for the auth forms. The forms set noValidate so the
  * browser's unstyled validation bubbles never show; these return the branded
  * copy rendered inline under each field instead. The server still validates.
  */
-export const PASSWORD_MIN_LENGTH = 8;
-/** Better Auth's default maxPasswordLength (PASSWORD_TOO_LONG above it). */
-export const PASSWORD_MAX_LENGTH = 128;
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export type FieldErrors<K extends string> = Partial<Record<K, string>>;
 
 export function emailError(email: string): string | undefined {
