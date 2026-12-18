@@ -694,7 +694,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 48-05-PLAN.md — Homepage, /photos, grid/lightbox and footer render tests replace the Phase 38 and backlink scans
+- [x] 48-05-PLAN.md — Homepage, /photos, grid/lightbox and footer render tests replace the Phase 38 and backlink scans
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -733,5 +733,5 @@ Plans:
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
-| 48. Tests, CI & Automation | 4/7 | In Progress|  |
+| 48. Tests, CI & Automation | 5/7 | In Progress|  |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
