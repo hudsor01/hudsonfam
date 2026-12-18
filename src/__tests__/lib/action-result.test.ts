@@ -35,6 +35,7 @@ describe('ACTION_ERROR_CODES', () => {
         'OWNER_ACCOUNT_LOCKED',
         'SELF_ACCOUNT_LOCKED',
         'FIELD_TOO_LONG',
+        'DESCRIPTION_TOO_LONG',
         'SLUG_TAKEN',
         'SLUG_RESERVED',
       ].sort(),

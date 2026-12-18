@@ -31,20 +31,23 @@ interface CollectionFormProps {
   successHref?: string;
 }
 
-// DATA-03 (UI-SPEC Surface 3): server codes about the title render inline under
-// Title; every other code stays a toast.
-const TITLE_ERROR_CODES: ReadonlySet<ActionErrorCode> = new Set([
-  "SLUG_RESERVED",
-  "SLUG_TAKEN",
-  "TITLE_REQUIRED",
-  "FIELD_TOO_LONG",
+// DATA-03 (UI-SPEC Surface 3): server codes about a field render inline under
+// that field; every other code stays a toast.
+const FIELD_ERROR_CODES: ReadonlyMap<ActionErrorCode, "title" | "description"> = new Map([
+  ["SLUG_RESERVED", "title"],
+  ["SLUG_TAKEN", "title"],
+  ["TITLE_REQUIRED", "title"],
+  ["FIELD_TOO_LONG", "title"],
+  ["DESCRIPTION_TOO_LONG", "description"],
 ]);
+
+type ServerFieldError = { field: "title" | "description"; message: string };
 
 export function CollectionForm({ action, initial, successHref }: CollectionFormProps) {
   const router = useRouter();
   const titleRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<ServerFieldError | null>(null);
 
   const form = useZodForm({
     defaultValues: {
@@ -56,12 +59,18 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
       try {
         const result = await action({
           title: value.title,
-          description: value.description || undefined,
+          // On edit an emptied description must reach the server ("" is stored
+          // as null); undefined would mean "leave it unchanged".
+          description: initial ? value.description : value.description || undefined,
         });
         if (!result.ok) {
-          if (TITLE_ERROR_CODES.has(result.error)) {
-            setServerError(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
-            titleRef.current?.focus();
+          const field = FIELD_ERROR_CODES.get(result.error);
+          if (field) {
+            setServerError({
+              field,
+              message: actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE),
+            });
+            (field === "title" ? titleRef : descriptionRef).current?.focus();
             return;
           }
           // Errors are reported once, via toast (UI-SPEC 44) — no inline banner.
@@ -94,7 +103,8 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
         {(field) => {
           const showError = field.state.meta.isBlurred || form.state.submissionAttempts > 0;
           const error =
-            serverError ?? (showError ? fieldErrorMessage(field.state.meta.errors) : undefined);
+            (serverError?.field === "title" ? serverError.message : undefined) ??
+            (showError ? fieldErrorMessage(field.state.meta.errors) : undefined);
           return (
             <Input
               ref={titleRef}
@@ -115,7 +125,9 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
       <form.Field name="description">
         {(field) => {
           const showError = field.state.meta.isBlurred || form.state.submissionAttempts > 0;
-          const error = showError ? fieldErrorMessage(field.state.meta.errors) : undefined;
+          const error =
+            (serverError?.field === "description" ? serverError.message : undefined) ??
+            (showError ? fieldErrorMessage(field.state.meta.errors) : undefined);
           return (
             <div className="space-y-1.5">
               <Label htmlFor="description">Description</Label>
@@ -125,7 +137,10 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
                 name="description"
                 rows={3}
                 value={field.state.value}
-                onChange={(e) => field.handleChange(e.target.value)}
+                onChange={(e) => {
+                  setServerError(null);
+                  field.handleChange(e.target.value);
+                }}
                 onBlur={field.handleBlur}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? "description-error" : undefined}

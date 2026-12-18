@@ -271,6 +271,45 @@ describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
     });
   });
 
+  it('400 Invalid form data when the body cannot be parsed', async () => {
+    const req = {
+      headers: new Headers(),
+      formData: vi.fn(async () => {
+        throw new TypeError('bad body');
+      }),
+    } as unknown as NextRequest;
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Invalid form data' });
+    expect(processImageMock).not.toHaveBeenCalled();
+  });
+
+  it('accepts JPEG bytes declared as image/heic (bytes decide, not the declared type)', async () => {
+    const { req } = makeRequest({ bytes: JPEG, name: 'a.heic', type: 'image/heic' });
+    const res = await POST(req);
+    expect(res.status).toBe(201);
+    expect(processImageMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('201 body has exactly the public keys and no storage keys or user ids', async () => {
+    const { req } = makeRequest();
+    const res = await POST(req);
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(Object.keys(json).sort()).toEqual(
+      [
+        'id', 'title', 'caption', 'published', 'width', 'height', 'takenAt',
+        'thumbnailUrl', 'mediumUrl', 'originalUrl', 'createdAt',
+      ].sort()
+    );
+    expect(json.thumbnailUrl).toBe(`/api/images/${json.id}?size=thumbnail`);
+    expect(json.mediumUrl).toBe(`/api/images/${json.id}?size=medium`);
+    expect(json.originalUrl).toBe(`/api/images/${json.id}?size=original`);
+    for (const k of ['originalPath', 'thumbnailPath', 'uploadedById']) {
+      expect(json).not.toHaveProperty(k);
+    }
+  });
+
   it('stores the validated takenAt as a UTC-labelled Date', async () => {
     const { req } = makeRequest({ takenAt: '2024-07-04T09:15:30' });
     await POST(req);

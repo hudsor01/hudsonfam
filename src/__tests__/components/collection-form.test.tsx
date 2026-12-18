@@ -92,6 +92,17 @@ describe('CollectionForm update', () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Collection updated'));
     expect(router.push).not.toHaveBeenCalled();
   });
+
+  // Review WR-01: an emptied description must reach the server as "" (stored as
+  // null); undefined would leave the old text in place.
+  it('sends an emptied description as "" so the server clears it', async () => {
+    const action = vi.fn().mockResolvedValue({ ok: true });
+    render(<CollectionForm action={action} initial={{ title: 'Trip', description: 'Old text' }} />);
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Collection$/ }));
+
+    await waitFor(() => expect(action).toHaveBeenCalledWith({ title: 'Trip', description: '' }));
+  });
 });
 
 // ---- DATA-03: readable errors, canSubmit gating, inline server field errors --
@@ -223,6 +234,24 @@ describe('CollectionForm server field errors (DATA-03)', () => {
 
     expect(screen.queryByText(SLUG_RESERVED_COPY)).toBeNull();
     expect(screen.getByLabelText('Title')).not.toHaveAttribute('aria-invalid');
+  });
+
+  // Review IN-01: a too-long description is reported under Description, not Title.
+  it('DESCRIPTION_TOO_LONG renders under Description with no toast and focuses it', async () => {
+    const action = vi.fn().mockResolvedValue({ ok: false, error: 'DESCRIPTION_TOO_LONG' });
+    render(<CollectionForm action={action} />);
+    submitWithTitle('Summer');
+
+    const message = await screen.findByText(FIELD_TOO_LONG_MESSAGE);
+    const description = screen.getByLabelText('Description');
+    expect(message).toHaveAttribute('id', 'description-error');
+    expect(description).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(description).toHaveFocus());
+    expect(screen.getByLabelText('Title')).not.toHaveAttribute('aria-invalid');
+    expect(toast.error).not.toHaveBeenCalled();
+
+    fireEvent.change(description, { target: { value: 'Shorter' } });
+    expect(screen.queryByText(FIELD_TOO_LONG_MESSAGE)).toBeNull();
   });
 
   it('PERMISSION_DENIED still toasts and renders nothing inline', async () => {

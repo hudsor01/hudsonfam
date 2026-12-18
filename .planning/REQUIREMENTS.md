@@ -49,8 +49,8 @@
 - [x] **DEPS-13**: `eslint` 10.17.0 is landed if every plugin `eslint-config-next` depends on supports it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 9.39.4 for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_ Blocked 2026-12-14: eslint-plugin-react@7.37.5 `eslint ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7`, eslint-plugin-import@2.32.0 `eslint ^2 || ^3 || ^4 || ^5 || ^6 || ^7.2.0 || ^8 || ^9` and eslint-plugin-jsx-a11y@6.10.2 `eslint ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9` (all via eslint-config-next 16.5.1); eslint stays 9.39.4 / typescript stays ^6.0.3; re-check note in STATE.md.
 - [x] **DEPS-14**: `typescript` 7.0.2 is landed if `eslint-config-next` and `typescript-eslint` peer ranges allow it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 6.0.x for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_ Blocked 2026-12-14: eslint-config-next@16.5.1 `typescript >=4.8.4 <6.1.0` and typescript-eslint@8.75.0 `typescript >=4.8.4 <6.1.0`; eslint stays 9.39.4 / typescript stays ^6.0.3; re-check note in STATE.md.
 - [x] **DEPS-15**: The unused `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed (removing `motion` stands in for its 15.0.1 target, by owner decision), and the phantom `dotenv` import is declared. _(audit DEP-05)_
-- [ ] **DEPS-16**: Security update automation actually runs. The owner installs or authorizes Renovate for the repo, `renovate.json` uses the `security:only-security-updates` preset with a 48h minimum age and passes `renovate-config-validator`, and the Dependency Dashboard issue exists. _(audit DEP-07)_
-- [ ] **DEPS-17**: CI fails on new high or critical advisories (a `bun audit` gate). At milestone close, `bun audit` shows zero reachable high or critical advisories, and any remaining risk (e.g. `effect` pinned by `@prisma/config`) is recorded in STATE.md. _(audit DEP-07, DEP-08)_
+- [x] **DEPS-16**: Security update signalling works without a bot: GitHub Dependabot alerts stay on with Dependabot PRs off (`open-pull-requests-limit: 0`), the `bun audit` gate (DEPS-17) runs on every PR and daily on `main` and is the early warning, and fixes are manual bumps that respect the 48 h minimum package age. `renovate.json` is removed. _(audit DEP-07; changed by owner decision 2026-12-18: Renovate dropped, its GitHub app was never installed and it never ran)_
+- [x] **DEPS-17**: CI fails on new high or critical advisories (a `bun audit` gate). At milestone close, `bun audit` shows zero reachable high or critical advisories, and any remaining risk (e.g. `effect` pinned by `@prisma/config`) is recorded in STATE.md. _(audit DEP-07, DEP-08)_
 
 ### Upload Pipeline — UPL
 
@@ -70,21 +70,21 @@
 
 ### Correctness & Data Integrity — DATA
 
-- [ ] **DATA-01**: Adding photos after removing some never produces a duplicate `sortOrder`, and the sortable grid shows the server's order after a refresh. _(audit BUG-01)_
-- [ ] **DATA-02**: The owner can page through every photo in the dashboard; there is no longer a 60-photo cap. _(audit BUG-02)_
-- [ ] **DATA-03**: The collection form shows readable validation messages and can't submit invalid input. Creating a collection with an empty, duplicate or reserved slug gives a clear error or a unique slug. _(audit BUG-03, BUG-04)_
-- [ ] **DATA-04**: The schema enforces foreign keys on user-reference columns, drops the redundant index, and uses enums for role, collection kind and invite role. _(audit DATA-01)_
-- [ ] **DATA-05**: The `memorial` and `featured` surface collections are created by an idempotent migration, so a fresh Neon branch has them. _(audit DATA-02)_
-- [ ] **DATA-06**: A deleted photo can be recovered within a defined window (soft delete or a trash prefix), and a recovery runbook (Trash plus the Neon PITR window) is documented. _(audit DATA-02; the external backup copy and its restore test were dropped by owner decision 2026-12-15: no second bucket, dump job or rehearsal)_
-- [ ] **DATA-07**: Metadata, sitemap, robots and canonical URLs all use one canonical host, which matches the production redirect target. _(audit BUG-05)_
+- [x] **DATA-01**: Adding photos after removing some never produces a duplicate `sortOrder`, and the sortable grid shows the server's order after a refresh. _(audit BUG-01)_
+- [x] **DATA-02**: The owner can page through every photo in the dashboard; there is no longer a 60-photo cap. _(audit BUG-02)_
+- [x] **DATA-03**: The collection form shows readable validation messages and can't submit invalid input. Creating a collection with an empty, duplicate or reserved slug gives a clear error or a unique slug. _(audit BUG-03, BUG-04)_
+- [x] **DATA-04**: The schema enforces foreign keys on user-reference columns, drops the redundant index, and uses enums for role, collection kind and invite role. _(audit DATA-01)_
+- [x] **DATA-05**: The `memorial` and `featured` surface collections are created by an idempotent migration, so a fresh Neon branch has them. _(audit DATA-02)_
+- [x] **DATA-06**: A deleted photo can be recovered within a defined window (soft delete or a trash prefix), and a recovery runbook (Trash plus the Neon PITR window) is documented. _(audit DATA-02; the external backup copy and its restore test were dropped by owner decision 2026-12-15: no second bucket, dump job or rehearsal)_
+- [x] **DATA-07**: Metadata, sitemap, robots and canonical URLs all use one canonical host, which matches the production redirect target. _(audit BUG-05)_
 - [x] **DATA-08**: Public photo data is cached with `'use cache'` and tags and invalidated by every photo or collection mutation. The pg pool is registered with `attachDatabasePool` on Vercel. _(audit BUG-06, BUG-07)_
 - [x] **DATA-09**: One-off scripts with hard-coded IDs that run against the production database are deleted or archived with a guard. _(audit OPS-01)_
 
 ### Quality, Accessibility, Testing & Docs — QUAL
 
-- [ ] **QUAL-01**: Behavioral tests cover the image proxy (auth gate, cache headers per branch, missing object), the upload route (401, type and size rejection, collection and featured rules), `requireRole`, the auth hooks (invite gate, owner promotion) and the recipe slug traversal guard. The tests that assert on their own copies of constants are removed. _(audit QA-01)_
-- [ ] **QUAL-02**: CI blocks a merge when `next build` or `prisma validate` fails, and checkout doesn't persist credentials. _(audit QA-02)_
-- [ ] **QUAL-03**: Test output no longer contains the `localStorage is not available` ExperimentalWarning; the cause is fixed rather than the warning suppressed. _(audit QA-03)_
+- [x] **QUAL-01**: Behavioral tests cover the image proxy (auth gate, cache headers per branch, missing object), the upload route (401, type and size rejection, collection and featured rules), `requireRole`, the auth hooks (invite gate, owner promotion) and the recipe slug traversal guard. The tests that assert on their own copies of constants are removed. _(audit QA-01)_
+- [x] **QUAL-02**: CI blocks a merge when `next build` or `prisma validate` fails, and checkout doesn't persist credentials. _(audit QA-02)_
+- [x] **QUAL-03**: Test output no longer contains the `localStorage is not available` ExperimentalWarning; the cause is fixed rather than the warning suppressed. _(audit QA-03)_
 - [ ] **QUAL-04**: No `.tsx` file uses hardcoded color names or hex/rgb values (`globals.css` tokens only), and toasts use the light theme tokens. _(audit QA-04)_
 - [ ] **QUAL-05**: Every form uses `@tanstack/react-form` with zod schemas from `src/lib/schemas.ts`. _(audit QA-05)_
 - [ ] **QUAL-06**: Auth inputs have labels, the lightbox is an accessible dialog (role, focus trap, Escape to close), and photo actions can be reached by keyboard and are visible on focus, not just on hover. _(audit QA-06)_
@@ -155,20 +155,20 @@ Deferred — tracked, not in this milestone.
 | DEPS-13 | Phase 46 | Complete |
 | DEPS-14 | Phase 46 | Complete |
 | DEPS-15 | Phase 46 | Complete |
-| DATA-01 | Phase 47 | Pending |
-| DATA-02 | Phase 47 | Pending |
-| DATA-03 | Phase 47 | Pending |
-| DATA-04 | Phase 47 | Pending |
-| DATA-05 | Phase 47 | Pending |
-| DATA-06 | Phase 47 | Pending |
-| DATA-07 | Phase 47 | Pending |
+| DATA-01 | Phase 47 | Complete |
+| DATA-02 | Phase 47 | Complete |
+| DATA-03 | Phase 47 | Complete |
+| DATA-04 | Phase 47 | Complete |
+| DATA-05 | Phase 47 | Complete |
+| DATA-06 | Phase 47 | Complete |
+| DATA-07 | Phase 47 | Complete |
 | DATA-08 | Phase 47 | Complete |
 | DATA-09 | Phase 47 | Complete |
-| QUAL-01 | Phase 48 | Pending |
-| QUAL-02 | Phase 48 | Pending |
-| QUAL-03 | Phase 48 | Pending |
-| DEPS-16 | Phase 48 | Pending |
-| DEPS-17 | Phase 48 | Pending |
+| QUAL-01 | Phase 48 | Complete |
+| QUAL-02 | Phase 48 | Complete |
+| QUAL-03 | Phase 48 | Complete |
+| DEPS-16 | Phase 48 | Complete |
+| DEPS-17 | Phase 48 | Complete |
 | QUAL-04 | Phase 49 | Pending |
 | QUAL-05 | Phase 49 | Pending |
 | QUAL-06 | Phase 49 | Pending |
@@ -181,3 +181,4 @@ Coverage: 61/61 mapped, no orphans.
 
 ---
 *Requirements defined: 2026-12-06*
+*Last updated: 2026-12-18 (DEPS-16 changed by owner decision: Renovate dropped, Phase 48 D-04/D-05)*

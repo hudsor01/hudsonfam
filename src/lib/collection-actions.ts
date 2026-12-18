@@ -316,8 +316,10 @@ export async function createCollection(input: {
   const title = parsed.data.title.trim();
   if (!title) return actionError("TITLE_REQUIRED");
   const description = parsed.data.description?.trim();
-  if (title.length > TEXT_LIMITS.title || (description?.length ?? 0) > TEXT_LIMITS.description) {
-    return actionError("FIELD_TOO_LONG");
+  // Separate codes so the form shows the error under the field that caused it.
+  if (title.length > TEXT_LIMITS.title) return actionError("FIELD_TOO_LONG");
+  if ((description?.length ?? 0) > TEXT_LIMITS.description) {
+    return actionError("DESCRIPTION_TOO_LONG");
   }
   // DATA-03: the slug is derived here, never supplied by the client. A surface
   // slug is a clear error; a collision silently becomes base-2, base-3, ...
@@ -368,11 +370,9 @@ export async function updateCollection(
   // A supplied title must survive trimming, matching createCollection.
   const title = data.title?.trim();
   if (data.title !== undefined && !title) return actionError("TITLE_REQUIRED");
-  if (
-    (title?.length ?? 0) > TEXT_LIMITS.title ||
-    (data.description?.trim().length ?? 0) > TEXT_LIMITS.description
-  ) {
-    return actionError("FIELD_TOO_LONG");
+  if ((title?.length ?? 0) > TEXT_LIMITS.title) return actionError("FIELD_TOO_LONG");
+  if ((data.description?.trim().length ?? 0) > TEXT_LIMITS.description) {
+    return actionError("DESCRIPTION_TOO_LONG");
   }
 
   const actor = actorFromSession(session);

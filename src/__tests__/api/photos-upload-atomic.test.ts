@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
+import { PUBLIC_PHOTOS_TAG } from '@/lib/cache-tags';
 
 const { getSessionMock, processImageMock, deleteImageFilesMock, revalidateTagMock, updateTagMock } =
   vi.hoisted(() => ({
@@ -261,7 +262,6 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
 });
 
 describe('POST /api/photos public cache invalidation (DATA-08)', () => {
-  const PUBLIC_PHOTOS_TAG = 'public-photos';
   let errorSpy: ReturnType<typeof vi.spyOn>;
 
   function rawRequest(bytes: Uint8Array<ArrayBuffer>, collectionId?: string): NextRequest {

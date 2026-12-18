@@ -257,8 +257,8 @@
 - [x] **Phase 44: HTTP Hardening & Exposure** - Security headers + CSP report-only, photo cache/published fixes, recipe-source photos off public/, indexing policy, owner-only page checks, server-only guards, env validation (completed 2026-12-12)
 - [x] **Phase 45: Account Lifecycle & Email** - Password reset, email verification, verified-only owner promotion, account linking (completed 2026-12-13)
 - [x] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed (completed 2026-12-14, PR #36)
-- [ ] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + recovery runbook, canonical host, caching, script cleanup
-- [ ] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Renovate, bun audit gate and final zero-reachable-high audit
+- [x] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + recovery runbook, canonical host, caching, script cleanup (completed 2026-12-18)
+- [x] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Dependabot alerts + daily/PR bun audit gate (Renovate dropped by owner decision 2026-12-18) and final zero-reachable-high audit (completed 2026-12-18)
 - [ ] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync
 
 ### Phase Details
@@ -651,11 +651,11 @@ Plans:
 
 **Wave 20** *(blocked on Wave 19 completion)*
 
-- [ ] 47-20-PLAN.md — Single phase PR on owner go, CI green, owner merges
+- [x] 47-20-PLAN.md — Single phase PR on owner go, CI green, owner merges
 
 **Wave 21** *(blocked on Wave 20 completion)*
 
-- [ ] 47-21-PLAN.md — Post-merge production checks, first cron run
+- [x] 47-21-PLAN.md — Post-merge production checks, first cron run
 **Owner decisions**: Canonical host apex vs www; whether to keep full-resolution originals (UPL-F1, deferred from Phase 43 D-01) informs soft-delete/trash design.
 **Notes**: Contains migrations (FKs, enums, surface-collection seed, soft-delete). Each is an owner-confirmed step, never auto-applied.
 **UI hint**: yes
@@ -670,11 +670,40 @@ Plans:
   1. Behavioral tests cover the image proxy, upload route, `requireRole`, auth hooks and recipe slug traversal guard, and tests asserting their own constants are removed
   2. CI blocks merges on `next build` or `prisma validate` failure and checkout does not persist credentials
   3. Test output has no `localStorage is not available` ExperimentalWarning, fixed at the cause
-  4. Renovate is installed with `security:only-security-updates`, 48h min age, a passing `renovate-config-validator` and an existing Dependency Dashboard issue
+  4. Security update signalling runs without a bot: Dependabot alerts are on with PRs off, the per-PR and daily `bun audit` gate is the early warning, and `renovate.json` is gone (Renovate dropped by owner decision 2026-12-18)
   5. CI fails on new high/critical advisories via a `bun audit` gate, and at close `bun audit` shows zero reachable high/critical advisories with residual risk (e.g. `effect` via `@prisma/config`) recorded in STATE.md
 
-**Plans**: TBD
-**Owner decisions**: Owner must install/grant the Renovate GitHub app (owner action).
+**Plans**: 7 plans, 7 waves (run one after another on the main tree)
+Plans:
+
+**Wave 1**
+
+- [x] 48-01-PLAN.md — `effect` 3.22.6 override clears GHSA-7589 (D-09); overrides policy in package-hygiene
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 48-02-PLAN.md — CI `prisma validate · build` hermetic job, persist-credentials false, `Audit` workflow (PR + daily + manual), Renovate removed, workflow-hygiene guard
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 48-03-PLAN.md — Recipe slug guard tests, image proxy/requireRole/upload top-ups (QUAL-01); localStorage warning regression check (QUAL-03)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [x] 48-04-PLAN.md — Memorial metadata/render, image orientation + single decode, sitemap priority tests replace prod-readiness scans
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [x] 48-05-PLAN.md — Homepage, /photos, grid/lightbox and footer render tests replace the Phase 38 and backlink scans
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [x] 48-06-PLAN.md — Dashboard page and noindex behaviour tests; production-bugs scans removed after a build-gate mutation proof; constant-copy guard
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [x] 48-07-PLAN.md — Final gate, DEPS-16 owner decision in REQUIREMENTS/ROADMAP/STATE, residual risk, owner checklist
+**Owner decisions**: Owner adds the required checks `prisma validate · build`, `audit` and `Vercel` to `main` branch protection after their first PR run, confirms the production `CRON_SECRET` is at least 32 characters before merge, and gives the push, PR and merge go (D-02, D-14). Renovate dropped by owner decision 2026-12-18 (D-04, D-05).
 
 ### Phase 49: Accessibility, Alt Text, Monitoring & Docs
 
@@ -703,6 +732,6 @@ Plans:
 | 44. HTTP Hardening & Exposure | 16/16 | Complete    | 2026-12-12 |
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
-| 47. Correctness & Data Integrity | 19/21 | In Progress|  |
-| 48. Tests, CI & Automation | 0/TBD | Not started | - |
+| 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
+| 48. Tests, CI & Automation | 7/7 | Complete   | 2026-12-18 |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |

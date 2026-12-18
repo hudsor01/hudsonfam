@@ -276,7 +276,10 @@ export async function deleteImageFiles(
     (e) => e.Code !== "NoSuchKey" && e.Code !== "NotFound"
   );
   if (realErrors.length) {
-    throw new Error(`DeleteObjects failed: ${JSON.stringify(realErrors)}`);
+    // Error codes only: callers log this message, and logs never carry R2
+    // object keys or provider messages (T-47-34).
+    const codes = [...new Set(realErrors.map((e) => e.Code ?? "Unknown"))].join(",");
+    throw new Error(`DeleteObjects failed for ${realErrors.length} object(s): ${codes}`);
   }
 }
 

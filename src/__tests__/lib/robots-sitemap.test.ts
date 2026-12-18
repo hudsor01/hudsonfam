@@ -69,6 +69,12 @@ describe('sitemap', () => {
     expect(urls.every((u) => u === WWW || u.startsWith(`${WWW}/`))).toBe(true);
   });
 
+  it('gives the memorial page priority 0.95', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([]);
+    const entry = (await sitemap()).find((e) => e.url === `${SITE_URL}/richard-hudson-sr`);
+    expect(entry?.priority).toBe(0.95);
+  });
+
   it('still returns static and recipe entries when the DB rejects', async () => {
     prismaMock.collection.findMany.mockRejectedValue(new Error('no db'));
     const urls = (await sitemap()).map((e) => e.url);

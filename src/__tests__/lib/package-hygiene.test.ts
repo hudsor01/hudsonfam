@@ -14,6 +14,7 @@ const pkg = JSON.parse(
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   resolutions?: Record<string, string>;
+  overrides?: Record<string, string>;
 };
 
 function atLeast(v: number[], min: number[]): boolean {
@@ -24,7 +25,7 @@ function atLeast(v: number[], min: number[]): boolean {
 }
 
 describe('package hygiene (DEPS-01)', () => {
-  // Policy, not a literal: Renovate security PRs may bump the pinned version.
+  // Policy, not a literal: a manual bump may raise the pinned version.
   it('declares an exact bun packageManager (bun >= 1.4.5)', () => {
     const m = /^bun@(\d+)\.(\d+)\.(\d+)$/.exec(pkg.packageManager ?? '');
     expect(m).not.toBeNull();
@@ -40,11 +41,40 @@ describe('package hygiene (DEPS-01)', () => {
   });
 });
 
-// DEPS-04: the temporary kysely pin was removed with Better Auth 1.7.29
-// (DEPS-03, 42-09). No override may force a version onto the dependency graph.
-describe('resolutions policy (DEPS-04)', () => {
+// DEPS-04: the kysely pin was removed with Better Auth 1.7.29 (DEPS-03, 42-09),
+// so there is no `resolutions` key. The only allowed override is `effect`
+// (Phase 48 D-09): @prisma/config 7.10.1 pins effect 3.20.0 exactly
+// (GHSA-7589-6fvf-x4pw, patched in 3.22.1). Remove the override when
+// @prisma/config ships effect >= 3.22.1.
+describe('resolutions and overrides policy (DEPS-04, D-09)', () => {
   it('has no resolutions key', () => {
     expect(pkg.resolutions).toBeUndefined();
+  });
+
+  // Policy, not a literal: the test still passes after the override is deleted.
+  it('overrides only effect, pinned exactly to a patched 3.x (D-09)', () => {
+    for (const key of Object.keys(pkg.overrides ?? {})) {
+      expect(key).toBe('effect');
+    }
+    const v = pkg.overrides?.effect;
+    if (v !== undefined) {
+      const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v);
+      expect(m).not.toBeNull();
+      const parts = m!.slice(1).map(Number);
+      expect(parts[0]).toBe(3);
+      expect(atLeast(parts, [3, 22, 1])).toBe(true);
+    }
+  });
+
+  it('resolves effect to a patched version in bun.lock (IN-03)', () => {
+    const lock = fs.readFileSync(path.resolve(ROOT, 'bun.lock'), 'utf8');
+    const resolved = [...lock.matchAll(/"effect@(\d+)\.(\d+)\.(\d+)"/g)].map((m) =>
+      m.slice(1).map(Number),
+    );
+    expect(resolved.length).toBeGreaterThan(0);
+    for (const v of resolved) {
+      expect(atLeast(v, [3, 22, 1]), `bun.lock resolves effect@${v.join('.')}`).toBe(true);
+    }
   });
 
   it('declares postcss as an exact direct dependency (>= 8.5.34)', () => {
@@ -70,7 +100,7 @@ describe('unused dependencies removed (DEPS-15)', () => {
     }
   });
 
-  // Policy, not a literal: Renovate may bump the major or pin exactly.
+  // Policy, not a literal: a manual bump may raise the major or pin exactly.
   it('declares dotenv (>= 17) as a devDependency', () => {
     const m = /^[\^~]?(\d+)\.(\d+)\.(\d+)$/.exec(pkg.devDependencies?.dotenv ?? '');
     expect(m).not.toBeNull();

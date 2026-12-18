@@ -142,9 +142,11 @@ describe('image utilities (R2-backed)', () => {
       expect(result.height).toBe(2400);
     });
 
-    it('bakes EXIF orientation 6 into pixels (3000x1500 -> 1200x2400)', async () => {
+    it('bakes EXIF orientation 6 into pixels on all three outputs (3000x1500 -> 1200x2400 / 1200x2400 / 800x1600)', async () => {
       await processImage(jpegOrient6, 'photo-123', 'album-1');
       expect(await dims(O)).toMatchObject({ width: 1200, height: 2400 });
+      expect(await dims(M)).toMatchObject({ width: 1200, height: 2400 });
+      expect(await dims(T)).toMatchObject({ width: 800, height: 1600 });
     });
 
     it('caps decode at the 2400x2400 client maximum (WR-04)', () => {
@@ -245,6 +247,13 @@ describe('image utilities (R2-backed)', () => {
   });
 
   describe('buildThumbnail', () => {
+    it('auto-orients a stored source with EXIF orientation 6', async () => {
+      const out = await buildThumbnail(jpegOrient6);
+      const m = await sharp(out).metadata();
+      expect(m.format).toBe('webp');
+      expect(m).toMatchObject({ width: 800, height: 1600 });
+    });
+
     it('800 wide for landscape 2400x1800', async () => {
       const src = await sharp({ create: { width: 2400, height: 1800, channels: 3, background: BG } }).webp().toBuffer();
       const out = await buildThumbnail(src);
@@ -334,6 +343,23 @@ describe('image utilities (R2-backed)', () => {
         deleteImageFiles('photo-123', 'originals/album-1/photo-123.webp')
       ).rejects.toThrow(/DeleteObjects failed/);
     });
+
+    // T-47-34: the message is logged by callers, so it carries codes only.
+    it('error message has codes only: no object keys or provider messages', async () => {
+      mockSend.mockResolvedValue({
+        Errors: [
+          { Key: 'originals/album-1/photo-123.webp', Code: 'AccessDenied', Message: 'nope' },
+          { Key: 'derived/photo-123-thumbnail.webp', Code: 'AccessDenied', Message: 'nope' },
+        ],
+      });
+
+      const err = await deleteImageFiles('photo-123', 'originals/album-1/photo-123.webp').catch(
+        (e: Error) => e
+      );
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toBe('DeleteObjects failed for 2 object(s): AccessDenied');
+      expect((err as Error).message).not.toMatch(/photo-123|originals\/|derived\/|nope/);
+    });
   });
 
   describe('normalizeR2Endpoint', () => {
@@ -398,8 +424,16 @@ describe('image utilities (R2-backed)', () => {
       } else {
         process.env.R2_BUCKET = originalR2Bucket;
       }
-      process.env.R2_ACCESS_KEY_ID = originalR2AccessKey ?? '';
-      process.env.R2_SECRET_ACCESS_KEY = originalR2SecretKey ?? '';
+      if (originalR2AccessKey === undefined) {
+        delete process.env.R2_ACCESS_KEY_ID;
+      } else {
+        process.env.R2_ACCESS_KEY_ID = originalR2AccessKey;
+      }
+      if (originalR2SecretKey === undefined) {
+        delete process.env.R2_SECRET_ACCESS_KEY;
+      } else {
+        process.env.R2_SECRET_ACCESS_KEY = originalR2SecretKey;
+      }
     });
 
     it('strips trailing /<bucket> from R2_ENDPOINT when present', async () => {
