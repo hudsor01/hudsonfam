@@ -236,3 +236,33 @@ describe('dashboard Photos page Trash entry point (DATA-06, D-08)', () => {
     expect(screen.queryByRole('link', { name: 'Open Trash' })).toBeNull();
   });
 });
+
+// Phase 39 replacement (QUAL-01, D-10): the Featured entry point and the image label.
+describe('dashboard Photos page Featured link and photo labels', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calls.length = 0;
+  });
+
+  it('links Manage Featured to /dashboard/photos/featured', async () => {
+    setup(1);
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Manage Featured' })).toHaveAttribute(
+      'href',
+      '/dashboard/photos/featured',
+    );
+  });
+
+  it('labels an untitled photo "Photo" and never renders an "Untitled" label', async () => {
+    mockRequireRole.mockResolvedValue({ user: { id: 'owner-1', role: 'owner' }, session: { id: 's-1' } });
+    prismaMock.photo.count.mockResolvedValue(1);
+    prismaMock.photo.findMany.mockResolvedValue([
+      { id: 'p-0', title: null, uploadedById: 'owner-1', collections: [] },
+    ]);
+    prismaMock.collection.findMany.mockResolvedValue([]);
+    await renderPage();
+    expect(screen.getByRole('img', { name: 'Photo' })).toBeInTheDocument();
+    expect(screen.queryByText(/Untitled/)).toBeNull();
+    expect(document.body.innerHTML).not.toContain('Untitled');
+  });
+});

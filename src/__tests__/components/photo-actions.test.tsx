@@ -119,6 +119,16 @@ describe('PhotoActions', () => {
     expect(document.body.textContent).not.toContain('(Memorial)');
   });
 
+  it('has no publish control in the owner menu (publish toggle removed)', async () => {
+    renderOwner();
+    await openCollectionsSubMenu();
+    const items = await screen.findAllByRole('menuitemcheckbox');
+    expect(items.length).toBeGreaterThan(0);
+    // the only checkbox items are collection memberships, never a publish toggle
+    expect(items.map((el) => el.textContent?.trim())).toEqual(['Memorial', 'Featured', 'Album A']);
+    expect(document.body.textContent).not.toMatch(/publish/i);
+  });
+
   it("shows only View Full Size to a member on someone else's photo", async () => {
     render(
       <PhotoActions
