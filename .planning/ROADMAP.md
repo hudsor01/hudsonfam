@@ -750,7 +750,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 49-14-PLAN.md — Dead code removal with analyzer proof (QUAL-07)
+- [x] 49-14-PLAN.md — Dead code removal with analyzer proof (QUAL-07)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 13/23 | In Progress|  |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 14/23 | In Progress|  |
