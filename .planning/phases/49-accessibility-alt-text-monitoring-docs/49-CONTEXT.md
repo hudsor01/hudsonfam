@@ -71,6 +71,9 @@ Finish v7.0 with UI consistency and accessibility, meaningful alt text on every 
   4. the first live run, which is the backfill. Before it, check memory headroom (about 40-45 GB peak with the 8081 job; no other large model resident) and record the real numbers;
   5. the launchd install.
 
+### Memorial captions (orchestrator decision 2026-12-18, after plan check)
+- **D-19:** The memorial shows only memorial-specific captions: the memorial reader returns the memorial's own `CollectionPhoto.caption` and no longer falls back to `Photo.caption`. Photo captions are dashboard-only, so the UI-SPEC caption helper "Only shown in the dashboard." is true and stays verbatim. The memorial OG and twitter image alt uses the photo's reviewed or suggested alt text (the same `{ id, alt }` value public pages get), falling back to "In loving memory of Richard Hudson Sr."; it never uses a caption. Live data on 2026-12-18 has 0 photos with a `caption`, so nothing visible changes. This supersedes the D-17 remark that the memorial page renders `caption` publicly; `captionSuggestion` stays separate from `caption` regardless. Planned in 49-10 Task 3 (T-49-47 mitigated).
+
 ### Claude's Discretion
 - Lightbox: rebuild it on the installed shadcn/Radix `dialog.tsx` (role, focus trap, Escape, focus return), keeping current navigation and the id-only props.
 - Photo actions: visible on `:focus-visible` and `:focus-within`, not hover-only, and reachable by Tab.

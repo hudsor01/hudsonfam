@@ -721,7 +721,7 @@ Plans:
 **Plans**: 23 plans
 
 Plans:
-- [ ] 49-01-PLAN.md — Theme token mirror for favicon and placeholder SVG; sonner light-theme pin (QUAL-04)
+- [ ] 49-01-PLAN.md — Theme token mirror for favicon and placeholder SVG plus shrunk color allowlist; sonner.tsx already compliant, regression test only (QUAL-04)
 - [ ] 49-02-PLAN.md — Photo alt-text columns and additive migration, unapplied (QUAL-09, D-17)
 - [ ] 49-03-PLAN.md — Alt-text constants/copy, D-08 prompt and parser, loopback mlx-vlm lifecycle (QUAL-09)
 - [ ] 49-04-PLAN.md — Auth schemas; login and forgot on TanStack Form with labels; success alert AA (QUAL-05/06)
@@ -730,7 +730,7 @@ Plans:
 - [ ] 49-07-PLAN.md — Signup and reset migrated; ban/invite labels; forms guard (QUAL-05/06)
 - [ ] 49-08-PLAN.md — Alt-text worker core over injected IO (QUAL-09)
 - [ ] 49-09-PLAN.md — Review state model, review schema, review/retry/queue actions (QUAL-09)
-- [ ] 49-10-PLAN.md — Public alt from altText; accessible Radix lightbox (QUAL-06/09)
+- [ ] 49-10-PLAN.md — Public alt from altText; accessible Radix lightbox; memorial drops the Photo.caption fallback, OG alt from alt text (QUAL-06/09, D-19)
 - [ ] 49-11-PLAN.md — Worker script, launchd plist renderer, addendum guardrails (QUAL-09)
 - [ ] 49-12-PLAN.md — Alt-text review badge and dialog (QUAL-09)
 - [ ] 49-13-PLAN.md — Photos dashboard filter, counts, badges, Queue missing (QUAL-09)
@@ -738,8 +738,8 @@ Plans:
 - [ ] 49-15-PLAN.md — Docs match code; D-13 residual; docs-sync guard (QUAL-08)
 - [ ] 49-16-PLAN.md — Final gate, gate 1: production migration on owner go
 - [ ] 49-17-PLAN.md — Gate 2: mlx-vlm 0.8.5 install on owner go
-- [ ] 49-18-PLAN.md — Push and PR on owner go; all checks green
-- [ ] 49-19-PLAN.md — Merge on owner go; production verified
+- [ ] 49-18-PLAN.md — Push the branch and open one PR on one owner go naming both; all checks green
+- [ ] 49-19-PLAN.md — Push the 49-18 summary commit and merge on one owner go naming both; production verified
 - [ ] 49-20-PLAN.md — First hydration dispatch on owner go
 - [ ] 49-21-PLAN.md — Gate 3: worker clone on owner go
 - [ ] 49-22-PLAN.md — Gate 4: first live backfill with measurements
