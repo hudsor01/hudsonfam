@@ -1,13 +1,11 @@
 import { ImageResponse } from "next/og";
+import { PRIMARY, PRIMARY_FOREGROUND } from "@/lib/theme-tokens";
 
 export const size = { width: 32, height: 32 };
 export const contentType = "image/png";
 
-// Favicon mirrors the in-app logo tile (terracotta tile, light "H"). next/og
-// (Satori) cannot resolve CSS variables, so these hex values are copied from
-// globals.css :root and must be kept in sync: --primary, --primary-foreground.
-const PRIMARY = "#c0673f";
-const PRIMARY_FOREGROUND = "#fffdf8";
+// Favicon mirrors the in-app logo tile (terracotta tile, light "H"). Satori
+// cannot resolve CSS variables, so the tile colors come from the pinned token mirror.
 
 export default function Icon() {
   return new ImageResponse(

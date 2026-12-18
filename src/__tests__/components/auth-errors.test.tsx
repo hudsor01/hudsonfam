@@ -103,15 +103,15 @@ function fillAndSubmit(fields: Record<string, string>, submitName: string) {
 
 describe('LoginPage', () => {
 
-  it('empty fields: inline themed errors, no browser bubble, no request', () => {
+  it('empty fields: inline themed errors, no browser bubble, no request', async () => {
     renderLogin();
     const form = screen.getByRole('button', { name: 'Sign In' }).closest('form');
     expect(form).toHaveAttribute('novalidate');
     fillAndSubmit({}, 'Sign In');
-    expect(screen.getByText(AUTH_COPY.emailRequired)).toBeInTheDocument();
+    expect(await screen.findByText(AUTH_COPY.emailRequired)).toBeInTheDocument();
     expect(screen.getByText(AUTH_COPY.passwordRequired)).toBeInTheDocument();
-    expect(screen.getByPlaceholderText('Email')).toHaveFocus();
-    expect(screen.getByPlaceholderText('Password')).toHaveAttribute('aria-describedby', 'password-error');
+    await waitFor(() => expect(screen.getByPlaceholderText('Email')).toHaveFocus());
+    expect(screen.getByPlaceholderText('Password')).toHaveAttribute('aria-describedby', 'login-password-error');
     expect(authMocks.signInEmail).not.toHaveBeenCalled();
   });
   it('renders the invite-only alert for ?error=INVITE_REQUIRED', () => {

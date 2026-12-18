@@ -135,6 +135,20 @@ describe('MemberActions', () => {
   });
 });
 
+describe('MemberActions ban reason', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('labels the ban reason input', async () => {
+    renderMember();
+    fireEvent.click(screen.getByRole('button', { name: 'Ban' }));
+    const input = await screen.findByLabelText('Reason (optional)');
+    expect(input).toHaveAttribute('id', 'ban-reason');
+    expect(input).toHaveAttribute('placeholder', 'Why is this user being banned?');
+  });
+});
+
 describe('InviteForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -147,6 +161,15 @@ describe('InviteForm', () => {
   function typeEmail(value: string) {
     fireEvent.change(screen.getByLabelText('Email'), { target: { value } });
   }
+
+  it('keeps the visible Email label tied to the input and the help text', () => {
+    render(<InviteForm />);
+    const input = screen.getByLabelText('Email');
+    expect(input).toHaveAttribute('id', 'invite-email');
+    expect(input.getAttribute('aria-describedby')).toContain('invite-email-help');
+    const label = document.querySelector('label[for="invite-email"]');
+    expect(label).toHaveClass('text-sm', 'font-medium');
+  });
 
   it('renders a required Email field, member helper, no role choice, and a disabled submit', () => {
     render(<InviteForm />);

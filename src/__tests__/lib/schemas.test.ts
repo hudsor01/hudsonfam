@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
+  EMAIL_PATTERN,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  forgotFormSchema,
+  loginFormSchema,
+  resetFormSchema,
+  signupFormSchema,
+  altTextReviewFormSchema,
+  altTextReviewSchema,
   collectionFormSchema,
   inviteFormSchema,
   inviteTokenSchema,
@@ -8,9 +17,9 @@ import {
   menuSlugsSchema,
   photoIdListSchema,
   photoLayoutSchema,
-  publishedFlagSchema,
   uploadTextFieldsSchema,
 } from '@/lib/schemas';
+import { ALT_COPY } from '@/lib/alt-text-config';
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from '@/lib/action-result';
 
 const NULL_FIELDS = { collectionId: null, published: null, title: null, caption: null, takenAt: null };
@@ -33,13 +42,11 @@ describe('server primitives', () => {
     expect(photoIdListSchema.safeParse(Array.from({ length: 2000 }, (_, i) => `id${i}`)).success).toBe(true);
   });
 
-  it('photoLayoutSchema and publishedFlagSchema', () => {
+  it('photoLayoutSchema', () => {
     for (const l of ['auto', 'wide', 'tall', 'feature']) {
       expect(photoLayoutSchema.safeParse(l).success).toBe(true);
     }
     expect(photoLayoutSchema.safeParse('huge').success).toBe(false);
-    expect(publishedFlagSchema.safeParse(true).success).toBe(true);
-    expect(publishedFlagSchema.safeParse('true').success).toBe(false);
   });
 
   it('uploadTextFieldsSchema', () => {
@@ -115,5 +122,92 @@ describe('memberRoleSchema', () => {
 
   it.each(['owner', '', 'superuser'])('rejects "%s"', (role) => {
     expect(memberRoleSchema.safeParse(role).success).toBe(false);
+  });
+});
+
+describe('auth form schemas (QUAL-05, 49-04)', () => {
+  const msgs = (r: { success: boolean; error?: { issues: { path: PropertyKey[]; message: string }[] } }, key: string) =>
+    r.error?.issues.filter((i) => i.path[0] === key).map((i) => i.message) ?? [];
+
+  it('exports the constants', () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(8);
+    expect(PASSWORD_MAX_LENGTH).toBe(128);
+    expect(EMAIL_PATTERN.test('a@b.co')).toBe(true);
+  });
+
+  it('login: empty yields exactly two issues', () => {
+    const r = loginFormSchema.safeParse({ email: '', password: '' });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues).toHaveLength(2);
+    expect(msgs(r, 'email')).toEqual(['Enter your email address.']);
+    expect(msgs(r, 'password')).toEqual(['Enter your password.']);
+  });
+
+  it('login: invalid email gives one message; trimmed email passes', () => {
+    const bad = loginFormSchema.safeParse({ email: 'nope', password: 'x' });
+    expect(msgs(bad, 'email')).toEqual(['Enter a valid email address.']);
+    expect(loginFormSchema.safeParse({ email: '  a@b.co  ', password: 'x' }).success).toBe(true);
+  });
+
+  it('signup rules', () => {
+    const ok = 'a'.repeat(8);
+    expect(msgs(signupFormSchema.safeParse({ name: '  ', password: ok }), 'name')).toEqual(['Enter your name.']);
+    expect(msgs(signupFormSchema.safeParse({ name: 'A', password: '' }), 'password')).toEqual(['Enter your password.']);
+    expect(msgs(signupFormSchema.safeParse({ name: 'A', password: 'short' }), 'password')).toEqual(['Use at least 8 characters.']);
+    expect(msgs(signupFormSchema.safeParse({ name: 'A', password: 'a'.repeat(129) }), 'password')).toEqual(['That password is too long.']);
+    expect(signupFormSchema.safeParse({ name: 'A', password: 'a'.repeat(8) }).success).toBe(true);
+    expect(signupFormSchema.safeParse({ name: 'A', password: 'a'.repeat(128) }).success).toBe(true);
+  });
+
+  it('forgot and reset', () => {
+    expect(msgs(forgotFormSchema.safeParse({ email: '' }), 'email')).toEqual(['Enter your email address.']);
+    expect(msgs(forgotFormSchema.safeParse({ email: 'x' }), 'email')).toEqual(['Enter a valid email address.']);
+    expect(msgs(resetFormSchema.safeParse({ password: 'short' }), 'password')).toEqual(['Use at least 8 characters.']);
+    expect(resetFormSchema.safeParse({ password: 'longenough' }).success).toBe(true);
+  });
+});
+
+describe('altTextReviewSchema (QUAL-09)', () => {
+  const ok = { photoId: 'p1', altText: '  a dog  ', caption: '' };
+
+  it('trims alt text and maps an empty caption to null', () => {
+    const r = altTextReviewSchema.safeParse(ok);
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data).toEqual({ photoId: 'p1', altText: 'a dog', caption: null });
+  });
+
+  it('keeps a trimmed caption', () => {
+    const r = altTextReviewSchema.safeParse({ ...ok, caption: ' Rex ' });
+    expect(r.success && r.data.caption).toBe('Rex');
+  });
+
+  it('rejects empty or whitespace alt text', () => {
+    for (const altText of ['', '   ']) {
+      const r = altTextReviewSchema.safeParse({ ...ok, altText });
+      expect(r.success).toBe(false);
+      if (!r.success) expect(r.error.issues[0].message).toBe(ALT_COPY.altRequired);
+    }
+  });
+
+  it('rejects alt text over the limit', () => {
+    const r = altTextReviewSchema.safeParse({ ...ok, altText: 'a'.repeat(301) });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0].message).toBe(ALT_COPY.altTooLong);
+  });
+
+  it('rejects a caption over the limit', () => {
+    const r = altTextReviewSchema.safeParse({ ...ok, caption: 'c'.repeat(201) });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0].message).toBe(ALT_COPY.captionTooLong);
+  });
+
+  it('requires a valid photo id', () => {
+    expect(altTextReviewSchema.safeParse({ ...ok, photoId: '' }).success).toBe(false);
+  });
+
+  it('the form schema has no photoId and keeps the caption as typed', () => {
+    const r = altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: '' });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.caption).toBe('');
   });
 });

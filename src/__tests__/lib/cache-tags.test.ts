@@ -64,6 +64,7 @@ const SOURCES = walk(join(root, 'src')).map((rel) => ({ rel, src: read(rel) }));
 
 const QUERIES = read('src/lib/photo-queries.ts');
 const COLLECTION_ACTIONS = read('src/lib/collection-actions.ts');
+const PHOTO_ALT_ACTIONS = read('src/lib/photo-alt-actions.ts');
 const DASHBOARD_ACTIONS = read('src/lib/dashboard-actions.ts');
 const TRASH_ACTIONS = read('src/lib/trash-actions.ts');
 const UPLOAD_ROUTE = read('src/app/api/photos/route.ts');
@@ -142,7 +143,6 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
     'removePhotoFromCollection',
     'reorderCollectionPhoto',
     'setPhotoLayout',
-    'setPhotoPublished',
     'createCollection',
     'updateCollection',
     'deleteCollection',
@@ -185,8 +185,8 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
     expect(body(CRON_ROUTE, 'GET')).toContain(`if (purged > 0) ${EXPIRE_NOW};`);
   });
 
-  it('the three action modules and both routes reference the shared constant', () => {
-    for (const src of [COLLECTION_ACTIONS, DASHBOARD_ACTIONS, TRASH_ACTIONS, UPLOAD_ROUTE, CRON_ROUTE]) {
+  it('the action modules and both routes reference the shared constant', () => {
+    for (const src of [COLLECTION_ACTIONS, DASHBOARD_ACTIONS, TRASH_ACTIONS, PHOTO_ALT_ACTIONS, UPLOAD_ROUTE, CRON_ROUTE]) {
       expect(src).toContain('import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";');
       expect(src).not.toContain('"public-photos"');
     }
@@ -199,6 +199,7 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
       'src/app/api/photos/route.ts',
       'src/lib/collection-actions.ts',
       'src/lib/dashboard-actions.ts',
+      'src/lib/photo-alt-actions.ts',
       'src/lib/trash-actions.ts',
       // The purge helper: invalidated by its only callers (below).
       'src/lib/trash.ts',

@@ -1,28 +1,32 @@
 # thehudsonfam.com
 
 ## What This Is
-Custom family website. Next.js 16 App Router with Tailwind CSS v4, shadcn/ui, Prisma v7, Better Auth, on managed cloud (Vercel + Neon + Cloudflare R2). The family content hub — Grandma Hudson's digitized 1,000-recipe collection with a full UX layer (search, checkboxes, print, breadcrumbs, build-your-own-menu), plus Photos, Events, and an In Memory page — under a global light/dark theme. **Blog and Family Updates were removed entirely in v5.0** (the site was consolidated to what it has real content for); the job-search pipeline was removed in v4.0; homelab monitoring is parked until the cluster returns.
+Custom family website. Next.js 16.5.1 App Router with Tailwind CSS v4.3.5, shadcn/ui, Prisma 7, Better Auth, on managed cloud (Vercel + Neon + Cloudflare R2). The family content hub — Grandma Hudson's digitized 1,000-recipe collection with a full UX layer (search, checkboxes, print, breadcrumbs, build-your-own-menu), plus Photos and an In Memory page — under a light-only theme (nav: Home · Recipes · Photos · In Memory). Photo alt text is drafted by a local alt-text worker and reviewed in the dashboard, and a daily hydration monitor watches production. **Blog and Family Updates were removed entirely in v5.0** (the site was consolidated to what it has real content for); the job-search pipeline was removed in v4.0; homelab monitoring is parked until the cluster returns.
 
 ## Core Value
 A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
 
 ## Tech Stack
-- Next.js 16.2 (App Router, Server Components)
-- Tailwind CSS v4.2 + shadcn/ui (41 components)
+- Next.js 16.5.1 (App Router, Server Components)
+- Tailwind CSS v4.3.5 + shadcn/ui (41 files in `src/components/ui`, incl. custom `section-header` and `sortable`), light-only theme
 - TypeScript
 - Prisma v7 + PostgreSQL on **Neon** (serverless, pooled + direct URLs)
 - Better Auth + Google OAuth + email/password — **Postgres-backed sessions (Redis removed in v4.0)**
 - TanStack Form + TanStack Table
 - sharp (image processing — WebP 2400px cap) → **Cloudflare R2 storage** (proxied via `/api/images`)
 - MDX (recipes content, file-based in `content/recipes/`)
-- Vitest + MSW
+- Vitest + MSW; Playwright (hydration monitor only)
+- Resend (REST, hosted templates) for verify/reset/invite mail
+- **Alt-text worker** — `bun run alt:generate` on the owner's Mac (mlx-vlm, launchd agent); drafts land in `altText` (public alt, AI suggestion until reviewed) and the dashboard review queue; caption suggestions stay dashboard-only until accepted
+- **Hydration monitor** — `.github/workflows/hydration.yml` (daily, Playwright against production; opens an issue on failure)
+- CI: `.github/workflows/{ci,audit,hydration}.yml` (scheduled workflows are disabled by GitHub after 60 days without repository activity)
 
 ## Architecture
 Single Next.js monolith with route groups:
-- `(public)` — public site (homepage, **recipes**, photos, events, In Memory/memorial; My Menu contextual)
+- `(public)` — public site (homepage, **recipes**, photos, In Memory/memorial; My Menu contextual)
 - `(auth)` — login, signup, forgot, reset, verify
 - `(dashboard)` — content management for family (photos, albums, events, members, memorial)
-- `(admin)` — homelab monitoring (owner only; **parked** until the cluster returns). Job-search pipeline **removed** in v4.0; Blog/Family Updates **removed** in v5.0.
+- No admin route group: homelab monitoring was deleted in Phase 30 (`/admin` 404s; FUTURE-02). Job-search pipeline **removed** in v4.0; Blog/Family Updates **removed** in v5.0.
 
 ## Deployment
 git push to `main` → Vercel builds + deploys → Cloudflare DNS routes `thehudsonfam.com` (apex 308→`www`) to Vercel.
@@ -33,7 +37,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 
 **Shipped:** **v6.0 Photo Management Overhaul — closed 2026-06-27.** Owner-curated photos: a 3×3 featured homepage grid driven by a `featured` surface collection (dashboard manager with live preview + drag + capped add-from-library), collections as the single organizing unit (a photo lives in ≤1 collection; everything else is "All Photos"), public /photos = collection cards + All Photos, no rendered filenames, and no publish step (every upload is public). 12/12 REQs across 4 phases (37–40). Shipped to production + gated live-DB setup (featured + 3 starter collections seeded, "Moving to Dallas" removed keeping its photos, all photos visible); verified live. _(Prior: v5.0 Site Consolidation — closed 2026-06-03, tag `v5.0`.)_
 
-**Current milestone:** v7.0 Security & Dependency Hardening (started 2026-12-06) — see below. Progress: Phase 41 (auth lockdown) complete 2026-12-08; Phase 42 (security deps + bun-only hygiene: next 16.5.0, sharp 0.35.6, better-auth 1.7.29, zod 4.6.7, prisma 7.10.1, postcss 8.5.34, vulnerable overrides removed, image optimizer off) complete 2026-12-10; Phase 43 (upload pipeline) complete; Phase 44 (HTTP hardening & exposure: security headers + Report-Only CSP, bounded/private photo caching, published-only public queries, robots/sitemap/noindex, per-page role checks, zod-validated actions + upload fields, server-only guards, boot env validation, DB rate limiting, stored Google tokens stripped) complete 2026-12-12 — SEC-02/03/04/06/07, AUTHZ-07/08 validated.
+**Current milestone:** v7.0 Security & Dependency Hardening (started 2026-12-06) — see below. Progress: Phase 41 (auth lockdown) complete 2026-12-08; Phase 42 (security deps + bun-only hygiene: next 16.5.0, sharp 0.35.6, better-auth 1.7.29, zod 4.6.7, prisma 7.10.1, postcss 8.5.34, vulnerable overrides removed, image optimizer off) complete 2026-12-10; Phase 43 (upload pipeline) complete; Phase 44 (HTTP hardening & exposure: security headers + Report-Only CSP, bounded/private photo caching, published-only public queries, robots/sitemap/noindex, per-page role checks, zod-validated actions + upload fields, server-only guards, boot env validation, DB rate limiting, stored Google tokens stripped) complete 2026-12-12 — SEC-02/03/04/06/07, AUTHZ-07/08 validated. Phases 45-48 complete (account lifecycle and email, remaining dependency targets, data integrity with soft-delete Trash and a 30-day purge cron, tests/CI/automation with a bun audit gate). Phase 49 (accessibility, alt text, monitoring, docs) in progress: keyboard-visible photo actions, reviewed alt text (alt-text worker plus dashboard review queue), hydration monitor, dead-code removal, docs sync.
 **Re-platform context:** K3s homelab offline indefinitely (flood; equipment in storage). Data is safe but disconnected — recoverable later via FUTURE-01.
 
 ## Last Milestone: v6.0 Photo Management Overhaul (shipped 2026-06-27)
@@ -59,9 +63,9 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 - v3.0: Freshness + Zod safeParse at DB boundary, empty-state/link-out polish, salary defensive render, HMAC-signed owner-triggered webhooks, generalized regenerate pattern. 23 REQs; 564/564 tests green.
 - v3.5: Migrated deploy from Forgejo+Woodpecker to GitHub Actions + GHCR + Flux; 13 CICD REQs. _(Pipeline retired in v4.0's cloud move.)_
 - Recipes digitization (superpowers track): 1,000 recipes typed from the 1924 Modern Priscilla Cook Book into `content/recipes/`, categorized in book order, text-only, public.
-- **v4.0 (2026-06-02):** Cloud re-platform (Vercel + Neon + Cloudflare R2; Redis dropped) · job-search + homelab admin deleted · recipes UX layer · global light/dark theme · 21/21 REQs, audit PASSED.
-- **v5.0 (2026-06-03):** Blog + Family Updates pruned end-to-end (routes, MDX, `BlogPost`/`FamilyUpdate` models + migration, dashboard CRUD, redirects, prune-guard test) · recipes-first homepage · R2 photo pipeline fixed (album-less auth-gate D-01 data fix + `R2_ENDPOINT` normalization) · navbar/footer rebuilt to surviving IA (Home · Recipes · Photos · Events · In Memory) with active-route + a11y · quality gate (lint 0, 233 tests, build 1036 pages). 24/24 REQs (PRUNE/HOME/PHOTO/NAV/FOOT/DASH/QUAL). Shipped + verified live.
-- **v6.0 (2026-06-27):** Photo Management Overhaul — `featured` surface collection drives a 3×3 homepage grid curated from a dashboard manager (live preview + drag + max-9 add-from-library); collections are the single organizing unit (album-exclusive membership, "All Photos" = uncollected); public /photos = collection cards + All Photos; no rendered filenames; no publish step (all uploads public). 3 starter collections seeded, "Moving to Dallas" removed (photos kept). 12/12 REQs (FEAT/COLL/PHOTOS/VIS) across phases 37–40. Shipped + verified live. _(Note: the Events feature and the light/dark theme switcher were also removed in standalone work between v5.0 and v6.0; nav is now Home · Recipes · Photos · In Memory, light-only.)_
+- **v4.0 (2026-06-02):** Cloud re-platform (Vercel + Neon + Cloudflare R2; Redis dropped) · job-search + homelab admin deleted · recipes UX layer · global theme (light-only since v5.0) · 21/21 REQs, audit PASSED.
+- **v5.0 (2026-06-03):** Blog + Family Updates pruned end-to-end (routes, MDX, `BlogPost`/`FamilyUpdate` models + migration, dashboard CRUD, redirects, prune-guard test) · recipes-first homepage · R2 photo pipeline fixed (album-less auth-gate D-01 data fix + `R2_ENDPOINT` normalization) · navbar/footer rebuilt to surviving IA (Home, Recipes, Photos, Events, In Memory at the time; Events was removed later) with active-route + a11y · quality gate (lint 0, 233 tests, build 1036 pages). 24/24 REQs (PRUNE/HOME/PHOTO/NAV/FOOT/DASH/QUAL). Shipped + verified live.
+- **v6.0 (2026-06-27):** Photo Management Overhaul — `featured` surface collection drives a 3×3 homepage grid curated from a dashboard manager (live preview + drag + max-9 add-from-library); collections are the single organizing unit (album-exclusive membership, "All Photos" = uncollected); public /photos = collection cards + All Photos; no rendered filenames; no publish step (all uploads public). 3 starter collections seeded, "Moving to Dallas" removed (photos kept). 12/12 REQs (FEAT/COLL/PHOTOS/VIS) across phases 37–40. Shipped + verified live. _(Note: the Events feature and the theme switcher were also removed in standalone work between v5.0 and v6.0; nav is now Home · Recipes · Photos · In Memory, light-only.)_
 
 ## Current Milestone: v7.0 Security & Dependency Hardening
 
@@ -86,7 +90,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 - **FUTURE-04:** Recipe full-text search across ingredients/steps (search is name-only).
 
 **Tech debt / deferred (from v5.0 close):**
-- 6 pre-existing `tsc --noEmit` errors in `nav-footer.test.ts` (`next build` doesn't typecheck tests, so no gate catches them) — consider adding a `typecheck` gate.
+- (resolved) the old `tsc --noEmit` errors in test files are gone; `bun run typecheck` is clean and runs as a CI gate.
 - Original NAS-era seed photo `d9c2e950…` was deleted (D-01); re-add via FUTURE-01 when the NAS data returns.
 
 **Canonical refs:** `.planning/ROADMAP.md`, `.planning/milestones/v5.0-*.md`, `.planning/MILESTONES.md`, CLAUDE.md.
@@ -102,7 +106,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 - **(v4.0)** Job-search pipeline removed; homelab monitoring parked until cluster returns
 - **(v4.0)** Recipes are file-based MDX in `content/recipes/`, text-only, public — no DB, no login
 - **(v5.0)** YAGNI — removed Blog + Family Updates entirely rather than maintain empty surfaces; a permanent prune-guard test prevents re-introduction
-- **(v5.0)** Surviving public IA: Home · Recipes · Photos · Events · In Memory (My Menu stays contextual, not top-level nav)
+- **(v5.0)** Surviving public IA: Home · Recipes · Photos · In Memory (My Menu stays contextual, not top-level nav). Events was dropped before v6.0
 - **(v5.0)** Album-less photos are intentionally private (auth-gated); the photo-render fix assigns photos to albums rather than weakening the gate
 - **(v5.0)** `R2_ENDPOINT` is the account host only; `getR2Client` strips a trailing `/<bucket>` at runtime as a defensive guard
 - useMemo for derived state, not useEffect prop-to-state sync
@@ -133,4 +137,4 @@ This document evolves at phase transitions and milestone boundaries.
 3. Audit Out of Scope — reasons still valid?
 4. Update Context with current state
 
-Last updated: 2026-12-12 — Phase 44 complete (SEC-02/03/04/06/07, AUTHZ-07/08 validated)
+Last updated: 2026-12-18 — Phase 49 docs sync (QUAL-08); v7.0 phases 41-48 complete, Phase 49 in progress

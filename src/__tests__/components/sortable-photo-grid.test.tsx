@@ -156,3 +156,18 @@ describe('SortablePhotoGrid server re-sync (DATA-01, UI-SPEC Surface 4)', () => 
     expect(screen.getAllByRole('combobox')[0].textContent).toBe('Feature');
   });
 });
+
+// QUAL-06: handle and remove controls are visible on keyboard focus and touch.
+describe('SortablePhotoGrid control visibility (QUAL-06)', () => {
+  it('shows the drag handle and remove button on group focus and touch, not only hover', () => {
+    render(<SortablePhotoGrid collectionId="c1" items={items} />);
+    const remove = screen.getAllByRole('button', { name: 'Remove photo' })[0];
+    expect(remove.className).toContain('group-hover:opacity-100');
+    expect(remove.className).toContain('group-focus-within:opacity-100');
+    expect(remove.className).toContain('[@media(hover:none)]:opacity-100');
+    const handle = screen.getAllByText('Drag to reorder')[0].parentElement as HTMLElement;
+    expect(handle.className).toContain('group-hover:opacity-100');
+    expect(handle.className).toContain('group-focus-within:opacity-100');
+    expect(handle.className).toContain('[@media(hover:none)]:opacity-100');
+  });
+});

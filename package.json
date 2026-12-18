@@ -13,6 +13,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
+    "alt:generate": "bun run scripts/alt-text-worker.ts",
+    "alt:plist": "bun run scripts/render-alt-worker-plist.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:roundtrip": "bun run scripts/round-trip-verify.ts"
@@ -59,6 +61,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
+    "@types/mdx": "2.0.14",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "19.3.3",
@@ -69,6 +72,7 @@
     "eslint-config-next": "16.5.1",
     "happy-dom": "^21.0.4",
     "msw": "^3.0.10",
+    "playwright": "1.66.0",
     "prisma": "^7.10.1",
     "typescript": "^6.0.3",
     "vitest": "5.1.2"

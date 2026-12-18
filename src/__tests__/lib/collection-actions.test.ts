@@ -48,7 +48,6 @@ import {
   removePhotoFromCollection,
   reorderCollectionPhoto,
   setPhotoLayout,
-  setPhotoPublished,
   createCollection,
   updateCollection,
   deleteCollection,
@@ -636,54 +635,6 @@ describe('setPhotoLayout', () => {
   });
 });
 
-describe('setPhotoPublished', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockRequireRole.mockResolvedValue(fakeSession);
-    prismaMock.photo.updateMany.mockResolvedValue({ count: 1 });
-  });
-
-  it('sets published: false on a photo that is not in the Trash', async () => {
-    expect(await setPhotoPublished('p1', false)).toEqual({ ok: true });
-
-    expect(prismaMock.photo.updateMany).toHaveBeenCalledWith({
-      where: { id: 'p1', deletedAt: null },
-      data: { published: false },
-    });
-    expect(prismaMock.photo.update).not.toHaveBeenCalled();
-  });
-
-  it('sets published: true', async () => {
-    await setPhotoPublished('p1', true);
-
-    expect(prismaMock.photo.updateMany).toHaveBeenCalledWith({
-      where: { id: 'p1', deletedAt: null },
-      data: { published: true },
-    });
-  });
-
-  it('returns NOT_FOUND for a trashed or missing photo (no row matched) without revalidating', async () => {
-    prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
-
-    expect(await setPhotoPublished('p1', true)).toEqual(NOT_FOUND);
-    expect(mockRevalidatePath).not.toHaveBeenCalled();
-  });
-
-  it('revalidates surfaces', async () => {
-    await setPhotoPublished('p1', false);
-
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/photos');
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/photos');
-  });
-
-  it('requires role', async () => {
-    mockRequireRole.mockRejectedValue(new Error('Forbidden'));
-
-    await expect(setPhotoPublished('p1', true)).rejects.toThrow('Forbidden');
-    expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-  });
-});
-
 describe('createCollection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1178,75 +1129,6 @@ describe('reorderCollectionPhoto — surface, ownership, and membership rules', 
   });
 });
 
-describe('setPhotoPublished — photo ownership rules', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    prismaMock.photo.updateMany.mockResolvedValue({ count: 1 });
-  });
-
-  it('member on own photo succeeds', async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.photo.findUnique.mockResolvedValue(livePhoto('member-1'));
-
-    expect(await setPhotoPublished('p1', false)).toEqual({ ok: true });
-    expect(prismaMock.photo.findUnique).toHaveBeenCalledWith({
-      where: { id: 'p1' },
-      select: { uploadedById: true, deletedAt: true },
-    });
-    expect(prismaMock.photo.updateMany).toHaveBeenCalledTimes(1);
-  });
-
-  it("member on other's photo gets PERMISSION_DENIED with no update", async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.photo.findUnique.mockResolvedValue(livePhoto('someone-else'));
-
-    expect(await setPhotoPublished('p1', true)).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('missing photo for a member returns NOT_FOUND', async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.photo.findUnique.mockResolvedValue(null);
-
-    expect(await setPhotoPublished('missing', true)).toEqual(NOT_FOUND);
-    expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('D-06: a member on their own trashed photo gets NOT_FOUND with no update', async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.photo.findUnique.mockResolvedValue(trashedPhoto('member-1'));
-
-    expect(await setPhotoPublished('p1', false)).toEqual(NOT_FOUND);
-    expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['admin', adminSession],
-    ['owner', fakeSession],
-  ])('%s succeeds without a photo lookup', async (_label, session) => {
-    mockRequireRole.mockResolvedValue(session);
-
-    expect(await setPhotoPublished('p1', true)).toEqual({ ok: true });
-    expect(prismaMock.photo.findUnique).not.toHaveBeenCalled();
-    expect(prismaMock.photo.updateMany).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ['admin', adminSession],
-    ['owner', fakeSession],
-  ])('D-06: %s on a trashed photo gets NOT_FOUND (the guarded update matches nothing)', async (_label, session) => {
-    mockRequireRole.mockResolvedValue(session);
-    prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
-
-    expect(await setPhotoPublished('p1', true)).toEqual(NOT_FOUND);
-    expect(prismaMock.photo.updateMany).toHaveBeenCalledWith({
-      where: { id: 'p1', deletedAt: null },
-      data: { published: true },
-    });
-    expect(mockRevalidatePath).not.toHaveBeenCalled();
-  });
-});
-
 describe('createCollection — records the creator (D-08)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1484,12 +1366,6 @@ describe('AUTHZ-07 input validation (requireRole first, no prisma on bad shape)'
     expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
   });
 
-  it('setPhotoPublished rejects bad id and non-boolean flag', async () => {
-    expect(await setPhotoPublished(1 as unknown as string, true)).toEqual(INVALID_INPUT);
-    expect(await setPhotoPublished('p1', 'true' as unknown as boolean)).toEqual(INVALID_INPUT);
-    expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-  });
-
   it('createCollection rejects ill-typed input', async () => {
     expect(await createCollection({ title: 5 } as unknown as { title: string })).toEqual(INVALID_INPUT);
     expect(await createCollection(null as unknown as { title: string })).toEqual(INVALID_INPUT);
@@ -1555,16 +1431,6 @@ describe('AUTHZ-07 typed Prisma errors', () => {
   it('setPhotoLayout: P2025 -> NOT_FOUND', async () => {
     prismaMock.collectionPhoto.update.mockRejectedValue(prismaErr('P2025'));
     expect(await setPhotoLayout('c1', 'p1', 'wide')).toEqual(NOT_FOUND);
-  });
-
-  it('setPhotoPublished: no matching row -> NOT_FOUND', async () => {
-    prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
-    expect(await setPhotoPublished('p1', true)).toEqual(NOT_FOUND);
-  });
-
-  it('setPhotoPublished rethrows unexpected errors', async () => {
-    prismaMock.photo.updateMany.mockRejectedValue(prismaErr('P1001'));
-    await expect(setPhotoPublished('p1', true)).rejects.toThrow('P1001');
   });
 
   it('deleteCollection: P2025 -> NOT_FOUND', async () => {
@@ -1805,18 +1671,6 @@ describe('public photo cache invalidation (DATA-08)', () => {
       succeed: () => setPhotoLayout('col1', 'p1', 'feature'),
       fail: () => setPhotoLayout('col1', 'p1', 'bogus'),
       failure: INVALID_INPUT,
-    },
-    {
-      name: 'setPhotoPublished',
-      arrange: () => {
-        prismaMock.photo.updateMany.mockResolvedValue({ count: 1 });
-      },
-      succeed: () => setPhotoPublished('p1', false),
-      fail: () => {
-        prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
-        return setPhotoPublished('p1', false);
-      },
-      failure: NOT_FOUND,
     },
     {
       name: 'createCollection',

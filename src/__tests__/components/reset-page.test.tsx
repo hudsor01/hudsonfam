@@ -160,23 +160,52 @@ describe('ResetPage', () => {
     expect(authMocks.resetPassword).toHaveBeenCalledWith({ newPassword: 'newpassword1', token: 'abc' });
   });
 
-  it('short password: inline themed error, no browser bubble, no request, field focused', () => {
+  it('short password: inline themed error, no browser bubble, no request, field focused', async () => {
     renderReset('token=abc');
     const form = screen.getByRole('button', { name: 'Set Password' }).closest('form');
     expect(form).toHaveAttribute('novalidate');
     submit('abc');
     const input = screen.getByPlaceholderText('New password');
-    expect(screen.getByText(AUTH_COPY.passwordTooShort)).toHaveAttribute('id', 'password-error');
+    expect(await screen.findByText(AUTH_COPY.passwordTooShort)).toHaveAttribute('id', 'reset-password-error');
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAttribute('aria-describedby', 'password-error');
+    expect(input).toHaveAttribute('aria-describedby', 'reset-password-error');
     expect(input).toHaveClass('border-destructive');
-    expect(input).toHaveFocus();
+    await waitFor(() => expect(input).toHaveFocus());
     expect(screen.queryByText('At least 8 characters.')).not.toBeInTheDocument();
     expect(authMocks.resetPassword).not.toHaveBeenCalled();
 
-    fireEvent.change(input, { target: { value: 'abcd' } });
-    expect(screen.queryByText(AUTH_COPY.passwordTooShort)).not.toBeInTheDocument();
+    fireEvent.change(input, { target: { value: 'abcd1234' } });
+    await waitFor(() =>
+      expect(screen.queryByText(AUTH_COPY.passwordTooShort)).not.toBeInTheDocument(),
+    );
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(screen.getByText('At least 8 characters.')).toBeInTheDocument();
+  });
+
+  it('labels the password input and an empty submit shows the required error and focuses it', async () => {
+    renderReset('token=abc');
+    const input = screen.getByLabelText('New password');
+    expect(input).toHaveAttribute('autocomplete', 'new-password');
+    expect(input).toHaveAttribute('placeholder', 'New password');
+    const form = screen.getByRole('button', { name: 'Set Password' }).closest('form');
+    if (!form) throw new Error('form not found');
+    fireEvent.submit(form);
+    expect(await screen.findByText(AUTH_COPY.passwordRequired)).toBeInTheDocument();
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(authMocks.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('a server too-short error clears when the password changes', async () => {
+    authMocks.resetPassword.mockResolvedValue({
+      data: null,
+      error: { code: 'PASSWORD_TOO_SHORT', message: RAW },
+    });
+    renderReset('token=abc');
+    submit();
+    expect(await screen.findByText(AUTH_COPY.passwordTooShort)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'password1234' } });
+    await waitFor(() =>
+      expect(screen.queryByText(AUTH_COPY.passwordTooShort)).not.toBeInTheDocument(),
+    );
   });
 });

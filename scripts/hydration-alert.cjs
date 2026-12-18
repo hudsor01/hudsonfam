@@ -1,0 +1,112 @@
+// QUAL-10: alert logic for the hydration monitor. CommonJS so actions/github-script
+// can require it. One auto-managed issue: opened on the first failure, commented
+// on later failures, commented on and closed by the next green run. The issue is
+// public, so bodies carry only a date, the run URL and fixed assertion names.
+const fs = process.getBuiltinModule("node:fs");
+
+const ISSUE_TITLE = "Production hydration check failed";
+const ISSUE_LABEL = "monitoring";
+const CHECK_URL_TEXT = "https://thehudsonfam.com";
+const INCOMPLETE = "the check did not finish (see the run log)";
+
+function formatUtc(date) {
+  return date.toISOString().slice(0, 16).replace("T", " ");
+}
+
+function readFailures(path) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path, "utf8"));
+    if (Array.isArray(parsed.failures) && parsed.failures.length > 0) {
+      return parsed.failures.map(String);
+    }
+  } catch {
+    // missing or unreadable report: the check did not finish
+  }
+  return [INCOMPLETE];
+}
+
+function decideAlert({ failed, issue }) {
+  if (failed) return issue ? "comment" : "open";
+  return issue ? "close" : "none";
+}
+
+function firstFailureBody({ date, failures, runUrl }) {
+  return `The scheduled check of ${CHECK_URL_TEXT} failed on ${date} (UTC). Failed assertions: ${failures.join("; ")}. Run: ${runUrl}. This usually means Cloudflare Rocket Loader or a similar proxy rewrote the scripts. See SEED-007.`;
+}
+
+function stillFailingBody({ date, runUrl }) {
+  return `Still failing as of ${date} (UTC). Run: ${runUrl}.`;
+}
+
+function recoveredBody({ date }) {
+  return `The check passed on ${date} (UTC). Closing.`;
+}
+
+async function runAlert({ github, context, failed, failures, now }) {
+  const { owner, repo } = context.repo;
+  const issues = github.rest.issues;
+  const date = formatUtc(now);
+  const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+
+  const { data } = await issues.listForRepo({
+    owner,
+    repo,
+    state: "open",
+    per_page: 100,
+  });
+  const issue =
+    data.find((i) => !i.pull_request && i.title === ISSUE_TITLE) ?? null;
+
+  const action = decideAlert({ failed, issue });
+  if (action === "open") {
+    const params = {
+      owner,
+      repo,
+      title: ISSUE_TITLE,
+      body: firstFailureBody({ date, failures, runUrl }),
+    };
+    try {
+      await issues.create({ ...params, labels: [ISSUE_LABEL] });
+    } catch (err) {
+      if (err && (err.status === 403 || err.status === 422)) {
+        await issues.create(params);
+      } else {
+        throw err;
+      }
+    }
+  } else if (action === "comment") {
+    await issues.createComment({
+      owner,
+      repo,
+      issue_number: issue.number,
+      body: stillFailingBody({ date, runUrl }),
+    });
+  } else if (action === "close") {
+    await issues.createComment({
+      owner,
+      repo,
+      issue_number: issue.number,
+      body: recoveredBody({ date }),
+    });
+    await issues.update({
+      owner,
+      repo,
+      issue_number: issue.number,
+      state: "closed",
+    });
+  }
+}
+
+module.exports = {
+  ISSUE_TITLE,
+  ISSUE_LABEL,
+  CHECK_URL_TEXT,
+  INCOMPLETE,
+  formatUtc,
+  readFailures,
+  decideAlert,
+  firstFailureBody,
+  stillFailingBody,
+  recoveredBody,
+  runAlert,
+};

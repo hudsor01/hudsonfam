@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: verifying
-last_updated: "2026-12-18T05:16:51.758Z"
+status: executing
+last_updated: "2026-12-18T21:40:55.225Z"
 last_activity: 2026-12-18
 progress:
   total_phases: 9
   completed_phases: 8
-  total_plans: 99
-  completed_plans: 99
+  total_plans: 122
+  completed_plans: 117
   percent: 89
 ---
 
@@ -20,13 +20,13 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 48 — Tests, CI & Automation
+**Current focus:** Phase 49 — Accessibility, Alt Text, Monitoring & Docs
 
 ## Current Position
 
-Phase: 48 (Tests, CI & Automation) — EXECUTING
-Plan: 7 of 7
-Status: Phase complete — ready for verification
+Phase: 49 (Accessibility, Alt Text, Monitoring & Docs) — EXECUTING
+Plan: 19 of 23
+Status: Ready to execute
 Last activity: 2026-12-18
 
 ## What's Done
@@ -34,10 +34,11 @@ Last activity: 2026-12-18
 - v5.0 shipped 2026-06-03 (tag `v5.0`) — 24/24 REQs, phases 32-36 complete
 - v6.0 milestone scoped: requirements defined (FEAT-01..04, COLL-01..03, PHOTOS-01..03, VIS-01..02)
 - v6.0 roadmap written: phases 37-40, 100% coverage
+- v7.0 Security & Dependency Hardening: phases 41-48 complete; Phase 49 (accessibility, alt text, monitoring, docs) executing, QUAL-08 docs sync done in 49-15
 
 ## What's Next
 
-Phase 46: verification and secure gate for `phase/46-remaining-dependency-targets` (all 9 plans executed; final head 5f18118 pushed, preview https://hudsonfam-li498yq25-hudson-dev.vercel.app green on Node 26; the 46-09 plan-close docs commit is local only, not pushed). Then one PR to main merged only on the owner's go (D-07). Resume file: `.planning/phases/46-remaining-dependency-targets/46-09-SUMMARY.md`
+Finish Phase 49 (alt-text worker rollout, production migration, PR and merge), then close v7.0. Earlier Phase 46 branch notes are history: that phase shipped as part of v7.0.
 
 - Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
 - Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-up PR for the oauth-proxy errorURL re-check (07443bf) and review fixes (5ad681f) pending merge to main.
@@ -55,7 +56,6 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | future | FUTURE-04: Recipe full-text search (ingredients/steps) | post-v4.0 |
 | ops | Owner: clean up Vercel `R2_ENDPOINT` env var (drop `/hudsonfam-photos` suffix) | optional — code guard already active |
 | ops | Owner: set Vercel project Node.js Version 24.x -> 26.x (engines.node 26.x already overrides it; builds warn) | optional (46-06) |
-| tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
 | security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
 | tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | RESOLVED 2026-12-14 in 47-15: M2 dropped it in production |
 | a11y | Keyboard reorder never saves: `src/components/ui/sortable.tsx` `onDragEnd` returns when `event.activatorEvent.defaultPrevented`, and dnd-kit's KeyboardSensor always preventDefaults the start key, so keyboard drops are discarded (pointer drags work). Pre-existing since 0491e6e; found in 47-19 UAT | RESOLVED in 39b3ee2 (owner go to fix in Phase 47); regression test added; keyboard re-check on the preview PASS (47-19 summary) |
@@ -151,8 +151,22 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 48 residual risk (DEPS-17): at close bun audit shows 0 high/critical and 0 advisories of any severity ("No vulnerabilities found", 940 packages); the effect override is carried until Prisma ships a fix. The scheduled Audit workflow is disabled by GitHub after 60 days without repository activity in this public repo (re-enable from the Actions tab; any push keeps it alive), and its failure emails go to the account that last edited the cron line. A registry outage can turn the daily run red without an advisory; read the log and re-run via workflow_dispatch
 - 48-03 / D-13: the localStorage ExperimentalWarning is gone at the cause (Vitest 5.1.2 populateGlobal no longer invokes Node's lazy localStorage getter; happy-dom 21 provides localStorage). setup.ts fails any test file that emits it; no flag suppresses it
 - 48-04..48-06 / D-10, D-11: prod-readiness and production-bugs source scans replaced by behavioural tests (memorial, public pages, grid/lightbox, footer, dashboard pages, noindex metadata, image orientation/single decode); the connection() scan was dropped after a hermetic mutation build proved the build job fails without await connection(); no test redeclares a production constant (no-constant-copies guard)
-- 48-01 unexplained suite failure: one full-suite failure in 48-01 was never reproduced in 56 later full runs (15 warm, 3 cold-cache, 3 concurrent, 40 in the real checkout) nor in any later plan; the only live-service test (neon-connection) passed a timed cold-compute run in 1.8 s. Recorded as unreproduced; rule: any future failure is captured verbatim (file, test, message, stack) from a full log, never re-run away
+- 48-01 suite failure, resolved 2026-12-18 (49-01): it recurred and was captured verbatim. `neon-connection.test.ts` hit `TestTimeoutError: Test timed out in 5000ms`, the Vitest unit default, while Neon was waking from autosuspend under full-suite load. A cold run alone measured 1.8 s, inside the 5 s pool `connectionTimeoutMillis`, so production is unaffected. Fix: that live test gets an explicit 30 s budget (`LIVE_DB_TIMEOUT_MS`).
 - 48-07: final gate on branch head: lint 0 warnings, typecheck 0, 111 files / 1820 tests, zero storage warnings, hermetic build 1033/1033 static pages with no warn/error lines, bun audit clean. main branch protection requires only "lint · typecheck · test" today; the owner adds the other three contexts (48-OWNER-CHECKLIST.md)
+
+## Known residuals
+
+- D-13 contrast (Phase 49, owner decision): measured WCAG AA shortfalls for normal text are primary-foreground on primary 3.93:1, primary text on linen 3.65:1, text-dim 2.99-3.22:1, and success on linen 4.38:1 (4.71:1 on card). The tokens are unchanged by owner decision (tokens unchanged); new UI uses foreground or muted-foreground and keeps text-dim to existing metadata uses. 49-04 fixed the success-alert pairing without changing tokens.
+- Open item for the owner: fallow reports `mdx` as an unlisted dependency. `mdx-components.tsx` imports `mdx/types`, which resolves only through the transitive `@types/mdx`. No dependency was changed (49-14).
+
+## Operations
+
+- Public alt-text lag (D-16): worker-written suggestions reach public pages through the public cache life (`cacheLife("hours")`, about an hour). Reviewer actions (accept, edit, reject) invalidate immediately. The dashboard reads directly, so worker output shows there at once.
+- Scheduled workflows (audit.yml and hydration.yml) are disabled by GitHub after 60 days without repository activity in this public repo. Re-enable them from the Actions tab; any push keeps them alive.
+- Alt-text worker (runs on the owner's Mac, never on Vercel): clone `~/Developer/hudsonfam-worker` on `main`. After each merge that touches the worker, update with `git -C ~/Developer/hudsonfam-worker pull --ff-only` and then `bun install --frozen-lockfile` inside the clone (with a placeholder `DIRECT_DATABASE_URL` in the environment, since install runs prisma generate). Logs: `~/Library/Logs/hudsonfam-alt-worker/`. LaunchAgent label `com.thehudsonfam.alt-text-worker`; stop with `launchctl bootout gui/$(id -u)/com.thehudsonfam.alt-text-worker`. Render the plist with `bun run alt:plist -- --worker-dir ... --env-file ...` (the `--` separator is required).
+- Bun auto-loads `.env.local` for every `bun run` script in the repo. Smoke runs that must not touch real data use `env -i PATH="$PATH" HOME="$HOME" bun --no-env-file ...`.
+- The 48-01 "unexplained suite failure" note is resolved (92d7873): a Neon cold start against Vitest's 5 s default; `neon-connection.test.ts` now has a 30 s `LIVE_DB_TIMEOUT_MS`.
+- Worker timing numbers (memory, latency) are added after the rollout plans (49-22, 49-23).
 
 ## Blockers
 

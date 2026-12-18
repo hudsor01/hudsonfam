@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import { FEATURED_SLUG, FEATURED_MAX } from "@/lib/featured";
 import { NOT_DELETED, PUBLIC_PHOTO } from "@/lib/soft-delete";
+import { toPublicPhoto } from "@/lib/public-photo";
 import type {
   PublicPhoto,
   PublicAlbumCard,
@@ -40,14 +41,14 @@ export async function getFeaturedPhotos(): Promise<PublicPhoto[]> {
         where: PUBLISHED_PHOTO,
         orderBy: [...BY_SORT_ORDER],
         take: FEATURED_MAX,
-        select: { photo: { select: { id: true } } },
+        select: { photo: { select: { id: true, altText: true } } },
       },
     },
   });
 
   if (!collection) return [];
 
-  return collection.photos.map((cp) => ({ id: cp.photo.id }));
+  return collection.photos.map((cp) => toPublicPhoto(cp.photo));
 }
 
 /**
@@ -81,7 +82,7 @@ export async function getPublicUncollectedPhotos(): Promise<PublicPhoto[]> {
   "use cache: remote";
   cacheTag(PUBLIC_PHOTOS_TAG);
   cacheLife("hours");
-  return prisma.photo.findMany({
+  const rows = await prisma.photo.findMany({
     where: {
       ...PUBLIC_PHOTO,
       collections: {
@@ -89,8 +90,9 @@ export async function getPublicUncollectedPhotos(): Promise<PublicPhoto[]> {
       },
     },
     orderBy: { createdAt: "desc" },
-    select: { id: true },
+    select: { id: true, altText: true },
   });
+  return rows.map(toPublicPhoto);
 }
 
 /**
@@ -173,7 +175,7 @@ async function readPublicAlbumBySlug(slug: string): Promise<PublicAlbum | null> 
       photos: {
         where: PUBLISHED_PHOTO,
         orderBy: [...BY_SORT_ORDER],
-        select: { photo: { select: { id: true } } },
+        select: { photo: { select: { id: true, altText: true } } },
       },
     },
   });
@@ -184,7 +186,7 @@ async function readPublicAlbumBySlug(slug: string): Promise<PublicAlbum | null> 
     title: album.title,
     description: album.description,
     kind: album.kind,
-    photos: album.photos.map((cp) => ({ id: cp.photo.id })),
+    photos: album.photos.map((cp) => toPublicPhoto(cp.photo)),
   };
 }
 
@@ -198,12 +200,12 @@ export async function getPublicMemorialPhotos(): Promise<PublicMemorialPhoto[]> 
     orderBy: [...BY_SORT_ORDER],
     select: {
       caption: true,
-      photo: { select: { id: true, caption: true } },
+      photo: { select: { id: true, altText: true } },
     },
   });
 
   return rows.map((cp) => ({
-    id: cp.photo.id,
-    caption: cp.caption ?? cp.photo.caption ?? null,
+    ...toPublicPhoto(cp.photo),
+    caption: cp.caption ?? null,
   }));
 }

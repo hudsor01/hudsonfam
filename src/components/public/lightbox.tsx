@@ -1,65 +1,62 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { GENERIC_ALT } from "@/lib/alt-text-config";
 import type { PublicPhoto } from "@/lib/public-photo";
 
 interface LightboxProps {
   photos: PublicPhoto[];
-  initialIndex: number;
-  onClose: () => void;
+  index: number;
+  onIndexChange: (index: number) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Called on close so the grid can put focus back on the opening thumbnail. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
+
+const CONTROL_CLASS =
+  "size-11 text-overlay-foreground hover:bg-overlay-foreground/10 focus-visible:ring-2 focus-visible:ring-ring";
+
+const MIN_SWIPE_DISTANCE = 50;
 
 export default function Lightbox({
   photos,
-  initialIndex,
-  onClose,
+  index,
+  onIndexChange,
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
 }: LightboxProps) {
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
 
-  const photo = photos[currentIndex];
-  const hasPrev = currentIndex > 0;
-  const hasNext = currentIndex < photos.length - 1;
+  const photo = photos[index];
+  const hasPrev = index > 0;
+  const hasNext = index < photos.length - 1;
 
-  const goNext = useCallback(() => {
-    if (hasNext) setCurrentIndex((i) => i + 1);
-  }, [hasNext]);
+  function goNext() {
+    if (hasNext) onIndexChange(index + 1);
+  }
 
-  const goPrev = useCallback(() => {
-    if (hasPrev) setCurrentIndex((i) => i - 1);
-  }, [hasPrev]);
+  function goPrev() {
+    if (hasPrev) onIndexChange(index - 1);
+  }
 
-  // Keyboard navigation
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      switch (e.key) {
-        case "Escape":
-          onClose();
-          break;
-        case "ArrowLeft":
-          goPrev();
-          break;
-        case "ArrowRight":
-          goNext();
-          break;
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    // Prevent body scroll while lightbox is open
-    document.body.style.overflow = "hidden";
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
-    };
-  }, [onClose, goNext, goPrev]);
-
-  // Touch swipe support
-  const minSwipeDistance = 50;
+  function handleKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "ArrowLeft") goPrev();
+    else if (e.key === "ArrowRight") goNext();
+  }
 
   function handleTouchStart(e: React.TouchEvent) {
     setTouchEnd(null);
@@ -71,122 +68,95 @@ export default function Lightbox({
   }
 
   function handleTouchEnd() {
-    if (!touchStart || !touchEnd) return;
+    if (touchStart === null || touchEnd === null) return;
     const distance = touchStart - touchEnd;
-    if (Math.abs(distance) >= minSwipeDistance) {
-      if (distance > 0) {
-        goNext();
-      } else {
-        goPrev();
-      }
+    if (Math.abs(distance) >= MIN_SWIPE_DISTANCE) {
+      if (distance > 0) goNext();
+      else goPrev();
     }
     setTouchStart(null);
     setTouchEnd(null);
   }
 
+  if (!photo) return null;
+
   return (
-    <div
-      className="fixed inset-0 z-50 bg-overlay/95 flex items-center justify-center"
-      onClick={onClose}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-    >
-      {/* Close button */}
-      <button
-        onClick={onClose}
-        className="absolute top-4 right-4 z-10 text-overlay-foreground/70 hover:text-overlay-foreground transition-colors p-2"
-        aria-label="Close lightbox"
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        showCloseButton={false}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          closeRef.current?.focus();
+        }}
+        onCloseAutoFocus={onCloseAutoFocus}
+        onKeyDown={handleKeyDown}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="fixed inset-0 h-dvh w-screen max-w-none sm:max-w-none translate-x-0 translate-y-0 top-0 left-0 rounded-none border-0 bg-overlay/95 p-0 text-overlay-foreground motion-reduce:animate-none motion-reduce:transition-none flex items-center justify-center"
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="28"
-          height="28"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <line x1="18" y1="6" x2="6" y2="18" />
-          <line x1="6" y1="6" x2="18" y2="18" />
-        </svg>
-      </button>
+        <DialogTitle className="sr-only">Photo viewer</DialogTitle>
+        <DialogDescription className="sr-only">
+          {`Photo ${index + 1} of ${photos.length}. Use the left and right arrow keys to move between photos.`}
+        </DialogDescription>
 
-      {/* Previous button */}
-      {hasPrev && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            goPrev();
-          }}
-          className="absolute left-4 top-1/2 -translate-y-1/2 z-10 text-overlay-foreground/70 hover:text-overlay-foreground transition-colors p-2"
+        <Button
+          ref={closeRef}
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={`absolute top-4 right-4 z-10 ${CONTROL_CLASS}`}
+          aria-label="Close photo viewer"
+          onClick={() => onOpenChange(false)}
+        >
+          <X aria-hidden="true" />
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={`absolute left-4 top-1/2 -translate-y-1/2 z-10 ${CONTROL_CLASS}`}
           aria-label="Previous photo"
+          disabled={!hasPrev}
+          onClick={goPrev}
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="36"
-            height="36"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
-      )}
+          <ChevronLeft aria-hidden="true" />
+        </Button>
 
-      {/* Next button */}
-      {hasNext && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            goNext();
-          }}
-          className="absolute right-4 top-1/2 -translate-y-1/2 z-10 text-overlay-foreground/70 hover:text-overlay-foreground transition-colors p-2"
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className={`absolute right-4 top-1/2 -translate-y-1/2 z-10 ${CONTROL_CLASS}`}
           aria-label="Next photo"
+          disabled={!hasNext}
+          onClick={goNext}
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="36"
-            height="36"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          <ChevronRight aria-hidden="true" />
+        </Button>
+
+        <div className="max-w-[90vw] max-h-[85vh] flex flex-col items-center">
+          <Image
+            src={`/api/images/${photo.id}?size=medium`}
+            alt={photo.alt ?? GENERIC_ALT}
+            width={1200}
+            height={800}
+            sizes="100vw"
+            className="max-w-full max-h-[75vh] object-contain rounded"
+            draggable={false}
+            unoptimized
+          />
+
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-xs text-overlay-foreground/80 mt-3"
           >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-        </button>
-      )}
-
-      {/* Image */}
-      <div
-        className="max-w-[90vw] max-h-[85vh] flex flex-col items-center"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Image
-          src={`/api/images/${photo.id}?size=medium`}
-          alt="The Hudson Family photo"
-          width={1200}
-          height={800}
-          sizes="100vw"
-          className="max-w-full max-h-[75vh] object-contain rounded"
-          draggable={false}
-          unoptimized
-        />
-
-        {/* Counter */}
-        <p className="text-overlay-foreground/40 text-xs mt-3">
-          {currentIndex + 1} / {photos.length}
-        </p>
-      </div>
-    </div>
+            {index + 1} of {photos.length}
+          </p>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

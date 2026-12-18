@@ -42,7 +42,11 @@ export function pageItems(page: number, totalPages: number): PageItem[] {
   return items;
 }
 
-/** Link for a page: page 1 is the bare path, never `?page=1`. */
+/**
+ * Link for a page: page 1 is the bare path, never `?page=1`. Filters ride in
+ * the base path (`/dashboard/photos?alt=review`), so `page` joins with `&`.
+ */
 export function pageHref(basePath: string, page: number): string {
-  return page <= 1 ? basePath : `${basePath}?page=${page}`;
+  if (page <= 1) return basePath;
+  return `${basePath}${basePath.includes("?") ? "&" : "?"}page=${page}`;
 }

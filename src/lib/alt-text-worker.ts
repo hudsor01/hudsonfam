@@ -1,0 +1,214 @@
+/**
+ * Phase 49 alt-text worker core (D-01..D-03, D-06, D-08, D-14, D-17).
+ *
+ * The pure half: decisions and orchestration over injected IO. The script
+ * `scripts/alt-text-worker.ts` (49-11) supplies Prisma, R2, spawn and fetch.
+ * Candidate selection is also expressed as a Prisma where in the script, and
+ * `isCandidate` is the single definition the script post-filters with, so the
+ * 6-hour failure rule lives in one place.
+ */
+
+import { errorCode } from "@/lib/error-summary";
+import { buildChatRequest, parseModelContent } from "@/lib/alt-text-prompt";
+import {
+  ALT_REQUEST_TIMEOUT_MS,
+  ALT_VLM_BASE_URL,
+  ALT_VLM_MODEL,
+  AltServerError,
+} from "@/lib/alt-text-server";
+import { REGEN_REQUIRED_ENV, missingRegenEnv } from "@/lib/thumbnail-regen";
+
+export const ALT_BATCH_LIMIT = 25;
+export const ALT_FAILURE_COOLDOWN_HOURS = 6;
+export const ALT_REQUIRED_ENV = REGEN_REQUIRED_ENV;
+export const missingAltEnv = missingRegenEnv;
+
+export type AltCandidate = {
+  id: string;
+  altRequestedAt: Date | null;
+  altAttemptedAt: Date | null;
+  altGeneratedAt: Date | null;
+  altReviewedAt: Date | null;
+};
+
+export type AltWorkerIO = {
+  listCandidates(limit: number): Promise<AltCandidate[]>;
+  getMedium(id: string): Promise<Buffer>;
+  startServer(): Promise<{ readyMs: number; stop(): Promise<void> }>;
+  fetch: typeof fetch;
+  writeSuggestion(
+    id: string,
+    data: { altText: string; captionSuggestion: string; at: Date },
+    guard: { requestedAt: Date | null }
+  ): Promise<boolean>;
+  markAttempted(id: string, at: Date, guard: { requestedAt: Date | null }): Promise<void>;
+  log(line: string): void;
+  now(): Date;
+};
+
+export type AltRunSummary = {
+  candidates: number;
+  written: number;
+  wouldWrite: number;
+  failed: number;
+  skipped: number;
+  ms: number;
+  readyMs: number | null;
+};
+
+type ParsedAlt = NonNullable<ReturnType<typeof parseModelContent>>;
+
+const HOUR_MS = 3_600_000;
+
+/** Queued for (re)generation, and not yet attempted since being queued. */
+function isQueued(c: AltCandidate): boolean {
+  if (!c.altRequestedAt) return false;
+  return !c.altAttemptedAt || c.altAttemptedAt.getTime() < c.altRequestedAt.getTime();
+}
+
+export function isCandidate(c: AltCandidate, now: Date): boolean {
+  if (c.altReviewedAt) return false;
+  if (isQueued(c)) return true;
+  if (c.altGeneratedAt) return false;
+  if (!c.altAttemptedAt) return true;
+  return now.getTime() - c.altAttemptedAt.getTime() >= ALT_FAILURE_COOLDOWN_HOURS * HOUR_MS;
+}
+
+/** Queued photos first (oldest request first), then never-generated ones in input order. */
+export function orderCandidates(list: AltCandidate[]): AltCandidate[] {
+  const queued = list
+    .filter((c) => c.altRequestedAt)
+    .sort((a, b) => (a.altRequestedAt as Date).getTime() - (b.altRequestedAt as Date).getTime());
+  const rest = list.filter((c) => !c.altRequestedAt);
+  return [...queued, ...rest];
+}
+
+function coded(code: string): Error {
+  return Object.assign(new Error(code), { code });
+}
+
+async function postOnce(
+  io: AltWorkerIO,
+  dataUrl: string,
+  opts: { withResponseFormat: boolean; nudge: boolean }
+): Promise<{ status: number; content: string }> {
+  const body = buildChatRequest({ dataUrl, model: ALT_VLM_MODEL, ...opts });
+  const res = await io.fetch(`${ALT_VLM_BASE_URL}/v1/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(ALT_REQUEST_TIMEOUT_MS),
+  });
+  if (!res.ok) return { status: res.status, content: "" };
+  let content = "";
+  try {
+    const json = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+    const c = json.choices?.[0]?.message?.content;
+    if (typeof c === "string") content = c;
+  } catch {
+    content = "";
+  }
+  return { status: res.status, content };
+}
+
+/** One 4xx fallback (no response_format) and one nudge retry per photo (A1, A2). */
+async function requestAlt(
+  io: AltWorkerIO,
+  dataUrl: string
+): Promise<ParsedAlt> {
+  let withResponseFormat = true;
+  let nudge = false;
+  let reply = await postOnce(io, dataUrl, { withResponseFormat, nudge });
+  if (reply.status >= 400 && reply.status < 500) {
+    withResponseFormat = false;
+    reply = await postOnce(io, dataUrl, { withResponseFormat, nudge });
+  }
+  if (reply.status < 200 || reply.status >= 300) throw coded(`HTTP_${reply.status}`);
+  const first = parseModelContent(reply.content);
+  if (first) return first;
+  nudge = true;
+  reply = await postOnce(io, dataUrl, { withResponseFormat, nudge });
+  if (reply.status < 200 || reply.status >= 300) throw coded(`HTTP_${reply.status}`);
+  const second = parseModelContent(reply.content);
+  if (!second) throw coded("UNPARSABLE");
+  return second;
+}
+
+export async function runAltWorker(
+  io: AltWorkerIO,
+  opts: { dryRun: boolean; limit: number }
+): Promise<AltRunSummary> {
+  const startedAt = io.now().getTime();
+  const summary: AltRunSummary = {
+    candidates: 0,
+    written: 0,
+    wouldWrite: 0,
+    failed: 0,
+    skipped: 0,
+    ms: 0,
+    readyMs: null,
+  };
+
+  const listed = await io.listCandidates(opts.limit);
+  const batch = orderCandidates(listed.filter((c) => isCandidate(c, io.now()))).slice(
+    0,
+    opts.limit
+  );
+  summary.candidates = batch.length;
+  if (batch.length === 0) return summary;
+
+  let server: { readyMs: number; stop(): Promise<void> };
+  try {
+    server = await io.startServer();
+  } catch (err) {
+    io.log(
+      `vision server not started: ${err instanceof AltServerError ? err.code : errorCode(err)}`
+    );
+    return summary;
+  }
+  summary.readyMs = server.readyMs;
+
+  try {
+    const total = batch.length;
+    for (const [idx, c] of batch.entries()) {
+      const i = idx + 1;
+      try {
+        const medium = await io.getMedium(c.id);
+        const dataUrl = `data:image/webp;base64,${medium.toString("base64")}`;
+        const { alt, caption } = await requestAlt(io, dataUrl);
+        if (opts.dryRun) {
+          summary.wouldWrite++;
+          io.log(
+            `would write photo ${i}/${total}: alt ${alt.length} chars, caption ${caption.length} chars`
+          );
+          continue;
+        }
+        const at = io.now();
+        const wrote = await io.writeSuggestion(
+          c.id,
+          { altText: alt, captionSuggestion: caption, at },
+          { requestedAt: c.altRequestedAt }
+        );
+        if (wrote) summary.written++;
+        else summary.skipped++;
+      } catch (err) {
+        summary.failed++;
+        io.log(`photo ${i}/${total} failed: ${errorCode(err)}`);
+        if (opts.dryRun) continue;
+        try {
+          await io.markAttempted(c.id, io.now(), { requestedAt: c.altRequestedAt });
+        } catch (markErr) {
+          io.log(`photo ${i}/${total} mark failed: ${errorCode(markErr)}`);
+        }
+      }
+    }
+  } finally {
+    await server.stop();
+  }
+
+  summary.ms = io.now().getTime() - startedAt;
+  io.log(
+    `alt text: ${summary.written} written, ${summary.failed} failed, ${summary.skipped} skipped of ${summary.candidates} in ${summary.ms} ms (server ready ${server.readyMs} ms)`
+  );
+  return summary;
+}

@@ -9,6 +9,13 @@ import { Button } from "@/components/ui/button";
 import { DashboardPagination } from "@/components/dashboard/dashboard-pagination";
 import { deletePhoto } from "@/lib/dashboard-actions";
 import { requireRole } from "@/lib/session";
+import { ALT_COPY } from "@/lib/alt-text-config";
+import {
+  altFilterWhere,
+  parseAltFilter,
+  toAltReviewPhoto,
+  type AltFilter,
+} from "@/lib/alt-text-state";
 import { NOT_DELETED, TRASHED } from "@/lib/soft-delete";
 import {
   DASHBOARD_PAGE_SIZE,
@@ -21,28 +28,67 @@ import {
   actorFromSession,
   canAddPhotoToCollection,
   canDeletePhoto,
+  canEditPhoto,
+  isAdminish,
 } from "@/lib/permissions";
+import { cn } from "@/lib/utils";
+import { AltTextReview } from "./alt-text-review";
 import { PhotoActions } from "./photo-actions";
+import { QueueMissingButton } from "./queue-missing-button";
 
 const BASE_PATH = "/dashboard/photos";
 const TRASH_PATH = "/dashboard/photos/trash";
 
+const PILL_BASE =
+  "text-sm text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-3 py-1.5 transition-colors";
+const PILL_ACTIVE = "bg-secondary text-foreground border-ring";
+
+const EMPTY_COPY = {
+  review: ALT_COPY.emptyReview,
+  queued: ALT_COPY.emptyQueued,
+  missing: ALT_COPY.emptyMissing,
+} as const;
+
 export default async function PhotosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[]; alt?: string | string[] }>;
 }) {
   await connection();
   const session = await requireRole(["owner", "admin", "member"]);
   const actor = actorFromSession(session);
   const canDelete = canDeletePhoto(actor);
   const isOwner = actor.role === "owner";
-  const page = parsePageParam((await searchParams).page);
+  const sp = await searchParams;
+  const page = parsePageParam(sp.page);
+  // T-49-48: ?alt is whitelisted; anything else is "all".
+  const filter = parseAltFilter(sp.alt);
+  const basePath = filter === "all" ? BASE_PATH : `${BASE_PATH}?alt=${filter}`;
+  const admin = isAdminish(actor);
+  // Members can only act on their own photos, so the filtered views and
+  // their counts are scoped to their uploads; "All photos" stays unscoped.
+  const scope = admin ? {} : { uploadedById: actor.id };
+  const listWhere = {
+    ...NOT_DELETED,
+    ...altFilterWhere(filter),
+    ...(filter === "all" ? {} : scope),
+  };
+  const countWhere = (f: AltFilter) => ({ ...NOT_DELETED, ...scope, ...altFilterWhere(f) });
 
   // D-08: the Trash is owner-only, so its count is queried (and its link
   // rendered) only for the owner.
-  const [totalPhotos, collections, trashCount] = await Promise.all([
-    prisma.photo.count({ where: NOT_DELETED }),
+  const [
+    totalPhotos,
+    reviewCount,
+    queuedCount,
+    missingCount,
+    collections,
+    trashCount,
+  ] = await Promise.all([
+    prisma.photo.count({ where: listWhere }),
+    prisma.photo.count({ where: countWhere("review") }),
+    prisma.photo.count({ where: countWhere("queued") }),
+    prisma.photo.count({ where: countWhere("missing") }),
     prisma.collection.findMany({
       orderBy: { title: "asc" },
       select: { id: true, title: true, kind: true, createdById: true },
@@ -54,11 +100,11 @@ export default async function PhotosPage({
   // below never runs with an out-of-range offset.
   const totalPages = totalPagesFor(totalPhotos);
   if (totalPhotos > 0 && page > totalPages) {
-    redirect(pageHref(BASE_PATH, totalPages));
+    redirect(pageHref(basePath, totalPages));
   }
 
   const photos = await prisma.photo.findMany({
-    where: NOT_DELETED,
+    where: listWhere,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: {
       collections: { select: { collectionId: true } },
@@ -110,6 +156,7 @@ export default async function PhotosPage({
             {trashCount > 0 ? `Trash (${trashCount})` : "Trash"}
           </Link>
         )}
+        {admin && <QueueMissingButton count={missingCount} />}
         <a
           href="/dashboard/photos/upload"
           className="text-sm text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg px-4 py-2 transition-colors"
@@ -118,7 +165,42 @@ export default async function PhotosPage({
         </a>
       </div>
 
-      {photos.length === 0 ? (
+      <nav
+        id="alt-filter-nav"
+        aria-label={ALT_COPY.filterNavLabel}
+        tabIndex={-1}
+        className="flex flex-wrap items-center gap-2 mb-6 outline-none"
+      >
+        {(
+          [
+            ["all", ALT_COPY.filterAll, BASE_PATH],
+            ["review", ALT_COPY.filterReview(reviewCount), `${BASE_PATH}?alt=review`],
+            ["queued", ALT_COPY.filterQueued(queuedCount), `${BASE_PATH}?alt=queued`],
+            ["missing", ALT_COPY.filterMissing(missingCount), `${BASE_PATH}?alt=missing`],
+          ] as const
+        ).map(([key, label, href]) => (
+          <Link
+            key={key}
+            href={href}
+            aria-current={filter === key ? "page" : undefined}
+            className={cn(PILL_BASE, filter === key && PILL_ACTIVE)}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
+      {photos.length === 0 && filter !== "all" ? (
+        <Card padding="lg" className="text-center">
+          <p className="text-sm font-medium text-foreground">{EMPTY_COPY[filter].heading}</p>
+          <p className="text-sm text-muted-foreground mt-1">{EMPTY_COPY[filter].body}</p>
+          <div className="mt-4">
+            <Button variant="outline" size="sm" asChild>
+              <Link href={BASE_PATH}>{ALT_COPY.showAll}</Link>
+            </Button>
+          </div>
+        </Card>
+      ) : photos.length === 0 ? (
         <Card padding="lg" className="text-center">
           <p className="text-muted-foreground text-sm">No photos uploaded yet.</p>
           {isOwner && trashCount > 0 && (
@@ -150,7 +232,7 @@ export default async function PhotosPage({
               <div className="aspect-square overflow-hidden">
                 <Image
                   src={`/api/images/${photo.id}?size=thumbnail`}
-                  alt={photo.title || "Photo"}
+                  alt={photo.altText || photo.title || "Photo"}
                   width={400}
                   height={300}
                   className="w-full h-full object-cover"
@@ -164,10 +246,23 @@ export default async function PhotosPage({
                     .map((c) => albumMap.get(c.collectionId))
                     .find(Boolean) ?? "All Photos"}
                 </p>
+                {canEditPhoto(actor, photo) && (
+                  <div className="mt-1">
+                    <AltTextReview
+                      photoId={photo.id}
+                      photoName={photo.title || "photo"}
+                      review={toAltReviewPhoto(photo)}
+                    />
+                  </div>
+                )}
               </div>
-              <div className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div
+                data-slot="photo-actions"
+                className="absolute top-1 right-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100"
+              >
                 <PhotoActions
                   photoId={photo.id}
+                  photoName={photo.title || "photo"}
                   role={actor.role}
                   isPhotoOwner={photo.uploadedById === actor.id}
                   collections={collections
@@ -187,7 +282,7 @@ export default async function PhotosPage({
         </div>
       )}
 
-      <DashboardPagination basePath={BASE_PATH} page={page} totalPages={totalPages} />
+      <DashboardPagination basePath={basePath} page={page} totalPages={totalPages} />
     </div>
   );
 }

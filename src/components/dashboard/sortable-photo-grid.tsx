@@ -162,7 +162,7 @@ export function SortablePhotoGrid({
             className="group relative flex flex-col overflow-hidden rounded-lg border border-border bg-card"
           >
             {/* Drag handle */}
-            <SortableItemHandle className="absolute left-1 top-1 z-10 flex size-6 items-center justify-center rounded bg-background/70 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100">
+            <SortableItemHandle className="absolute left-1 top-1 z-10 flex size-6 items-center justify-center rounded bg-background/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100">
               <GripVertical className="size-3.5 text-muted-foreground" />
               <span className="sr-only">Drag to reorder</span>
             </SortableItemHandle>
@@ -171,7 +171,7 @@ export function SortablePhotoGrid({
             <Button
               variant="ghost"
               size="icon"
-              className="absolute right-1 top-1 z-10 size-6 rounded bg-background/70 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+              className="absolute right-1 top-1 z-10 size-6 rounded bg-background/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
               onClick={() => handleRemove(item.photoId)}
               aria-label="Remove photo"
             >

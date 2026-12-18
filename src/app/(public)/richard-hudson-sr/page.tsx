@@ -35,10 +35,11 @@ export async function generateMetadata(): Promise<Metadata> {
   await connection();
   const photos = await getMemorialPhotos();
   const firstPhoto = photos[0];
+  // D-19: photo captions are dashboard-only; the share-image alt is alt text.
   const ogImage = firstPhoto
     ? {
         url: toAbsoluteUrl(`/api/images/${firstPhoto.id}?size=medium`),
-        alt: firstPhoto.caption ?? "In loving memory of Richard Hudson Sr.",
+        alt: firstPhoto.alt ?? "In loving memory of Richard Hudson Sr.",
       }
     : undefined;
 
@@ -76,7 +77,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: ogImage ? "summary_large_image" : "summary",
       title: "Richard Hudson Sr. — In Loving Memory",
       description: "A tribute to Richard Hudson Sr. — celebrating his life and legacy.",
-      ...(ogImage && { images: [ogImage.url] }),
+      ...(ogImage && { images: [{ ...ogImage }] }),
     },
     robots: {
       index: true,

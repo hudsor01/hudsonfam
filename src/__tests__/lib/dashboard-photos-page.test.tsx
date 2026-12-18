@@ -43,6 +43,26 @@ vi.mock('@/app/(dashboard)/dashboard/photos/photo-actions', () => ({
   PhotoActions: () => null,
 }));
 
+vi.mock('@/app/(dashboard)/dashboard/photos/alt-text-review', () => ({
+  AltTextReview: (props: { photoId: string; photoName: string; review: { state: string } }) => (
+    <button
+      type="button"
+      data-testid="alt-review"
+      data-photo-id={props.photoId}
+      data-photo-name={props.photoName}
+      data-state={props.review.state}
+    />
+  ),
+}));
+
+vi.mock('@/app/(dashboard)/dashboard/photos/queue-missing-button', () => ({
+  QueueMissingButton: (props: { count: number }) => (
+    <button type="button" data-testid="queue-missing" data-count={props.count}>
+      Queue missing
+    </button>
+  ),
+}));
+
 import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
 
@@ -64,8 +84,11 @@ function setup(total: number, pageRows = Math.min(total, 48)) {
   prismaMock.collection.findMany.mockResolvedValue([]);
 }
 
-async function renderPage(page?: string | string[]) {
-  const searchParams = Promise.resolve(page === undefined ? {} : { page });
+async function renderPage(page?: string | string[], alt?: string | string[]) {
+  const searchParams = Promise.resolve({
+    ...(page === undefined ? {} : { page }),
+    ...(alt === undefined ? {} : { alt }),
+  });
   render(await PhotosPage({ searchParams }));
 }
 
@@ -198,7 +221,8 @@ describe('dashboard Photos page Trash entry point (DATA-06, D-08)', () => {
     expect(screen.queryByRole('link', { name: /^Trash/ })).toBeNull();
     expect(document.querySelector('a[href="/dashboard/photos/trash"]')).toBeNull();
     expect(prismaMock.photo.count).not.toHaveBeenCalledWith(TRASHED_WHERE);
-    expect(prismaMock.photo.count).toHaveBeenCalledTimes(1);
+    // total + three alt-filter counts, and nothing else (no Trash count)
+    expect(prismaMock.photo.count).toHaveBeenCalledTimes(4);
   });
 
   it('tells the owner with an empty library how many photos are in Trash', async () => {
@@ -264,5 +288,227 @@ describe('dashboard Photos page Featured link and photo labels', () => {
     expect(screen.getByRole('img', { name: 'Photo' })).toBeInTheDocument();
     expect(screen.queryByText(/Untitled/)).toBeNull();
     expect(document.body.innerHTML).not.toContain('Untitled');
+  });
+});
+
+// QUAL-06: photo actions are visible on keyboard focus, never hover-only.
+describe('dashboard Photos page actions wrapper keyboard visibility (QUAL-06)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calls.length = 0;
+  });
+
+  it('gives every card actions wrapper the focus, open-menu and touch visibility classes', async () => {
+    setup(2);
+    await renderPage();
+    const wrappers = document.querySelectorAll('[data-slot="photo-actions"]');
+    expect(wrappers).toHaveLength(2);
+    for (const el of wrappers) {
+      const cls = el.className;
+      expect(cls).toContain('group-hover:opacity-100');
+      expect(cls).toContain('group-focus-within:opacity-100');
+      expect(cls).toContain('focus-within:opacity-100');
+      expect(cls).toContain('has-[[data-state=open]]:opacity-100');
+      expect(cls).toContain('[@media(hover:none)]:opacity-100');
+    }
+  });
+});
+
+// QUAL-09 (D-04, D-07, UI-SPEC Surface 1): alt-text filter, badges, Queue missing.
+describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
+  type Role = 'owner' | 'admin' | 'member';
+
+  // count mock keyed on the where clause so each pill gets its own number
+  function setupAlt(role: Role, rows: Array<Record<string, unknown>>, total = rows.length) {
+    mockRequireRole.mockResolvedValue({ user: { id: `${role}-1`, role }, session: { id: 's-1' } });
+    prismaMock.photo.count.mockImplementation((async (args?: { where?: Record<string, unknown> }) => {
+      const w = args?.where ?? {};
+      if (w.deletedAt !== null) return 9;
+      if ('altText' in w && w.altText === null) return 3; // missing
+      if ('altRequestedAt' in w && w.altRequestedAt && w.altText === undefined) return 1; // queued
+      if ('altText' in w) return 2; // review
+      return total;
+    }) as never);
+    prismaMock.photo.findMany.mockResolvedValue(rows as never);
+    prismaMock.collection.findMany.mockResolvedValue([]);
+  }
+
+  const row = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    title: `Photo ${id}`,
+    uploadedById: 'owner-1',
+    collections: [],
+    altText: null,
+    altReviewedAt: null,
+    altRequestedAt: null,
+    ...over,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    calls.length = 0;
+  });
+
+  it('renders the filter nav with counts and links, the all pill current by default', async () => {
+    setupAlt('owner', [row('a')]);
+    await renderPage();
+    const nav = screen.getByRole('navigation', { name: 'Filter photos by alt text' });
+    expect(nav).toHaveAttribute('id', 'alt-filter-nav');
+    expect(nav).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByRole('link', { name: 'All photos' })).toHaveAttribute('href', '/dashboard/photos');
+    expect(screen.getByRole('link', { name: 'Needs review (2)' })).toHaveAttribute('href', '/dashboard/photos?alt=review');
+    expect(screen.getByRole('link', { name: 'Queued (1)' })).toHaveAttribute('href', '/dashboard/photos?alt=queued');
+    expect(screen.getByRole('link', { name: 'No alt text (3)' })).toHaveAttribute('href', '/dashboard/photos?alt=missing');
+    expect(screen.getByRole('link', { name: 'All photos' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
+  });
+
+  it('marks the active pill and gives it the active classes', async () => {
+    setupAlt('owner', [row('a')]);
+    await renderPage(undefined, 'review');
+    const active = screen.getByRole('link', { name: 'Needs review (2)' });
+    expect(active).toHaveAttribute('aria-current', 'page');
+    expect(active.className).toContain('bg-secondary');
+    expect(active.className).toContain('border-ring');
+    expect(screen.getByRole('link', { name: 'All photos' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('still renders a pill whose count is zero', async () => {
+    mockRequireRole.mockResolvedValue({ user: { id: 'owner-1', role: 'owner' }, session: { id: 's-1' } });
+    prismaMock.photo.count.mockResolvedValue(0);
+    prismaMock.photo.findMany.mockResolvedValue([]);
+    prismaMock.collection.findMany.mockResolvedValue([]);
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Needs review (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Queued (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'No alt text (0)' })).toBeInTheDocument();
+  });
+
+  it('filters the list and total by altFilterWhere for an owner, unscoped', async () => {
+    setupAlt('owner', [row('a')]);
+    await renderPage(undefined, 'review');
+    const where = { deletedAt: null, altReviewedAt: null, altRequestedAt: null, altText: { not: null } };
+    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(prismaMock.photo.count).toHaveBeenCalledWith({ where });
+  });
+
+  it('scopes filtered views and counts to the member own uploads', async () => {
+    setupAlt('member', [row('a', { uploadedById: 'member-1' })]);
+    await renderPage(undefined, 'queued');
+    const where = {
+      deletedAt: null,
+      uploadedById: 'member-1',
+      altReviewedAt: null,
+      altRequestedAt: { not: null },
+    };
+    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(prismaMock.photo.count).toHaveBeenCalledWith({ where });
+    for (const f of [
+      { altReviewedAt: null, altRequestedAt: null, altText: { not: null } },
+      { altReviewedAt: null, altRequestedAt: null, altText: null },
+    ]) {
+      expect(prismaMock.photo.count).toHaveBeenCalledWith({
+        where: { deletedAt: null, uploadedById: 'member-1', ...f },
+      });
+    }
+  });
+
+  it('does not scope the all view for a member', async () => {
+    setupAlt('member', [row('a')]);
+    await renderPage();
+    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { deletedAt: null } }),
+    );
+  });
+
+  it('treats an invalid ?alt as all', async () => {
+    setupAlt('owner', [row('a')]);
+    await renderPage(undefined, 'x');
+    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { deletedAt: null } }),
+    );
+    expect(screen.getByRole('link', { name: 'All photos' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('redirects an out-of-range page within the filter', async () => {
+    setupAlt('owner', [], 100);
+    prismaMock.photo.count.mockImplementation((async (args?: { where?: Record<string, unknown> }) =>
+      args?.where?.altRequestedAt ? 100 : 0) as never);
+    await expect(renderPage('9', 'queued')).rejects.toBeInstanceOf(RedirectError);
+    expect(mockRedirect).toHaveBeenCalledWith('/dashboard/photos?alt=queued&page=3');
+  });
+
+  it('builds pagination links inside the filter', async () => {
+    setupAlt('owner', [row('a')]);
+    prismaMock.photo.count.mockImplementation((async (args?: { where?: Record<string, unknown> }) =>
+      args?.where?.altRequestedAt ? 100 : 0) as never);
+    await renderPage('2', 'queued');
+    expect(screen.getByLabelText('Go to previous page')).toHaveAttribute('href', '/dashboard/photos?alt=queued');
+    expect(screen.getByLabelText('Go to next page')).toHaveAttribute('href', '/dashboard/photos?alt=queued&page=3');
+  });
+
+  it.each(['owner', 'admin'] as const)('shows %s Queue missing with the missing count, between Trash and Upload', async (role) => {
+    setupAlt(role, [row('a')]);
+    await renderPage();
+    const q = screen.getByTestId('queue-missing');
+    expect(q).toHaveAttribute('data-count', '3');
+    const upload = screen.getByRole('link', { name: 'Upload Photos' });
+    expect(q.compareDocumentPosition(upload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    if (role === 'owner') {
+      const trash = screen.getByRole('link', { name: /^Trash/ });
+      expect(trash.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it('hides Queue missing from members', async () => {
+    setupAlt('member', [row('a', { uploadedById: 'member-1' })]);
+    await renderPage();
+    expect(screen.queryByTestId('queue-missing')).toBeNull();
+  });
+
+  it('renders the review badge only on photos the actor can edit', async () => {
+    setupAlt('member', [
+      row('mine', { uploadedById: 'member-1', title: 'Mine' }),
+      row('theirs', { uploadedById: 'someone-else', title: null }),
+    ]);
+    await renderPage();
+    const badges = screen.getAllByTestId('alt-review');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]).toHaveAttribute('data-photo-id', 'mine');
+    expect(badges[0]).toHaveAttribute('data-photo-name', 'Mine');
+  });
+
+  it('lets an admin review any photo, naming untitled ones "photo"', async () => {
+    setupAlt('admin', [row('x', { uploadedById: 'someone-else', title: null })]);
+    await renderPage();
+    expect(screen.getByTestId('alt-review')).toHaveAttribute('data-photo-name', 'photo');
+  });
+
+  it.each([
+    ['review', 'Nothing to review.', 'Every suggestion has been handled.'],
+    ['queued', 'Nothing is queued.', 'No photos are waiting for the worker.'],
+    ['missing', 'Every photo has alt text.', 'Nothing is missing right now.'],
+  ])('shows the %s empty state with a Show all photos link', async (alt, heading, body) => {
+    mockRequireRole.mockResolvedValue({ user: { id: 'owner-1', role: 'owner' }, session: { id: 's-1' } });
+    prismaMock.photo.count.mockResolvedValue(0);
+    prismaMock.photo.findMany.mockResolvedValue([]);
+    prismaMock.collection.findMany.mockResolvedValue([]);
+    await renderPage(undefined, alt);
+    expect(screen.getByText(heading)).toBeInTheDocument();
+    expect(screen.getByText(body)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Show all photos' })).toHaveAttribute('href', '/dashboard/photos');
+    expect(screen.queryByText('No photos uploaded yet.')).toBeNull();
+  });
+
+  it('uses altText, then title, then "Photo" for the thumbnail alt', async () => {
+    setupAlt('owner', [
+      row('a', { altText: 'A dog on a beach', title: 'Beach' }),
+      row('b', { title: 'Only title' }),
+      row('c', { title: null }),
+    ]);
+    await renderPage();
+    expect(screen.getByRole('img', { name: 'A dog on a beach' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Only title' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Photo' })).toBeInTheDocument();
   });
 });
