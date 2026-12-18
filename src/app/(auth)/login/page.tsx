@@ -9,27 +9,23 @@ import {
   normalizeAuthErrorCode,
   unverifiedMessage,
 } from "@/lib/auth-errors";
-import { Suspense, useState } from "react";
+import { useStore } from "@tanstack/react-form";
+import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
+import { loginFormSchema } from "@/lib/schemas";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthAlert, FieldError, type AuthAlertState } from "../auth-alert";
-import {
-  emailError,
-  fieldClass,
-  passwordError,
-  reportFieldErrors,
-  type FieldErrors,
-} from "../field-validation";
+import { AuthAlert, type AuthAlertState } from "../auth-alert";
 import { GoogleButton } from "../google-button";
 import { ResendVerification } from "../resend-verification";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors<"email" | "password">>({});
-  const [loading, setLoading] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   // Branded copy only; the raw ?error= value is never rendered (D-13, D-15).
   const [alert, setAlert] = useState<AuthAlertState | null>(() => {
     if (searchParams.get("reason") === "banned") {
@@ -68,43 +64,49 @@ function LoginForm() {
     }
   }
 
-  async function handleEmailSignIn(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setAlert(null);
-    setError("");
-    setUnverifiedEmail(null);
-    const invalid = { email: emailError(email), password: passwordError(password) };
-    setFieldErrors(invalid);
-    if (reportFieldErrors(e.currentTarget, ["email", "password"], invalid)) return;
-    setLoading(true);
-    let result: Awaited<ReturnType<typeof authClient.signIn.email>>;
-    try {
-      result = await authClient.signIn.email({ email, password });
-    } catch {
-      // The auth client throws (rather than returning { error }) when the
-      // request never completes, e.g. offline.
-      setAlert({ message: AUTH_COPY.requestFailed, variant: "error" });
-      return;
-    } finally {
-      setLoading(false);
-    }
-    if (result.error) {
-      const code = normalizeAuthErrorCode(result.error.code);
-      if (isRateLimitedError(result.error)) {
-        setAlert({ message: AUTH_COPY.rateLimited, variant: "error" });
-      } else if (code === AUTH_ERROR_CODES.BANNED_USER) {
-        setAlert({ message: AUTH_COPY.banned, variant: "error" });
-      } else if (code === AUTH_ERROR_CODES.EMAIL_NOT_VERIFIED) {
-        // Better Auth has already sent a fresh link (D-13).
-        setAlert({ message: unverifiedMessage(email), variant: "error" });
-        setUnverifiedEmail(email);
-      } else {
-        setError("Sign in failed");
+  const form = useZodForm({
+    defaultValues: { email: "", password: "" },
+    schema: loginFormSchema,
+    onSubmitInvalid: ({ value }) => {
+      const parsed = loginFormSchema.safeParse(value);
+      const first = parsed.success ? undefined : parsed.error.issues[0]?.path[0];
+      (first === "password" ? passwordRef : emailRef).current?.focus();
+    },
+    onSubmit: async ({ value }) => {
+      const { email, password } = value;
+      setAlert(null);
+      setError("");
+      setUnverifiedEmail(null);
+      let result: Awaited<ReturnType<typeof authClient.signIn.email>>;
+      try {
+        result = await authClient.signIn.email({ email, password });
+      } catch {
+        // The auth client throws (rather than returning { error }) when the
+        // request never completes, e.g. offline.
+        setAlert({ message: AUTH_COPY.requestFailed, variant: "error" });
+        return;
       }
-    } else {
-      router.push("/dashboard");
-    }
-  }
+      if (result.error) {
+        const code = normalizeAuthErrorCode(result.error.code);
+        if (isRateLimitedError(result.error)) {
+          setAlert({ message: AUTH_COPY.rateLimited, variant: "error" });
+        } else if (code === AUTH_ERROR_CODES.BANNED_USER) {
+          setAlert({ message: AUTH_COPY.banned, variant: "error" });
+        } else if (code === AUTH_ERROR_CODES.EMAIL_NOT_VERIFIED) {
+          // Better Auth has already sent a fresh link (D-13).
+          setAlert({ message: unverifiedMessage(email), variant: "error" });
+          setUnverifiedEmail(email);
+        } else {
+          setError("Sign in failed");
+        }
+      } else {
+        router.push("/dashboard");
+      }
+    },
+  });
+
+  // Subscribed so errors that already exist surface when a submit is attempted.
+  const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
 
   return (
     <div>
@@ -126,43 +128,73 @@ function LoginForm() {
         <div className="flex-1 h-px bg-border" />
       </div>
 
-      <form onSubmit={handleEmailSignIn} noValidate className="space-y-3">
-        <input
-          type="email"
-          name="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            setFieldErrors((prev) => ({ ...prev, email: undefined }));
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void form.handleSubmit();
+        }}
+        className="space-y-3"
+      >
+        <form.Field name="email">
+          {(field) => {
+            const showError =
+              field.state.meta.errors.length > 0 &&
+              (field.state.meta.isBlurred || submissionAttempts > 0);
+            return (
+              <div className="space-y-2">
+                <Label htmlFor="login-email">Email</Label>
+                <Input
+                  id="login-email"
+                  ref={emailRef}
+                  type="email"
+                  name="email"
+                  placeholder="Email"
+                  autoComplete="email"
+                  required
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  onBlur={field.handleBlur}
+                  error={showError ? fieldErrorMessage(field.state.meta.errors) : undefined}
+                />
+              </div>
+            );
           }}
-          required
-          autoComplete="email"
-          aria-invalid={fieldErrors.email ? true : undefined}
-          aria-describedby={fieldErrors.email ? "email-error" : undefined}
-          className={fieldClass(Boolean(fieldErrors.email))}
-        />
-        <FieldError id="email-error" message={fieldErrors.email} />
-        <input
-          type="password"
-          name="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => {
-            setPassword(e.target.value);
-            setFieldErrors((prev) => ({ ...prev, password: undefined }));
+        </form.Field>
+        <form.Field name="password">
+          {(field) => {
+            const showError =
+              field.state.meta.errors.length > 0 &&
+              (field.state.meta.isBlurred || submissionAttempts > 0);
+            return (
+              <div className="space-y-2">
+                <Label htmlFor="login-password">Password</Label>
+                <Input
+                  id="login-password"
+                  ref={passwordRef}
+                  type="password"
+                  name="password"
+                  placeholder="Password"
+                  autoComplete="current-password"
+                  required
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  onBlur={field.handleBlur}
+                  error={showError ? fieldErrorMessage(field.state.meta.errors) : undefined}
+                />
+              </div>
+            );
           }}
-          required
-          autoComplete="current-password"
-          aria-invalid={fieldErrors.password ? true : undefined}
-          aria-describedby={fieldErrors.password ? "password-error" : undefined}
-          className={fieldClass(Boolean(fieldErrors.password))}
-        />
-        <FieldError id="password-error" message={fieldErrors.password} />
+        </form.Field>
         {error && <p className="text-destructive text-xs">{error}</p>}
-        <button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
-          {loading ? "Signing in..." : "Sign In"}
-        </button>
+        <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting] as const}>
+          {([, isSubmitting]) => (
+            <button type="submit" disabled={isSubmitting} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
+              {isSubmitting ? "Signing in..." : "Sign In"}
+            </button>
+          )}
+        </form.Subscribe>
       </form>
 
       <p className="text-xs text-text-dim mt-4 text-center">
