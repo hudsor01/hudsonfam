@@ -93,6 +93,20 @@ describe('session', () => {
       expect(prismaMock.session.deleteMany).not.toHaveBeenCalled();
     });
 
+    it('redirects to /login when there is no session', async () => {
+      mockGetSession.mockResolvedValue(null);
+
+      await expect(requireRole(['owner'])).rejects.toThrow('NEXT_REDIRECT:/login');
+      expect(prismaMock.session.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('redirects a role outside the allowed list to /', async () => {
+      mockGetSession.mockResolvedValue(makeSession({ role: 'superuser', banned: false }));
+
+      await expect(requireRole(['owner', 'admin', 'member'])).rejects.toThrow('NEXT_REDIRECT:/');
+      expect(mockRedirect).toHaveBeenCalledWith('/');
+    });
+
     it('treats a missing role as member', async () => {
       const session = makeSession({ banned: null });
       mockGetSession.mockResolvedValue(session);

@@ -192,6 +192,58 @@ describe('cache headers (SEC-02)', () => {
   });
 });
 
+describe('size and object handling (QUAL-01)', () => {
+  const published = { id: 'p1', published: true, originalPath: null, deletedAt: null };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.photo.findUnique.mockResolvedValue(published as never);
+    mockSend.mockImplementation(async () => ({ Body: body(), ContentType: 'image/webp' }));
+  });
+
+  it.each([
+    [undefined, 'medium'],
+    ['bogus', 'medium'],
+    ['thumbnail', 'thumbnail'],
+    ['medium', 'medium'],
+    ['original', 'original'],
+  ])('size %s resolves to the %s object key', async (size, expected) => {
+    await call('p1', size);
+    expect(mockSend.mock.calls[0][0].input.Key).toBe(`derived/p1-${expected}.webp`);
+  });
+
+  it('NotFound redirects 307 to the placeholder with no-store', async () => {
+    mockSend.mockRejectedValue(Object.assign(new Error('x'), { name: 'NotFound' }));
+    const res = await call('p1');
+    expect(res.status).toBe(307);
+    expect(res.headers.get('Location')).toMatch(/\/api\/images\/placeholder\/p1$/);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('httpStatusCode 404 redirects 307 to the placeholder with no-store', async () => {
+    mockSend.mockRejectedValue(
+      Object.assign(new Error('x'), { name: 'Unknown', $metadata: { httpStatusCode: 404 } })
+    );
+    const res = await call('p1');
+    expect(res.status).toBe(307);
+    expect(res.headers.get('Location')).toMatch(/\/api\/images\/placeholder\/p1$/);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('defaults Content-Type to image/webp and sets Content-Length', async () => {
+    mockSend.mockImplementation(async () => ({ Body: body() }));
+    const res = await call('p1');
+    expect(res.headers.get('Content-Type')).toBe('image/webp');
+    expect(res.headers.get('Content-Length')).toBe('3');
+  });
+
+  it('passes through the R2 ContentType', async () => {
+    mockSend.mockImplementation(async () => ({ Body: body(), ContentType: 'image/jpeg' }));
+    const res = await call('p1');
+    expect(res.headers.get('Content-Type')).toBe('image/jpeg');
+  });
+});
+
 describe('trashed photos (DATA-06 / D-18)', () => {
   const trashedAt = new Date('2026-12-01T00:00:00.000Z');
 
