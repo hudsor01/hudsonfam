@@ -51,7 +51,6 @@ import {
   unbanUser,
   deletePhoto,
   createInvite,
-  deleteInvite,
 } from '@/lib/dashboard-actions';
 
 const fakeSession = {
@@ -83,7 +82,6 @@ describe('dashboard-actions', () => {
     prismaMock.photo.updateMany.mockResolvedValue({ count: 1 });
     mockDeleteImageFiles.mockResolvedValue(undefined);
     prismaMock.inviteToken.create.mockResolvedValue({ id: 'invite-1', token: 'abc-123' });
-    prismaMock.inviteToken.delete.mockResolvedValue({ id: 'invite-1' });
   });
 
   // --------------- Members ---------------
@@ -424,21 +422,6 @@ describe('dashboard-actions', () => {
     );
   });
 
-  describe('deleteInvite', () => {
-    it('deletes invite (owner only) and returns ok', async () => {
-      expect(await deleteInvite('invite-1')).toEqual({ ok: true });
-
-      expect(mockRequireRole).toHaveBeenCalledWith(['owner']);
-      expect(prismaMock.inviteToken.delete).toHaveBeenCalledWith({ where: { id: 'invite-1' } });
-      expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/members');
-    });
-
-    it('returns NOT_FOUND on P2025', async () => {
-      prismaMock.inviteToken.delete.mockRejectedValue(prismaErr('P2025'));
-      expect(await deleteInvite('gone')).toEqual({ ok: false, error: 'NOT_FOUND' });
-    });
-  });
-
   // --------------- AUTHZ-07 validation and typed errors ---------------
 
   describe('AUTHZ-07 id validation', () => {
@@ -450,12 +433,10 @@ describe('dashboard-actions', () => {
       expect(await banUser(id, 'x')).toEqual(INVALID_INPUT);
       expect(await unbanUser(id)).toEqual(INVALID_INPUT);
       expect(await deletePhoto(id)).toEqual(INVALID_INPUT);
-      expect(await deleteInvite(id)).toEqual(INVALID_INPUT);
       expect(mockRequireRole).toHaveBeenCalled();
       expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
       expect(prismaMock.photo.findUnique).not.toHaveBeenCalled();
       expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-      expect(prismaMock.inviteToken.delete).not.toHaveBeenCalled();
       expectNoMemberWrite();
     });
 

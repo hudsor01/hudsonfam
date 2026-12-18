@@ -18,7 +18,6 @@ import {
   idSchema,
   photoIdListSchema,
   photoLayoutSchema,
-  publishedFlagSchema,
   collectionInputSchema,
   collectionUpdateSchema,
 } from "@/lib/schemas";
@@ -272,35 +271,6 @@ export async function setPhotoLayout(
     if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
     throw err;
   }
-  await revalidateSurfaces();
-  return actionOk();
-}
-
-export async function setPhotoPublished(
-  photoId: string,
-  published: boolean
-): Promise<ActionResult> {
-  const session = await requireRole(EDIT_ROLES);
-  const pid = idSchema.safeParse(photoId);
-  const flag = publishedFlagSchema.safeParse(published);
-  if (!pid.success || !flag.success) return actionError("INVALID_INPUT");
-  const actor = actorFromSession(session);
-
-  if (!isAdminish(actor)) {
-    // Pitfall 10: a member may unpublish their own photo even when the owner
-    // has placed it on a surface (memorial/featured). Allowed by D-07 — the
-    // photo is theirs; the surface simply stops showing it.
-    const photo = await loadPhoto(photoId);
-    if (!photo || photo.deletedAt !== null) return actionError("NOT_FOUND");
-    if (!canEditPhoto(actor, photo)) return actionError("PERMISSION_DENIED");
-  }
-
-  // D-06: a trashed (or missing) photo matches nothing, so its flag is left alone.
-  const { count } = await prisma.photo.updateMany({
-    where: { id: photoId, ...NOT_DELETED },
-    data: { published: flag.data },
-  });
-  if (count === 0) return actionError("NOT_FOUND");
   await revalidateSurfaces();
   return actionOk();
 }

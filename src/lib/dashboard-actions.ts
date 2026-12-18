@@ -170,16 +170,3 @@ export async function createInvite(
   const emailed = inviteUrl ? await sendInviteEmail(email, inviteUrl, token) : false;
   return actionOk({ token, inviteUrl, emailed });
 }
-
-export async function deleteInvite(id: string): Promise<ActionResult> {
-  await requireRole(["owner"]);
-  if (!idSchema.safeParse(id).success) return actionError("INVALID_INPUT");
-  try {
-    await prisma.inviteToken.delete({ where: { id } });
-  } catch (err) {
-    if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
-    throw err;
-  }
-  revalidatePath("/dashboard/members");
-  return actionOk();
-}

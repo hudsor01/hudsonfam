@@ -143,7 +143,6 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
     'removePhotoFromCollection',
     'reorderCollectionPhoto',
     'setPhotoLayout',
-    'setPhotoPublished',
     'createCollection',
     'updateCollection',
     'deleteCollection',

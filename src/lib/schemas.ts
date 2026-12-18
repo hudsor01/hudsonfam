@@ -45,7 +45,6 @@ export const altTextReviewSchema = z.object({
 });
 export const photoIdListSchema = z.array(idSchema).min(1).max(2000);
 export const photoLayoutSchema = z.enum(["auto", "wide", "tall", "feature"]);
-export const publishedFlagSchema = z.boolean();
 export const collectionInputSchema = z.object({
   title: z.string(),
   description: z.string().optional(),

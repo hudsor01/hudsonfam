@@ -17,7 +17,6 @@ import {
   menuSlugsSchema,
   photoIdListSchema,
   photoLayoutSchema,
-  publishedFlagSchema,
   uploadTextFieldsSchema,
 } from '@/lib/schemas';
 import { ALT_COPY } from '@/lib/alt-text-config';
@@ -43,13 +42,11 @@ describe('server primitives', () => {
     expect(photoIdListSchema.safeParse(Array.from({ length: 2000 }, (_, i) => `id${i}`)).success).toBe(true);
   });
 
-  it('photoLayoutSchema and publishedFlagSchema', () => {
+  it('photoLayoutSchema', () => {
     for (const l of ['auto', 'wide', 'tall', 'feature']) {
       expect(photoLayoutSchema.safeParse(l).success).toBe(true);
     }
     expect(photoLayoutSchema.safeParse('huge').success).toBe(false);
-    expect(publishedFlagSchema.safeParse(true).success).toBe(true);
-    expect(publishedFlagSchema.safeParse('true').success).toBe(false);
   });
 
   it('uploadTextFieldsSchema', () => {
