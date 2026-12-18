@@ -766,7 +766,7 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 49-18-PLAN.md — Push the branch and open one PR on one owner go naming both; all checks green
+- [x] 49-18-PLAN.md — Push the branch and open one PR on one owner go naming both; all checks green
 
 **Wave 10** *(blocked on Wave 9 completion)*
 
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 17/23 | In Progress|  |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 18/23 | In Progress|  |
