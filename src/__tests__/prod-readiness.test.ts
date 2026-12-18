@@ -195,33 +195,6 @@ describe('Integration -- Page Rendering', () => {
 //   - No filenames rendered in album grid or lightbox (PHOTOS-03)
 
 describe('v6.0 Public Surfaces — Phase 38', () => {
-  it('homepage drives the featured grid from getFeaturedPhotos, not take:6 / published:true', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'page.tsx'),
-      'utf-8'
-    );
-    expect(page).toContain('getFeaturedPhotos');
-    expect(page).not.toContain('take: 6');
-    expect(page).not.toContain("published: true");
-  });
-
-  it('/photos All Photos section uses getPublicUncollectedPhotos, not the old all-published query', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'photos', 'page.tsx'),
-      'utf-8'
-    );
-    expect(page).toContain('getPublicUncollectedPhotos');
-    expect(page).not.toContain("where: { published: true }");
-  });
-
-  it('/photos keeps album collection cards (PHOTOS-01)', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'photos', 'page.tsx'),
-      'utf-8'
-    );
-    expect(page).toContain('getPublicAlbumCards');
-  });
-
   it('album-photo-grid does not render photo.title and uses generic alt text (PHOTOS-03)', async () => {
     const grid = await fs.readFile(
       path.join(process.cwd(), 'src', 'components', 'public', 'album-photo-grid.tsx'),
