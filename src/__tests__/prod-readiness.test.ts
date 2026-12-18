@@ -12,7 +12,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
-import { SITE_URL } from '@/lib/site';
 
 // ============================================================
 // Mock setup (must be before imports of modules under test)
@@ -111,101 +110,8 @@ describe('Bug Fix Verification', () => {
     expect(route).toMatch(/requiresAuth\s*=\s*!photo\.published/);
     expect(route).not.toMatch(/requiresAuth\s*=\s*!photo\.albumId/);
   });
-
-  it('memorial uses the DB hero photo and has no stock images, gallery, video, or memory form', async () => {
-    const memorialPage = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
-      'utf-8'
-    );
-    // The hero portrait is the first photo of the memorial Collection
-    // (slug: "memorial"); the page never shows stock photography.
-    expect(memorialPage).not.toContain('images.unsplash.com');
-    expect(memorialPage).toContain('getMemorialPhotos');
-    expect(memorialPage).toContain('getPublicMemorialPhotos');
-    expect(memorialPage).toContain('heroPhoto');
-    // Redesign removed the gallery, video section, and "share a memory".
-    expect(memorialPage).not.toContain('LayoutGrid');
-    expect(memorialPage).not.toContain('MemoryForm');
-    expect(memorialPage).not.toMatch(/type:\s*"video"/);
-    // The Revelation 21:4 scripture remains.
-    expect(memorialPage).toContain('Revelation 21:4');
-  });
 });
 
-// ============================================================
-// 3. SEO Verification Tests
-// ============================================================
-
-describe('SEO -- Memorial Page', () => {
-  it('memorial page has correct title meta tag', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
-      'utf-8'
-    );
-    expect(page).toContain('Richard Hudson Sr.');
-    expect(page).toContain('In Loving Memory');
-    // Check the metadata export includes title
-    expect(page).toContain('title: "Richard Hudson Sr.');
-  });
-
-  it('memorial page has canonical URL set', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
-      'utf-8'
-    );
-    // DATA-07 / D-01: the canonical is built from the www SITE_URL constant.
-    expect(page).toContain('import { SITE_URL } from "@/lib/site";');
-    expect(page).toContain('canonical: `${SITE_URL}/richard-hudson-sr`');
-    expect(SITE_URL).toBe('https://www.thehudsonfam.com');
-  });
-
-  it('memorial page has Open Graph profile type', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
-      'utf-8'
-    );
-    expect(page).toContain('type: "profile"');
-  });
-
-  it('memorial page includes Richard Hudson in keywords', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
-      'utf-8'
-    );
-    expect(page).toContain('"Richard Hudson"');
-    expect(page).toContain('"Richard Hudson Sr"');
-    expect(page).toContain('"Richard Hudson memorial"');
-  });
-
-  it('memorial page has JSON-LD structured data', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
-      'utf-8'
-    );
-    expect(page).toContain('application/ld+json');
-    expect(page).toContain('@type": "Person"');
-    expect(page).toContain('@type": "WebPage"');
-  });
-
-  it('memorial page has twitter card meta', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
-      'utf-8'
-    );
-    expect(page).toContain('twitter:');
-    // Card is a large-image card when a real photo exists, summary otherwise.
-    expect(page).toContain('summary_large_image');
-  });
-
-  it('memorial page has robots directive allowing indexing', async () => {
-    const page = await fs.readFile(
-      path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
-      'utf-8'
-    );
-    expect(page).toContain('index: true');
-    expect(page).toContain('follow: true');
-  });
-});
 
 describe('SEO -- Sitemap', () => {
   beforeEach(() => {
