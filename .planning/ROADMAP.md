@@ -741,7 +741,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 49-11-PLAN.md — Worker script, launchd plist renderer, addendum guardrails (QUAL-09)
+- [x] 49-11-PLAN.md — Worker script, launchd plist renderer, addendum guardrails (QUAL-09)
 - [ ] 49-12-PLAN.md — Alt-text review badge and dialog (QUAL-09)
 
 **Wave 4** *(blocked on Wave 3 completion)*
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 10/23 | In Progress|  |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 11/23 | In Progress|  |
