@@ -65,7 +65,7 @@ describe('noindex metadata (D-05)', () => {
 
   it('recipe generateMetadata is not noindexed', async () => {
     const meta = await recipeMetadata({ params: Promise.resolve({ slug: 'almond-cookies' }) });
-    expect(meta.title).toBeDefined();
+    expect(meta.title).toBe('Almond Cookies');
     expect(isIndexable(meta.robots)).toBe(true);
   });
 
