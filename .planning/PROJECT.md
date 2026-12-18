@@ -17,7 +17,7 @@ A single home for the Hudson family — content for everyone, and Grandma Hudson
 - MDX (recipes content, file-based in `content/recipes/`)
 - Vitest + MSW; Playwright (hydration monitor only)
 - Resend (REST, hosted templates) for verify/reset/invite mail
-- **Alt-text worker** — `bun run alt:generate` on the owner's Mac (mlx-vlm, launchd agent); drafts go to the dashboard review queue, public pages use only reviewed alt text
+- **Alt-text worker** — `bun run alt:generate` on the owner's Mac (mlx-vlm, launchd agent); drafts land in `altText` (public alt, AI suggestion until reviewed) and the dashboard review queue; caption suggestions stay dashboard-only until accepted
 - **Hydration monitor** — `.github/workflows/hydration.yml` (daily, Playwright against production; opens an issue on failure)
 - CI: `.github/workflows/{ci,audit,hydration}.yml` (scheduled workflows are disabled by GitHub after 60 days without repository activity)
 
