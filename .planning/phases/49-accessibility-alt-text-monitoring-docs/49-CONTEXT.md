@@ -54,6 +54,23 @@ Finish v7.0 with UI consistency and accessibility, meaningful alt text on every 
 ### Theme contrast (owner decision 2026-12-18)
 - **D-13:** Keep the current brand colors. Measured WCAG AA shortfalls for normal text: `primary-foreground` on `primary` 3.93:1 and `primary` text on linen 3.65:1, `text-dim` 2.99-3.22:1, and `success` on linen 4.38:1 (4.71:1 on card). The owner chose not to darken them. Record them as a known residual in STATE.md. Do not change these token values in this phase. New UI must not add new failing pairings: use `foreground` or `muted-foreground` for new body text, and keep `text-dim` to the existing metadata uses.
 
+### Worker details (settled after the research addendum, 2026-12-18; Claude's recommendations, owner-visible)
+- **D-14:** The vision server is `mlx-vlm` 0.8.5 in its own venv, `~/mlx-vlm-venv` (uv, Python 3.12), bound to `127.0.0.1:8082`, with `HF_HUB_CACHE` set to the existing cache and `HF_HUB_OFFLINE=1`, so it reuses the one cached model. The worker starts the server per run and stops it after:
+  - it exits before loading anything when there is no work;
+  - it refuses to start if port 8082 is busy;
+  - it stops the server in `finally` and on signals.
+
+  The Safe Chain 48 h minimum age applies to the uv/pip install, as it does to bun. The install is a checkpoint that needs the owner's go.
+- **D-15:** The worker runs from a dedicated clone at `~/Developer/hudsonfam-worker` on `main`, so phase branches in the main checkout never affect it. Bun runs with `--env-file` pointing at the main checkout's `.env.local`, so no secrets are copied. The owner updates the clone by hand with `git pull --ff-only` after merges; there is no auto-pull. The launchd plist uses `StartInterval` equal to `ALT_WORKER_INTERVAL_MINUTES` × 60, plus `ProcessType Interactive`. A test pins the plist interval to the constant. Creating the clone and installing the launchd job are separate checkpoints, each needing the owner's go.
+- **D-16:** Worker-written suggestions reach public pages through the existing public cache expiry, within about an hour. There is no revalidate route and no secret on the Mac. Reviewer actions (accept, edit, reject) still invalidate immediately with `updateTag`. The dashboard reads directly, so worker output shows there at once.
+- **D-17:** The schema adds six nullable `Photo` columns: `altText`, `captionSuggestion`, `altGeneratedAt`, `altReviewedAt`, `altRequestedAt` (the queue flag) and `altAttemptedAt` (failure cooldown, so a failing photo is not retried every run). `caption` stays the owner-reviewed field. The memorial page renders `caption` publicly, so an AI caption lives in `captionSuggestion` until accepted. The worker write is guarded so it never overwrites reviewed text.
+- **D-18:** Execution gates, in order, each needing a separate owner go:
+  1. the production migration (`bunx prisma migrate deploy`, never `db push`), before deploying the code that reads the columns;
+  2. the uv install of `mlx-vlm`;
+  3. creating the worker clone;
+  4. the first live run, which is the backfill. Before it, check memory headroom (about 40-45 GB peak with the 8081 job; no other large model resident) and record the real numbers;
+  5. the launchd install.
+
 ### Claude's Discretion
 - Lightbox: rebuild it on the installed shadcn/Radix `dialog.tsx` (role, focus trap, Escape, focus return), keeping current navigation and the id-only props.
 - Photo actions: visible on `:focus-visible` and `:focus-within`, not hover-only, and reachable by Tab.
