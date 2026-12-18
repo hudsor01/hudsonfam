@@ -13,7 +13,7 @@ const WF_DIR = path.join(ROOT, ".github", "workflows");
 
 const workflows = fs
   .readdirSync(WF_DIR)
-  .filter((f) => f.endsWith(".yml"))
+  .filter((f) => /\.ya?ml$/.test(f))
   .map((f) => {
     const text = fs.readFileSync(path.join(WF_DIR, f), "utf8");
     const code = text
@@ -62,10 +62,9 @@ describe("workflow hygiene", () => {
     }
   });
 
-  it("never pushes, tags, comments, uses secrets or ignores advisories", () => {
+  it("never pushes, tags, comments or ignores advisories", () => {
     const banned = [
       "pull_request_target",
-      "${{ secrets.",
       "git push",
       "git tag",
       "gh pr",
@@ -77,6 +76,67 @@ describe("workflow hygiene", () => {
       for (const b of banned) {
         expect(w.code.includes(b), `${w.file}: contains "${b}"`).toBe(false);
       }
+    }
+  });
+
+  it("references no secrets in any spelling", () => {
+    // Whitespace is stripped so `${{secrets.X}}` and `${{  secrets.X }}` match
+    // the same as the canonical form.
+    const bannedCompact = ["secrets:inherit", "secrets[", "toJSON(secrets)"];
+    for (const w of workflows) {
+      const compact = w.code.replace(/\s+/g, "");
+      expect(
+        /\$\{\{[^}]*\bsecrets\b/.test(w.code.replace(/\s+/g, " ")),
+        `${w.file}: interpolates secrets`,
+      ).toBe(false);
+      for (const b of bannedCompact) {
+        expect(compact.includes(b), `${w.file}: contains "${b}"`).toBe(false);
+      }
+    }
+  });
+
+  it("never interpolates untrusted context into a run script", () => {
+    const untrusted =
+      /\$\{\{[^}]*\b(github\.event|github\.head_ref|github\.actor|github\.ref_name|inputs|env\.[A-Za-z_]*(TITLE|BODY|REF))\b/;
+    for (const w of workflows) {
+      let runIndent = -1;
+      w.code.split("\n").forEach((line, i) => {
+        const indent = line.length - line.trimStart().length;
+        const m = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(line);
+        let inRun = false;
+        if (m) {
+          runIndent = m[1].length + (line.trimStart().startsWith("-") ? 2 : 0);
+          inRun = true;
+        } else if (runIndent >= 0 && line.trim() !== "") {
+          if (indent > runIndent) inRun = true;
+          else runIndent = -1;
+        }
+        if (inRun) {
+          expect(
+            untrusted.test(line),
+            `${w.file}:${i + 1}: untrusted context in run script`,
+          ).toBe(false);
+        }
+      });
+    }
+  });
+
+  it("pins the same bun version as package.json packageManager (IN-04)", () => {
+    const pm = /^bun@(\d+\.\d+\.\d+)$/.exec(
+      JSON.parse(read("package.json")).packageManager ?? "",
+    );
+    expect(pm).not.toBeNull();
+    const pins = workflows.flatMap((w) =>
+      [...w.code.matchAll(/^\s*bun-version:\s*(\S+)\s*$/gm)].map((m) => ({
+        file: w.file,
+        v: m[1],
+      })),
+    );
+    expect(pins.length).toBeGreaterThan(0);
+    for (const p of pins) {
+      expect(p.v, `${p.file}: bun-version drifted from packageManager`).toBe(
+        pm![1],
+      );
     }
   });
 
