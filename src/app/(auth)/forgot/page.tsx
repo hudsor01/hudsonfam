@@ -7,60 +7,66 @@ import {
   isRateLimitedError,
   normalizeAuthErrorCode,
 } from "@/lib/auth-errors";
+import { useStore } from "@tanstack/react-form";
+import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
+import { forgotFormSchema } from "@/lib/schemas";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useEffect, useRef, useState } from "react";
-import { AuthAlert, FieldError } from "../auth-alert";
-import { emailError, fieldClass, reportFieldErrors } from "../field-validation";
+import { AuthAlert } from "../auth-alert";
 
 export default function ForgotPage() {
-  const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [sentEmail, setSentEmail] = useState("");
   const [alert, setAlert] = useState<string | null>(null);
-  const [emailInvalid, setEmailInvalid] = useState<string | undefined>();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (sent) headingRef.current?.focus();
   }, [sent]);
 
-  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setAlert(null);
-    const invalid = emailError(email);
-    setEmailInvalid(invalid);
-    if (reportFieldErrors(e.currentTarget, ["email"], { email: invalid })) return;
-    setLoading(true);
-    try {
-      const result = await authClient.requestPasswordReset({ email, redirectTo: "/reset" });
-      if (result?.error) {
-        if (isRateLimitedError(result.error)) {
-          setAlert(AUTH_COPY.rateLimited);
-        } else if (
-          result.error.status === 400 ||
-          normalizeAuthErrorCode(result.error.code) === AUTH_ERROR_CODES.INVALID_EMAIL
-        ) {
-          setAlert(AUTH_COPY.invalidEmail);
-        } else {
-          setAlert(AUTH_COPY.sendFailed);
+  const form = useZodForm({
+    defaultValues: { email: "" },
+    schema: forgotFormSchema,
+    onSubmitInvalid: () => emailRef.current?.focus(),
+    onSubmit: async ({ value }) => {
+      const { email } = value;
+      setAlert(null);
+      try {
+        const result = await authClient.requestPasswordReset({ email, redirectTo: "/reset" });
+        if (result?.error) {
+          if (isRateLimitedError(result.error)) {
+            setAlert(AUTH_COPY.rateLimited);
+          } else if (
+            result.error.status === 400 ||
+            normalizeAuthErrorCode(result.error.code) === AUTH_ERROR_CODES.INVALID_EMAIL
+          ) {
+            setAlert(AUTH_COPY.invalidEmail);
+          } else {
+            setAlert(AUTH_COPY.sendFailed);
+          }
+          return;
         }
-        return;
+        // Better Auth answers every well-formed request with the same 2xx and
+        // swallows Resend failures for real accounts, so this page cannot and must
+        // not distinguish account existence (D-20, D-22).
+        setSentEmail(email);
+        setSent(true);
+      } catch {
+        setAlert(AUTH_COPY.sendFailed);
       }
-      // Better Auth answers every well-formed request with the same 2xx and
-      // swallows Resend failures for real accounts, so this page cannot and must
-      // not distinguish account existence (D-20, D-22).
-      setSent(true);
-    } catch {
-      setAlert(AUTH_COPY.sendFailed);
-    } finally {
-      setLoading(false);
-    }
-  }
+    },
+  });
+
+  // Subscribed so errors that already exist surface when a submit is attempted.
+  const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
 
   if (sent) {
     return (
       <div>
         <h1 ref={headingRef} tabIndex={-1} className="text-xl font-serif text-foreground mb-2 focus:outline-none">Check Your Email</h1>
-        <p className="text-sm text-muted-foreground mb-6">If an account exists for {email}, we&apos;ve sent a link to reset your password. It expires in 1 hour.</p>
+        <p className="text-sm text-muted-foreground mb-6">If an account exists for {sentEmail}, we&apos;ve sent a link to reset your password. It expires in 1 hour.</p>
         <p className="text-xs text-text-dim text-center">
           <a href="/login" className="text-primary hover:underline">Back to sign in</a>
         </p>
@@ -73,26 +79,47 @@ export default function ForgotPage() {
       <h1 className="text-xl font-serif text-foreground mb-1">Reset Password</h1>
       <p className="text-sm text-muted-foreground mb-6">Enter your email and we&apos;ll send a reset link</p>
       {alert && <AuthAlert message={alert} />}
-      <form onSubmit={handleSubmit} noValidate className="space-y-3">
-        <input
-          type="email"
-          name="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            setEmailInvalid(undefined);
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void form.handleSubmit();
+        }}
+        className="space-y-3"
+      >
+        <form.Field name="email">
+          {(field) => {
+            const showError =
+              field.state.meta.errors.length > 0 &&
+              (field.state.meta.isBlurred || submissionAttempts > 0);
+            return (
+              <div className="space-y-2">
+                <Label htmlFor="forgot-email">Email</Label>
+                <Input
+                  id="forgot-email"
+                  ref={emailRef}
+                  type="email"
+                  name="email"
+                  placeholder="Email"
+                  autoComplete="email"
+                  required
+                  value={field.state.value}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  onBlur={field.handleBlur}
+                  error={showError ? fieldErrorMessage(field.state.meta.errors) : undefined}
+                />
+              </div>
+            );
           }}
-          required
-          autoComplete="email"
-          aria-invalid={emailInvalid ? true : undefined}
-          aria-describedby={emailInvalid ? "email-error" : undefined}
-          className={fieldClass(Boolean(emailInvalid))}
-        />
-        <FieldError id="email-error" message={emailInvalid} />
-        <button type="submit" disabled={loading} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
-          {loading ? "Sending..." : "Send Reset Link"}
-        </button>
+        </form.Field>
+        <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting] as const}>
+          {([, isSubmitting]) => (
+            <button type="submit" disabled={isSubmitting} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">
+              {isSubmitting ? "Sending..." : "Send Reset Link"}
+            </button>
+          )}
+        </form.Subscribe>
       </form>
       <p className="text-xs text-text-dim mt-4 text-center">
         <a href="/login" className="text-primary hover:underline">Back to sign in</a>

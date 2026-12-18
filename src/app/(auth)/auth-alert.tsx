@@ -14,12 +14,14 @@ export function AuthAlert({
   variant?: AuthAlertState["variant"];
 }) {
   if (variant === "success") {
+    // Success text on its 10% tint is 4.17:1, so the text uses foreground and
+    // the icon carries the color (UI-SPEC Surface 4, D-13 tokens unchanged).
     return (
       <div
         role="status"
-        className="bg-success/10 border border-success/25 text-success rounded-lg px-4 py-4 text-sm mb-4 flex gap-2"
+        className="bg-success/10 border border-success/25 text-foreground rounded-lg px-4 py-4 text-sm mb-4 flex gap-2"
       >
-        <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
+        <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
         <p>{message}</p>
       </div>
     );

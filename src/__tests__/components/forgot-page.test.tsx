@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { AUTH_COPY } from '@/lib/auth-errors';
 
 const authMocks = vi.hoisted(() => ({
@@ -104,16 +104,31 @@ describe('ForgotPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('empty or malformed email: inline themed error, no request', () => {
+  it('empty or malformed email: inline themed error, no request', async () => {
     render(<ForgotPage />);
     const form = screen.getByRole('button', { name: 'Send Reset Link' }).closest('form');
     expect(form).toHaveAttribute('novalidate');
     fillAndSubmit({}, 'Send Reset Link');
-    expect(screen.getByText(AUTH_COPY.emailRequired)).toBeInTheDocument();
+    expect(await screen.findByText(AUTH_COPY.emailRequired)).toBeInTheDocument();
     fillAndSubmit({ Email: 'not-an-email' }, 'Send Reset Link');
-    expect(screen.getByText(AUTH_COPY.invalidEmail)).toBeInTheDocument();
+    expect(await screen.findByText(AUTH_COPY.invalidEmail)).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Email')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByPlaceholderText('Email')).toHaveFocus();
+    await waitFor(() => expect(screen.getByPlaceholderText('Email')).toHaveFocus());
+    expect(authMocks.requestPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it('labels the email field and focuses it after an empty submit (QUAL-06)', async () => {
+    render(<ForgotPage />);
+    const input = screen.getByLabelText('Email');
+    expect(input).toHaveAttribute('type', 'email');
+    const form = screen.getByRole('button', { name: 'Send Reset Link' }).closest('form');
+    if (!form) throw new Error('form not found');
+    fireEvent.submit(form);
+    const msg = await screen.findByText(AUTH_COPY.emailRequired);
+    expect(screen.getAllByText(AUTH_COPY.emailRequired)).toHaveLength(1);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input.getAttribute('aria-describedby')).toContain(msg.id);
+    await waitFor(() => expect(input).toHaveFocus());
     expect(authMocks.requestPasswordReset).not.toHaveBeenCalled();
   });
 });
