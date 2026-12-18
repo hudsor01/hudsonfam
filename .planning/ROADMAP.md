@@ -682,7 +682,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 48-02-PLAN.md — CI `prisma validate · build` hermetic job, persist-credentials false, `Audit` workflow (PR + daily + manual), Renovate removed, workflow-hygiene guard
+- [x] 48-02-PLAN.md — CI `prisma validate · build` hermetic job, persist-credentials false, `Audit` workflow (PR + daily + manual), Renovate removed, workflow-hygiene guard
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -733,5 +733,5 @@ Plans:
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
-| 48. Tests, CI & Automation | 1/7 | In Progress|  |
+| 48. Tests, CI & Automation | 2/7 | In Progress|  |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
