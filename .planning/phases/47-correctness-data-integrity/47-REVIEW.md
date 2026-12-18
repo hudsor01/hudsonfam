@@ -142,3 +142,15 @@ _Depth: standard_
   - Production (Neon, SELECT only): 5 collections, 0 slugs fail `^[a-z0-9-]{1,80}$`, longest 31 characters.
   - New slugs are capped at 60 (`SLUG_MAX_LENGTH`, `src/lib/slug.ts:7`), so no album can fall outside the guard.
 - **IN-01, IN-02, IN-03: confirmed as described.**
+
+## Fixes (48482a9, local on phase/48-tests-ci-automation)
+
+| Finding | Outcome |
+|---|---|
+| WR-01 | Fixed: the edit form sends an emptied description as ""; the server stores null. Form and action tests added |
+| WR-02 | No change: not reachable (see verification above) |
+| IN-01 | Fixed: new DESCRIPTION_TOO_LONG code, shown inline under Description with focus there |
+| IN-02 | Fixed: CRON_SECRET minimum raised to 32, matching the runbook; the production secret is 64 hex characters |
+| IN-03 | Fixed: the runbook covers photos purged after a restore point |
+
+Gate: typecheck, lint and 1791 tests in 101 files pass. The hermetic build generates 1033/1033 pages; its only messages are the known env-less Better Auth notices.
