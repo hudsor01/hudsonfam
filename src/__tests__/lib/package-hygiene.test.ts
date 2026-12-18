@@ -66,6 +66,17 @@ describe('resolutions and overrides policy (DEPS-04, D-09)', () => {
     }
   });
 
+  it('resolves effect to a patched version in bun.lock (IN-03)', () => {
+    const lock = fs.readFileSync(path.resolve(ROOT, 'bun.lock'), 'utf8');
+    const resolved = [...lock.matchAll(/"effect@(\d+)\.(\d+)\.(\d+)"/g)].map((m) =>
+      m.slice(1).map(Number),
+    );
+    expect(resolved.length).toBeGreaterThan(0);
+    for (const v of resolved) {
+      expect(atLeast(v, [3, 22, 1]), `bun.lock resolves effect@${v.join('.')}`).toBe(true);
+    }
+  });
+
   it('declares postcss as an exact direct dependency (>= 8.5.34)', () => {
     const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(pkg.dependencies?.postcss ?? '');
     expect(m).not.toBeNull();
