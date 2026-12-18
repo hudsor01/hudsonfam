@@ -51,3 +51,20 @@ None. (The first mutation attempt was redone so the failure came from the preren
 None.
 
 ## Self-Check: PASSED
+
+## Orchestrator addendum: connection() coverage across all nine pages
+
+The executor proved the mutation only for `/`. The orchestrator then removed `connection()` and its import from each of the other eight pages the deleted scan listed. Each page was mutated alone in a clone without `.env*`, and built with the CI placeholder env and `DATABASE_URL` unset.
+
+| Page | Build | Route table vs unmutated build |
+|------|-------|--------------------------------|
+| `(public)/photos/page.tsx` | exit 1, `Error occurred prerendering page "/photos"` | n/a (build fails) |
+| `(public)/photos/[album]/page.tsx` | exit 0 | identical |
+| `(dashboard)/dashboard/page.tsx` | exit 0 | identical |
+| `(dashboard)/dashboard/photos/page.tsx` | exit 0 | identical |
+| `(dashboard)/dashboard/photos/albums/page.tsx` | exit 0 | identical |
+| `(dashboard)/dashboard/photos/albums/[id]/page.tsx` | exit 0 | identical |
+| `(dashboard)/dashboard/photos/upload/page.tsx` | exit 0 | identical |
+| `(dashboard)/dashboard/members/page.tsx` | exit 0 | identical |
+
+On the seven pages that still build, `connection()` changes nothing at build time. They are already dynamic through `requireRole` (request headers) or dynamic route params, and the full route tables (`◐` partial prerender) match the unmutated build line for line. On `/` and `/photos`, the only pages where it decides whether the page renders at build, removing it fails the `prisma validate · build` job. Deleting the scan therefore lost no behavioural coverage.
