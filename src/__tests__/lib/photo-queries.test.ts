@@ -12,6 +12,7 @@ import {
   getPublicAlbumBySlug,
   getPublicMemorialPhotos,
 } from '@/lib/photo-queries';
+import { toPublicPhoto } from '@/lib/public-photo';
 import { FEATURED_SLUG, FEATURED_MAX } from '@/lib/featured';
 
 describe('getFeaturedPhotos', () => {
@@ -43,7 +44,7 @@ describe('getFeaturedPhotos', () => {
             where: { photo: { published: true, deletedAt: null } },
             orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
             take: FEATURED_MAX,
-            select: { photo: { select: { id: true } } },
+            select: { photo: { select: { id: true, altText: true } } },
           },
         },
       })
@@ -58,9 +59,9 @@ describe('getFeaturedPhotos', () => {
     expect(result).toEqual([]);
   });
 
-  it('maps CollectionPhoto join rows to { id } only when collection exists', async () => {
-    const photo1 = { id: 'p1' };
-    const photo2 = { id: 'p2' };
+  it('maps CollectionPhoto join rows to { id, alt } only when collection exists', async () => {
+    const photo1 = { id: 'p1', altText: ' A dog ' };
+    const photo2 = { id: 'p2', altText: null };
     prismaMock.collection.findUnique.mockResolvedValue({
       id: 'col1',
       slug: FEATURED_SLUG,
@@ -72,7 +73,10 @@ describe('getFeaturedPhotos', () => {
 
     const result = await getFeaturedPhotos();
 
-    expect(result).toEqual([photo1, photo2]);
+    expect(result).toEqual([
+      { id: 'p1', alt: 'A dog' },
+      { id: 'p2', alt: null },
+    ]);
   });
 });
 
@@ -167,11 +171,22 @@ describe('getUncollectedPhotos', () => {
   });
 });
 
+describe('toPublicPhoto', () => {
+  it('trims alt text and maps empty or null to null', () => {
+    expect(toPublicPhoto({ id: 'p1', altText: '  A dog on a porch  ' })).toEqual({
+      id: 'p1',
+      alt: 'A dog on a porch',
+    });
+    expect(toPublicPhoto({ id: 'p1', altText: null })).toEqual({ id: 'p1', alt: null });
+    expect(toPublicPhoto({ id: 'p1', altText: '   ' })).toEqual({ id: 'p1', alt: null });
+  });
+});
+
 describe('getPublicUncollectedPhotos', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('filters published, non-trashed and album none, selecting ids only', async () => {
-    prismaMock.photo.findMany.mockResolvedValue([{ id: 'p1' }]);
+    prismaMock.photo.findMany.mockResolvedValue([{ id: 'p1', altText: 'A cat' }] as never);
 
     const result = await getPublicUncollectedPhotos();
 
@@ -182,9 +197,9 @@ describe('getPublicUncollectedPhotos', () => {
         collections: { none: { collection: { kind: 'album' } } },
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true },
+      select: { id: true, altText: true },
     });
-    expect(result).toEqual([{ id: 'p1' }]);
+    expect(result).toEqual([{ id: 'p1', alt: 'A cat' }]);
   });
 });
 
@@ -318,7 +333,7 @@ describe('getPublicAlbumBySlug', () => {
       title: 'T',
       description: null,
       kind: 'album',
-      photos: [{ photo: { id: 'p1' } }],
+      photos: [{ photo: { id: 'p1', altText: ' A lake ' } }],
     } as never);
 
     const result = await getPublicAlbumBySlug('x');
@@ -336,9 +351,9 @@ describe('getPublicAlbumBySlug', () => {
       title: 'T',
       description: null,
       kind: 'album',
-      photos: [{ id: 'p1' }],
+      photos: [{ id: 'p1', alt: 'A lake' }],
     });
-    expect(Object.keys(result!.photos[0])).toEqual(['id']);
+    expect(Object.keys(result!.photos[0]).sort()).toEqual(['alt', 'id']);
   });
 });
 

@@ -26,7 +26,16 @@ describe('public client components receive ids only', () => {
   for (const name of components) {
     it(`${name} references no photo storage or user fields`, () => {
       const src = read(path.join(SRC, 'components/public', name));
-      for (const forbidden of ['thumbnailPath', 'originalPath', 'uploadedById', 'takenAt']) {
+      for (const forbidden of [
+        'thumbnailPath',
+        'originalPath',
+        'uploadedById',
+        'takenAt',
+        '.title',
+        '.caption',
+        'captionSuggestion',
+        'altText',
+      ]) {
         expect(src).not.toContain(forbidden);
       }
     });

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { SortablePhotoGrid } from "@/components/dashboard/sortable-photo-grid";
 import { PhotoLibraryPicker } from "@/app/(dashboard)/dashboard/memorial/media/photo-library-picker";
 import { PhotoGridPreview } from "@/components/public/photo-grid-preview";
+import { toPublicPhoto } from "@/lib/public-photo";
 
 export default async function FeaturedPhotosPage() {
   await connection();
@@ -73,7 +74,7 @@ export default async function FeaturedPhotosPage() {
   // which shows at most FEATURED_MAX even when a restore pushed the count over)
   const previewPhotos = featured.photos
     .slice(0, FEATURED_MAX)
-    .map((cp) => ({ id: cp.photoId }));
+    .map((cp) => toPublicPhoto(cp.photo));
 
   // D-21: the cap counts only non-trashed members. A restore can push the
   // count above FEATURED_MAX; the homepage then shows the first FEATURED_MAX.
