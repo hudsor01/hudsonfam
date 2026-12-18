@@ -725,7 +725,7 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 49-01-PLAN.md — Theme token mirror for favicon and placeholder SVG plus shrunk color allowlist; sonner.tsx already compliant, regression test only (QUAL-04)
+- [x] 49-01-PLAN.md — Theme token mirror for favicon and placeholder SVG plus shrunk color allowlist; sonner.tsx already compliant, regression test only (QUAL-04)
 - [ ] 49-02-PLAN.md — Photo alt-text columns and additive migration, unapplied (QUAL-09, D-17)
 - [ ] 49-03-PLAN.md — Alt-text constants/copy, D-08 prompt and parser, loopback mlx-vlm lifecycle (QUAL-09)
 - [ ] 49-04-PLAN.md — Auth schemas; login and forgot on TanStack Form with labels; success alert AA (QUAL-05/06)
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 0/23 | Planned | - |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 1/23 | In Progress|  |
