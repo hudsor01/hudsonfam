@@ -13,6 +13,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
+    "alt:generate": "bun run scripts/alt-text-worker.ts",
+    "alt:plist": "bun run scripts/render-alt-worker-plist.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:roundtrip": "bun run scripts/round-trip-verify.ts"

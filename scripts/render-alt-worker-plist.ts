@@ -3,7 +3,9 @@
  *
  * Used by 49-23 to install the job. Writes nothing and never calls launchctl.
  *
- * Usage: bun run alt:plist --worker-dir <abs> --env-file <abs> [--bun <abs>] [--log-dir <abs>]
+ * Usage: bun run alt:plist -- --worker-dir <abs> --env-file <abs> [--bun <abs>] [--log-dir <abs>]
+ *
+ * The `--` is needed: bun would otherwise take --env-file as its own flag.
  *
  * Defaults: --bun = the running Bun binary, --log-dir = $HOME/Library/Logs/hudsonfam-alt-worker.
  */
@@ -11,7 +13,7 @@
 import { renderAltWorkerPlist } from "../src/lib/alt-text-launchd";
 
 const USAGE =
-  "Usage: bun run alt:plist --worker-dir <abs> --env-file <abs> [--bun <abs>] [--log-dir <abs>]";
+  "Usage: bun run alt:plist -- --worker-dir <abs> --env-file <abs> [--bun <abs>] [--log-dir <abs>]";
 const FLAGS = new Set(["--bun", "--worker-dir", "--env-file", "--log-dir"]);
 
 function parseFlags(argv: string[]): Map<string, string> | null {
