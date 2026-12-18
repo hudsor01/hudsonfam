@@ -698,7 +698,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 48-06-PLAN.md — Dashboard page and noindex behaviour tests; production-bugs scans removed after a build-gate mutation proof; constant-copy guard
+- [x] 48-06-PLAN.md — Dashboard page and noindex behaviour tests; production-bugs scans removed after a build-gate mutation proof; constant-copy guard
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -733,5 +733,5 @@ Plans:
 | 45. Account Lifecycle & Email | 12/12 | Complete    | 2026-12-13 |
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
-| 48. Tests, CI & Automation | 5/7 | In Progress|  |
+| 48. Tests, CI & Automation | 6/7 | In Progress|  |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 0/TBD | Not started | - |
