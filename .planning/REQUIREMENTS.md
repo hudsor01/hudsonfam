@@ -50,7 +50,7 @@
 - [x] **DEPS-14**: `typescript` 7.0.2 is landed if `eslint-config-next` and `typescript-eslint` peer ranges allow it at execution time. Otherwise the blocker is recorded with exact peer ranges, `package.json` keeps 6.0.x for that entry, and a re-check note goes into STATE.md. _(audit DEP-04)_ Blocked 2026-12-14: eslint-config-next@16.5.1 `typescript >=4.8.4 <6.1.0` and typescript-eslint@8.75.0 `typescript >=4.8.4 <6.1.0`; eslint stays 9.39.4 / typescript stays ^6.0.3; re-check note in STATE.md.
 - [x] **DEPS-15**: The unused `motion`, `date-fns` and `@tanstack/zod-form-adapter` are removed (removing `motion` stands in for its 15.0.1 target, by owner decision), and the phantom `dotenv` import is declared. _(audit DEP-05)_
 - [ ] **DEPS-16**: Security update automation actually runs. The owner installs or authorizes Renovate for the repo, `renovate.json` uses the `security:only-security-updates` preset with a 48h minimum age and passes `renovate-config-validator`, and the Dependency Dashboard issue exists. _(audit DEP-07)_
-- [ ] **DEPS-17**: CI fails on new high or critical advisories (a `bun audit` gate). At milestone close, `bun audit` shows zero reachable high or critical advisories, and any remaining risk (e.g. `effect` pinned by `@prisma/config`) is recorded in STATE.md. _(audit DEP-07, DEP-08)_
+- [x] **DEPS-17**: CI fails on new high or critical advisories (a `bun audit` gate). At milestone close, `bun audit` shows zero reachable high or critical advisories, and any remaining risk (e.g. `effect` pinned by `@prisma/config`) is recorded in STATE.md. _(audit DEP-07, DEP-08)_
 
 ### Upload Pipeline — UPL
 
@@ -168,7 +168,7 @@ Deferred — tracked, not in this milestone.
 | QUAL-02 | Phase 48 | Pending |
 | QUAL-03 | Phase 48 | Pending |
 | DEPS-16 | Phase 48 | Pending |
-| DEPS-17 | Phase 48 | Pending |
+| DEPS-17 | Phase 48 | Complete |
 | QUAL-04 | Phase 49 | Pending |
 | QUAL-05 | Phase 49 | Pending |
 | QUAL-06 | Phase 49 | Pending |
