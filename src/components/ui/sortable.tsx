@@ -160,8 +160,6 @@ function Sortable<T>(props: SortableProps<T>) {
     (event: DragStartEvent) => {
       sortableProps.onDragStart?.(event);
 
-      if (event.activatorEvent.defaultPrevented) return;
-
       setActiveId(event.active.id);
     },
     [sortableProps.onDragStart],
@@ -171,7 +169,10 @@ function Sortable<T>(props: SortableProps<T>) {
     (event: DragEndEvent) => {
       sortableProps.onDragEnd?.(event);
 
-      if (event.activatorEvent.defaultPrevented) return;
+      // No `activatorEvent.defaultPrevented` bail-out (upstream DiceUI has
+      // one): dnd-kit's KeyboardSensor preventDefault()s the Space/Enter key
+      // that starts a drag, so that check discarded every keyboard drop
+      // (WCAG 2.1.1). Pointer drags were unaffected.
 
       const { active, over } = event;
       if (over && active.id !== over?.id) {
@@ -196,8 +197,6 @@ function Sortable<T>(props: SortableProps<T>) {
   const onDragCancel = React.useCallback(
     (event: DragEndEvent) => {
       sortableProps.onDragCancel?.(event);
-
-      if (event.activatorEvent.defaultPrevented) return;
 
       setActiveId(null);
     },

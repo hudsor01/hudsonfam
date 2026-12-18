@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
 
 // D-04: published photos may appear in Google Images, so /api/images/ is
 // allowed (longest match beats Disallow /api/). The SVG placeholder and
@@ -12,6 +13,6 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ["/dashboard", "/admin", "/api/", "/api/images/placeholder/"],
       },
     ],
-    sitemap: "https://thehudsonfam.com/sitemap.xml",
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
+import { SITE_URL } from '@/lib/site';
 
 vi.mock('@/lib/recipes', () => ({
   getPublishedRecipes: vi.fn().mockResolvedValue([
@@ -13,6 +14,9 @@ vi.mock('@/lib/recipes', () => ({
 import robots from '@/app/robots';
 import sitemap from '@/app/sitemap';
 
+// DATA-07 / D-01: everything the site emits about itself is on the www origin.
+const WWW = 'https://www.thehudsonfam.com';
+
 describe('robots', () => {
   it('allows /api/images/ and disallows private + placeholder paths (D-04)', () => {
     expect(robots()).toEqual({
@@ -23,7 +27,7 @@ describe('robots', () => {
           disallow: ['/dashboard', '/admin', '/api/', '/api/images/placeholder/'],
         },
       ],
-      sitemap: 'https://thehudsonfam.com/sitemap.xml',
+      sitemap: `${WWW}/sitemap.xml`,
     });
   });
 });
@@ -33,11 +37,14 @@ describe('sitemap', () => {
     vi.clearAllMocks();
   });
 
-  it('queries only albums with at least one published photo (D-02)', async () => {
+  it('queries only albums with at least one published, non-trashed photo (D-02, D-06)', async () => {
     prismaMock.collection.findMany.mockResolvedValue([]);
     await sitemap();
     expect(prismaMock.collection.findMany).toHaveBeenCalledWith({
-      where: { kind: 'album', photos: { some: { photo: { published: true } } } },
+      where: {
+        kind: 'album',
+        photos: { some: { photo: { published: true, deletedAt: null } } },
+      },
       select: { slug: true, createdAt: true },
     });
   });
@@ -49,22 +56,24 @@ describe('sitemap', () => {
     const urls = (await sitemap()).map((e) => e.url);
     expect(urls).toEqual(
       expect.arrayContaining([
-        'https://thehudsonfam.com',
-        'https://thehudsonfam.com/photos',
-        'https://thehudsonfam.com/recipes',
-        'https://thehudsonfam.com/richard-hudson-sr',
-        'https://thehudsonfam.com/recipes/apple-pie',
-        'https://thehudsonfam.com/recipes/biscuits',
-        'https://thehudsonfam.com/photos/japan',
+        SITE_URL,
+        `${SITE_URL}/photos`,
+        `${SITE_URL}/recipes`,
+        `${SITE_URL}/richard-hudson-sr`,
+        `${SITE_URL}/recipes/apple-pie`,
+        `${SITE_URL}/recipes/biscuits`,
+        `${SITE_URL}/photos/japan`,
       ]),
     );
+    expect(SITE_URL).toBe(WWW);
+    expect(urls.every((u) => u === WWW || u.startsWith(`${WWW}/`))).toBe(true);
   });
 
   it('still returns static and recipe entries when the DB rejects', async () => {
     prismaMock.collection.findMany.mockRejectedValue(new Error('no db'));
     const urls = (await sitemap()).map((e) => e.url);
-    expect(urls).toContain('https://thehudsonfam.com/recipes/apple-pie');
-    expect(urls).toContain('https://thehudsonfam.com/photos');
+    expect(urls).toContain(`${SITE_URL}/recipes/apple-pie`);
+    expect(urls).toContain(`${SITE_URL}/photos`);
     expect(urls.some((u) => u.includes('/photos/'))).toBe(false);
   });
 });

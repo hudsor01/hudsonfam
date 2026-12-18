@@ -85,7 +85,7 @@ export const auth = betterAuth({
         // Invite gate (AUTHZ-01/02): fires for email sign-up AND OAuth account
         // creation; throws INVITE_* codes, forces role "member" (D-10).
         before: (user, ctx) => inviteGateBefore(user, ctx as HookCtx),
-        // Records usedById on the claimed invite; promotes verified OWNER_EMAIL.
+        // Records usedById + consumedAt on the claimed invite; promotes verified OWNER_EMAIL.
         after: (user, ctx) => inviteFinalizeAfter(user, ctx as HookCtx),
       },
     },

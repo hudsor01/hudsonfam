@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { requireRole } from "@/lib/session";
+import { NOT_DELETED } from "@/lib/soft-delete";
 import { connection } from "next/server";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
@@ -12,7 +13,7 @@ export default async function MemorialAdminPage() {
   // (its first photo is the hero). Obituary text is static in the page itself.
   const memorial = await prisma.collection.findUnique({
     where: { slug: "memorial" },
-    include: { _count: { select: { photos: true } } },
+    include: { _count: { select: { photos: { where: { photo: NOT_DELETED } } } } },
   });
   const photoCount = memorial?._count.photos ?? 0;
 

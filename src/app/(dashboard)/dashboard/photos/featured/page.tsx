@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { connection } from "next/server";
 import { requireRole } from "@/lib/session";
 import { FEATURED_SLUG, FEATURED_MAX } from "@/lib/featured";
+import { NOT_DELETED } from "@/lib/soft-delete";
 import { SectionHeader } from "@/components/ui/section-header";
 import { DashboardBreadcrumbs } from "@/components/dashboard/breadcrumbs";
 import { Badge } from "@/components/ui/badge";
@@ -13,18 +14,22 @@ export default async function FeaturedPhotosPage() {
   await connection();
   await requireRole(["owner"]);
 
-  // Resolve the featured surface collection by slug
+  // Resolve the featured surface collection by slug. Trashed members keep their
+  // CollectionPhoto rows (D-06) but are hidden here and do not count toward the
+  // cap (D-21).
   const featured = await prisma.collection.findUnique({
     where: { slug: FEATURED_SLUG },
     include: {
       photos: {
+        where: { photo: NOT_DELETED },
         include: { photo: true },
-        orderBy: { sortOrder: "asc" },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       },
     },
   });
 
-  // Graceful absent state — collection not seeded until Phase 40
+  // Absent state: the seed migration creates the row (DATA-05), so a missing
+  // row means the migrations have not been applied.
   if (!featured) {
     return (
       <div>
@@ -38,7 +43,7 @@ export default async function FeaturedPhotosPage() {
         />
         <div className="mt-8 bg-card border border-border rounded-xl px-5 py-10 text-center">
           <p className="text-sm text-muted-foreground">
-            Featured collection is not set up yet. It will be seeded in a future setup step.
+            The Featured collection is missing. Apply the latest database migrations, then reload this page.
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
             Expected collection slug: &ldquo;{FEATURED_SLUG}&rdquo;
@@ -58,15 +63,23 @@ export default async function FeaturedPhotosPage() {
   }));
 
   const allPhotos = await prisma.photo.findMany({
+    where: NOT_DELETED,
     orderBy: { createdAt: "desc" },
     select: { id: true, title: true, caption: true },
   });
   const libraryPhotos = allPhotos.filter((p) => !featuredPhotoIds.has(p.id));
 
-  // Map featured photos for the PhotoGridPreview (grid-cols-3, mirrors homepage)
-  const previewPhotos = featured.photos.map((cp) => ({ id: cp.photoId }));
+  // Map featured photos for the PhotoGridPreview (grid-cols-3, mirrors homepage,
+  // which shows at most FEATURED_MAX even when a restore pushed the count over)
+  const previewPhotos = featured.photos
+    .slice(0, FEATURED_MAX)
+    .map((cp) => ({ id: cp.photoId }));
 
-  const isFull = photoItems.length >= FEATURED_MAX;
+  // D-21: the cap counts only non-trashed members. A restore can push the
+  // count above FEATURED_MAX; the homepage then shows the first FEATURED_MAX.
+  const featuredCount = photoItems.length;
+  const isFull = featuredCount >= FEATURED_MAX;
+  const overBy = featuredCount - FEATURED_MAX;
 
   return (
     <div>
@@ -75,7 +88,7 @@ export default async function FeaturedPhotosPage() {
       />
       <SectionHeader
         title="Featured Photos"
-        subtitle={`${photoItems.length} / ${FEATURED_MAX} featured — controls the homepage 3×3 grid`}
+        subtitle={`${featuredCount} / ${FEATURED_MAX} featured — controls the homepage 3×3 grid`}
         action={{ text: "Back to Photos", href: "/dashboard/photos" }}
       />
 
@@ -85,9 +98,13 @@ export default async function FeaturedPhotosPage() {
           <h2 className="text-xs font-sans font-semibold tracking-[3px] text-primary uppercase">
             Live Preview
           </h2>
-          <Badge variant="primary">{photoItems.length} / {FEATURED_MAX}</Badge>
-          {isFull && (
-            <span className="text-xs text-muted-foreground">(cap reached)</span>
+          <Badge variant="primary">{featuredCount} / {FEATURED_MAX}</Badge>
+          {overBy > 0 ? (
+            <span className="text-xs text-muted-foreground">
+              Over the limit: the homepage shows the first {FEATURED_MAX}. Remove {overBy} to choose.
+            </span>
+          ) : (
+            isFull && <span className="text-xs text-muted-foreground">(cap reached)</span>
           )}
         </div>
 
@@ -110,7 +127,7 @@ export default async function FeaturedPhotosPage() {
           <h2 className="text-xs font-sans font-semibold tracking-[3px] text-primary uppercase">
             Featured Order
           </h2>
-          <Badge variant="primary">{photoItems.length}</Badge>
+          <Badge variant="primary">{featuredCount}</Badge>
         </div>
 
         <SortablePhotoGrid collectionId={featured.id} items={photoItems} />

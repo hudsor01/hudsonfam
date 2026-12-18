@@ -36,6 +36,7 @@ describe('ACTION_ERROR_CODES', () => {
         'SELF_ACCOUNT_LOCKED',
         'FIELD_TOO_LONG',
         'SLUG_TAKEN',
+        'SLUG_RESERVED',
       ].sort(),
     );
   });
@@ -130,6 +131,12 @@ describe('actionErrorMessage', () => {
     );
     expect(actionErrorMessage('SLUG_TAKEN', FALLBACK)).toBe(
       'An album with that name already exists. Try a different title.',
+    );
+  });
+
+  it('maps SLUG_RESERVED to UI-SPEC copy (DATA-03)', () => {
+    expect(actionErrorMessage('SLUG_RESERVED', FALLBACK)).toBe(
+      'That title is reserved for a site page. Choose a different title.',
     );
   });
 

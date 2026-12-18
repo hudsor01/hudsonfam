@@ -20,7 +20,7 @@ vi.mock('@/lib/images', () => ({
 }));
 
 import '../mocks/prisma';
-import { prismaMock } from '../mocks/prisma';
+import { prismaMock, passthroughTransaction } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';
 import { UPLOAD_COPY } from '@/lib/upload-constants';
 import { chicagoDayStart, nextChicagoDayStart } from '@/lib/upload-limits';
@@ -54,6 +54,9 @@ describe('POST /api/photos upload limits (UPL-03)', () => {
       height: 10,
       takenAt: null,
     });
+    // The photo create runs inside an interactive $transaction (DATA-01).
+    prismaMock.$transaction.mockReset();
+    passthroughTransaction();
     prismaMock.collection.findUnique.mockReset();
     prismaMock.collectionPhoto.count.mockReset();
     prismaMock.collectionPhoto.create.mockReset();

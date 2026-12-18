@@ -1,4 +1,5 @@
 import * as React from "react"
+import Link from "next/link"
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -39,29 +40,52 @@ function PaginationItem({ ...props }: React.ComponentProps<"li">) {
 
 type PaginationLinkProps = {
   isActive?: boolean
+  /** Omit to render a disabled boundary item (aria-disabled span, no link). */
+  href?: React.ComponentProps<typeof Link>["href"]
 } & Pick<React.ComponentProps<typeof Button>, "size"> &
-  React.ComponentProps<"a">
+  Omit<React.ComponentProps<typeof Link>, "href">
 
 function PaginationLink({
   className,
   isActive,
   size = "icon",
+  href,
+  children,
   ...props
 }: PaginationLinkProps) {
+  const classes = cn(
+    buttonVariants({
+      variant: isActive ? "outline" : "ghost",
+      size,
+    }),
+    className
+  )
+
+  if (href === undefined) {
+    return (
+      <span
+        role="link"
+        aria-disabled="true"
+        aria-label={props["aria-label"]}
+        data-slot="pagination-link"
+        className={cn(classes, "pointer-events-none opacity-50")}
+      >
+        {children}
+      </span>
+    )
+  }
+
   return (
-    <a
+    <Link
+      href={href}
       aria-current={isActive ? "page" : undefined}
       data-slot="pagination-link"
       data-active={isActive}
-      className={cn(
-        buttonVariants({
-          variant: isActive ? "outline" : "ghost",
-          size,
-        }),
-        className
-      )}
+      className={classes}
       {...props}
-    />
+    >
+      {children}
+    </Link>
   )
 }
 

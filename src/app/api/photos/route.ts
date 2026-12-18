@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import {
   getSession,
   isBannedSession,
@@ -28,6 +30,8 @@ import { parseTakenAt } from "@/lib/taken-at";
 import { checkUploadLimits } from "@/lib/upload-limits";
 import { errorSummary } from "@/lib/error-summary";
 import { uploadTextFieldsSchema } from "@/lib/schemas";
+import { NOT_DELETED } from "@/lib/soft-delete";
+import { nextSortOrder } from "@/lib/sort-order";
 
 /**
  * resolvePublished — v6.0 default-public behavior (VIS-01 / VIS-02)
@@ -174,10 +178,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Featured cap (D-06). Best-effort under two concurrent owner uploads:
-    // acceptable for a single-owner surface (RESEARCH Pattern 6).
+    // acceptable for a single-owner surface (RESEARCH Pattern 6). D-21: only
+    // members that are not in the Trash count toward the cap.
     if (collection.slug === FEATURED_SLUG) {
       const count = await prisma.collectionPhoto.count({
-        where: { collectionId },
+        where: { collectionId, photo: NOT_DELETED },
       });
       if (count >= FEATURED_MAX) {
         return NextResponse.json(
@@ -203,18 +208,6 @@ export async function POST(request: NextRequest) {
         headers: { "Retry-After": String(limit.retryAfterSeconds) },
       }
     );
-  }
-
-  // UPL-05: every DB read the create depends on runs before processImage, so a
-  // DB failure here leaves nothing in R2 to clean up.
-  let sortOrder: number;
-  try {
-    sortOrder = collectionId
-      ? await prisma.collectionPhoto.count({ where: { collectionId } })
-      : 0;
-  } catch (err) {
-    console.error("Upload sortOrder lookup failed", errorSummary(err));
-    return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
 
   // Resolve published flag (VIS-01 / VIS-02 default-public behavior)
@@ -253,28 +246,43 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
 
-  // UPL-05: nothing async runs between processImage and this try. Nested create
-  // = one transaction; R2 is not transactional, so any failure from here on
-  // triggers a compensating delete.
+  // UPL-05: nothing async runs between processImage and this try. The sortOrder
+  // read and the create (photo plus nested membership) run in one interactive
+  // transaction; R2 is not transactional, so any failure from here on, the lock
+  // and the sortOrder read included, triggers a compensating delete.
   let photo;
   try {
-    photo = await prisma.photo.create({
-      data: {
-        id: photoId,
-        title: title || null,
-        caption: caption || null,
-        published: finalPublished,
-        originalPath: imageMetadata.originalPath,
-        thumbnailPath: imageMetadata.thumbnailPath,
-        width: imageMetadata.width,
-        height: imageMetadata.height,
-        // D-06: camera wall-clock time stored as a UTC-labelled Date; display with timeZone 'UTC'. Read in the browser before re-encode (the re-encode strips EXIF); validated here.
-        takenAt: parseTakenAt(takenAtRaw, new Date()),
-        uploadedById: session.user.id,
-        ...(collectionId
-          ? { collections: { create: { collectionId, sortOrder } } }
-          : {}),
-      },
+    photo = await prisma.$transaction(async (tx) => {
+      // DATA-01: lock the Collection row first so concurrent uploads and adds
+      // serialise, then take max(sortOrder)+1 over ALL members (trashed
+      // included), never the member count.
+      let sortOrder = 0;
+      if (collectionId) {
+        await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
+        const { _max } = await tx.collectionPhoto.aggregate({
+          where: { collectionId },
+          _max: { sortOrder: true },
+        });
+        sortOrder = nextSortOrder(_max.sortOrder);
+      }
+      return tx.photo.create({
+        data: {
+          id: photoId,
+          title: title || null,
+          caption: caption || null,
+          published: finalPublished,
+          originalPath: imageMetadata.originalPath,
+          thumbnailPath: imageMetadata.thumbnailPath,
+          width: imageMetadata.width,
+          height: imageMetadata.height,
+          // D-06: camera wall-clock time stored as a UTC-labelled Date; display with timeZone 'UTC'. Read in the browser before re-encode (the re-encode strips EXIF); validated here.
+          takenAt: parseTakenAt(takenAtRaw, new Date()),
+          uploadedById: session.user.id,
+          ...(collectionId
+            ? { collections: { create: { collectionId, sortOrder } } }
+            : {}),
+        },
+      });
     });
   } catch (err) {
     console.error("Photo save failed; removing R2 objects", {
@@ -297,6 +305,10 @@ export async function POST(request: NextRequest) {
     );
     return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
+
+  // DATA-08: a route handler cannot use updateTag; expire: 0 means the next
+  // public read refetches instead of serving the pre-upload entry.
+  revalidateTag(PUBLIC_PHOTOS_TAG, { expire: 0 });
 
   return NextResponse.json(
     {

@@ -51,6 +51,34 @@ describe("parseServerEnv", () => {
     expect(c.ok === false && c.invalid).toContain("RESEND_API_KEY");
   });
 
+  describe("CRON_SECRET (optional; the cron route fails closed without it)", () => {
+    it("accepts a missing CRON_SECRET", () => {
+      expect(parseServerEnv(fullEnv({ CRON_SECRET: undefined }))).toEqual({ ok: true });
+    });
+
+    it("rejects a short CRON_SECRET by name only", () => {
+      const r = parseServerEnv(fullEnv({ CRON_SECRET: "a1b2c3d4e5" }));
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.invalid).toEqual(["CRON_SECRET"]);
+        expect(JSON.stringify(r)).not.toContain("a1b2c3d4e5");
+      }
+    });
+
+    it("rejects a whitespace-padded short CRON_SECRET (trimmed before the length check)", () => {
+      const r = parseServerEnv(fullEnv({ CRON_SECRET: `   ${"a".repeat(10)}        ` }));
+      expect(r.ok === false && r.invalid).toContain("CRON_SECRET");
+    });
+
+    it("accepts a 32-character CRON_SECRET", () => {
+      expect(parseServerEnv(fullEnv({ CRON_SECRET: "a1".repeat(16) }))).toEqual({ ok: true });
+    });
+
+    it("is not a required name", () => {
+      expect(REQUIRED_SERVER_ENV as readonly string[]).not.toContain("CRON_SECRET");
+    });
+  });
+
   it("never leaks values in the result", () => {
     const r = parseServerEnv(fullEnv({ R2_ENDPOINT: "not a url", DATABASE_URL: undefined }));
     expect(JSON.stringify(r)).not.toContain(SENTINEL);

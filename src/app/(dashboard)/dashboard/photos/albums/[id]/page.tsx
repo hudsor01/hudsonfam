@@ -10,6 +10,7 @@ import { DeleteCollectionButton } from "./delete-collection-button";
 import { updateCollection } from "@/lib/collection-actions";
 import { getUncollectedPhotos } from "@/lib/photo-queries";
 import { requireRole } from "@/lib/session";
+import { NOT_DELETED } from "@/lib/soft-delete";
 import { actorFromSession, canMutateCollection } from "@/lib/permissions";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -26,9 +27,11 @@ export default async function EditCollectionPage({ params }: Props) {
   const collection = await prisma.collection.findUnique({
     where: { id },
     include: {
+      // Trashed photos keep their memberships but are hidden (D-06).
       photos: {
+        where: { photo: NOT_DELETED },
         include: { photo: true },
-        orderBy: { sortOrder: "asc" },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
       },
     },
   });

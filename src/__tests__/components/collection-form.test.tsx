@@ -20,7 +20,13 @@ vi.mock('@/lib/session', () => ({ requireRole: vi.fn().mockResolvedValue({}) }))
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { CollectionForm } from '@/app/(dashboard)/dashboard/photos/albums/collection-form';
 import NewCollectionPage from '@/app/(dashboard)/dashboard/photos/albums/new/page';
-import { PERMISSION_DENIED_MESSAGE, ACTION_FALLBACK_MESSAGE } from '@/lib/action-result';
+import {
+  PERMISSION_DENIED_MESSAGE,
+  ACTION_FALLBACK_MESSAGE,
+  ACTION_ERROR_COPY,
+  FIELD_TOO_LONG_MESSAGE,
+} from '@/lib/action-result';
+import { fieldErrorMessage } from '@/lib/form-utils';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -85,6 +91,182 @@ describe('CollectionForm update', () => {
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Collection updated'));
     expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+// ---- DATA-03: readable errors, canSubmit gating, inline server field errors --
+
+const SLUG_RESERVED_COPY = 'That title is reserved for a site page. Choose a different title.';
+const submitButton = () => screen.getByRole('button', { name: /Collection$|\.\.\.$/ });
+
+describe('fieldErrorMessage', () => {
+  it('maps strings and issue objects, drops empties and dedupes', () => {
+    expect(fieldErrorMessage(['a', { message: 'a' }, { message: 'b' }, null])).toBe('a, b');
+  });
+
+  it('returns undefined when nothing usable remains', () => {
+    expect(fieldErrorMessage([])).toBeUndefined();
+    expect(fieldErrorMessage([null, undefined, '', { message: '' }, { path: ['x'] }])).toBeUndefined();
+  });
+});
+
+describe('CollectionForm validation (DATA-03)', () => {
+  it('a pristine empty submit shows "Title is required", focuses Title, disables submit and never calls the action', async () => {
+    const action = vi.fn().mockResolvedValue({ ok: true });
+    render(<CollectionForm action={action} />);
+    const button = submitButton();
+    expect(button).toBeEnabled();
+
+    fireEvent.click(button);
+
+    expect(await screen.findByText('Title is required')).toBeInTheDocument();
+    const title = screen.getByLabelText('Title');
+    await waitFor(() => expect(title).toHaveFocus());
+    await waitFor(() => expect(submitButton()).toBeDisabled());
+    expect(action).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain('[object Object]');
+  });
+
+  it('ties the title error to the input with aria-invalid and aria-describedby', async () => {
+    render(<CollectionForm action={vi.fn()} />);
+    fireEvent.click(submitButton());
+
+    const message = await screen.findByText('Title is required');
+    const title = screen.getByLabelText('Title');
+    expect(title).toHaveAttribute('aria-invalid', 'true');
+    expect(message.id).toBeTruthy();
+    expect(title.getAttribute('aria-describedby')).toContain(message.id);
+  });
+
+  it('re-enables submit once the title is valid', async () => {
+    const action = vi.fn().mockResolvedValue({ ok: true });
+    render(<CollectionForm action={action} />);
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(submitButton()).toBeDisabled());
+
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Summer' } });
+
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    expect(screen.queryByText('Title is required')).toBeNull();
+  });
+
+  it('shows no error while typing into a fresh field before the first blur', async () => {
+    render(<CollectionForm action={vi.fn()} />);
+    const title = screen.getByLabelText('Title');
+
+    fireEvent.change(title, { target: { value: 'a'.repeat(300) } });
+    await waitFor(() => expect(submitButton()).toBeDisabled());
+    expect(screen.queryByText(FIELD_TOO_LONG_MESSAGE)).toBeNull();
+    expect(title).not.toHaveAttribute('aria-invalid');
+
+    fireEvent.blur(title);
+    expect(await screen.findByText(FIELD_TOO_LONG_MESSAGE)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('[object Object]');
+  });
+
+  it('shows a readable description error tied to the textarea after blur', async () => {
+    render(<CollectionForm action={vi.fn()} />);
+    const description = screen.getByLabelText('Description');
+
+    fireEvent.change(description, { target: { value: 'd'.repeat(2001) } });
+    fireEvent.blur(description);
+
+    const message = await screen.findByText(FIELD_TOO_LONG_MESSAGE);
+    expect(message).toHaveAttribute('id', 'description-error');
+    expect(description).toHaveAttribute('aria-invalid', 'true');
+    expect(description).toHaveAttribute('aria-describedby', 'description-error');
+    expect(description.className).toContain('border-destructive');
+    expect(document.body.textContent).not.toContain('[object Object]');
+  });
+
+  it('focuses Description when it is the only invalid field on submit', async () => {
+    const action = vi.fn();
+    render(<CollectionForm action={action} />);
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Summer' } });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'd'.repeat(2001) } });
+
+    fireEvent.submit(screen.getByLabelText('Title').closest('form')!);
+
+    await waitFor(() => expect(screen.getByLabelText('Description')).toHaveFocus());
+    expect(action).not.toHaveBeenCalled();
+  });
+});
+
+describe('CollectionForm server field errors (DATA-03)', () => {
+  it.each([
+    ['SLUG_RESERVED', SLUG_RESERVED_COPY],
+    ['SLUG_TAKEN', ACTION_ERROR_COPY.SLUG_TAKEN!],
+    ['TITLE_REQUIRED', 'Title is required'],
+    ['FIELD_TOO_LONG', FIELD_TOO_LONG_MESSAGE],
+  ])('%s renders under Title with no toast and focuses Title', async (code, copy) => {
+    const action = vi.fn().mockResolvedValue({ ok: false, error: code });
+    render(<CollectionForm action={action} successHref="/dashboard/photos/albums" />);
+    submitWithTitle('Featured');
+
+    const message = await screen.findByText(copy);
+    const title = screen.getByLabelText('Title');
+    expect(title).toHaveAttribute('aria-invalid', 'true');
+    expect(title.getAttribute('aria-describedby')).toContain(message.id);
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('clears the server error on the next Title change', async () => {
+    const action = vi.fn().mockResolvedValue({ ok: false, error: 'SLUG_RESERVED' });
+    render(<CollectionForm action={action} />);
+    submitWithTitle('Featured');
+    expect(await screen.findByText(SLUG_RESERVED_COPY)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Featured trips' } });
+
+    expect(screen.queryByText(SLUG_RESERVED_COPY)).toBeNull();
+    expect(screen.getByLabelText('Title')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('PERMISSION_DENIED still toasts and renders nothing inline', async () => {
+    const action = vi.fn().mockResolvedValue({ ok: false, error: 'PERMISSION_DENIED' });
+    render(<CollectionForm action={action} />);
+    submitWithTitle('Summer');
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(PERMISSION_DENIED_MESSAGE));
+    expect(screen.getByLabelText('Title')).not.toHaveAttribute('aria-invalid');
+  });
+});
+
+describe('CollectionForm pending labels', () => {
+  function deferred() {
+    let resolve!: (v: unknown) => void;
+    const promise = new Promise((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  }
+
+  it('reads "Creating..." and is disabled while a create is in flight', async () => {
+    const pending = deferred();
+    const action = vi.fn().mockReturnValue(pending.promise);
+    render(<CollectionForm action={action} />);
+    submitWithTitle('Summer');
+
+    const button = await screen.findByRole('button', { name: 'Creating...' });
+    expect(button).toBeDisabled();
+
+    pending.resolve({ ok: true });
+    expect(await screen.findByRole('button', { name: 'Create Collection' })).toBeEnabled();
+  });
+
+  it('reads "Saving..." while an edit is in flight', async () => {
+    const pending = deferred();
+    const action = vi.fn().mockReturnValue(pending.promise);
+    render(<CollectionForm action={action} initial={{ title: 'Old', description: null }} />);
+    submitWithTitle('New');
+
+    expect(await screen.findByRole('button', { name: 'Saving...' })).toBeDisabled();
+
+    pending.resolve({ ok: true });
+    expect(await screen.findByRole('button', { name: 'Update Collection' })).toBeEnabled();
   });
 });
 

@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: verifying
-last_updated: "2026-12-14T15:41:58.947Z"
-last_activity: 2026-12-14
+status: executing
+last_updated: "2026-12-17T03:00:00.000Z"
+last_activity: 2026-12-16 -- 47-19 branch pushed, preview built clean, preview UAT 11/11 PASS, library snapshot unchanged
 progress:
   total_phases: 9
-  completed_phases: 5
-  total_plans: 71
-  completed_plans: 71
-  percent: 56
+  completed_phases: 6
+  total_plans: 92
+  completed_plans: 90
+  percent: 67
 ---
 
 # State
@@ -20,14 +20,14 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 46 — remaining-dependency-targets
+**Current focus:** Phase 47 — correctness & data integrity
 
 ## Current Position
 
-Phase: 46 (remaining-dependency-targets) — EXECUTED, awaiting verification
-Plan: 9 of 9
-Status: Phase 46 executed (46-01..46-09 complete). Final head 5f18118 pushed on the owner's go; Vercel preview success (Node 26). Ready for phase verification and the secure gate (not yet verified); then one PR to main on the owner's go
-Last activity: 2026-12-14
+Phase: 47
+Plan: 47-19 complete (19/21); next 47-20 (PR go; owner merges)
+Status: Executing
+Last activity: 2026-12-17 -- keyboard reorder fixed in 39b3ee2 (owner go), pushed on a new owner go (main unchanged); preview https://hudsonfam-ft1qdzdoh-hudson-dev.vercel.app green with 0 warnings; keyboard re-check PASS (Space and Enter drops save and persist, Escape cancels) with the library snapshot identical before/after. Earlier, 2026-12-16 -- 47-19: ecb4f0a pushed on the owner go (branch only, main unchanged); Vercel preview success with 0 build warnings; anonymous checks pass (cron 401, www robots/sitemap, Trash redirects to /login, /photos 200); preview UAT 11/11 PASS using four disposable test photos, and the non-UAT before/after snapshot (counts + md5) is identical. Found a pre-existing keyboard-reorder bug in the vendored Sortable (now fixed in 39b3ee2). Only owner setup left before the merge: CRON_SECRET in Vercel Production. Resume file: `.planning/phases/47-correctness-data-integrity/47-19-SUMMARY.md`
 
 ## What's Done
 
@@ -57,13 +57,14 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | ops | Owner: set Vercel project Node.js Version 24.x -> 26.x (engines.node 26.x already overrides it; builds warn) | optional (46-06) |
 | tech-debt | 6 tsc errors in nav-footer.test.ts (TS2769 overload) | pre-existing; next build doesn't typecheck tests |
 | security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
-| tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | drop in a later migration |
+| tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | RESOLVED 2026-12-14 in 47-15: M2 dropped it in production |
+| a11y | Keyboard reorder never saves: `src/components/ui/sortable.tsx` `onDragEnd` returns when `event.activatorEvent.defaultPrevented`, and dnd-kit's KeyboardSensor always preventDefaults the start key, so keyboard drops are discarded (pointer drags work). Pre-existing since 0491e6e; found in 47-19 UAT | RESOLVED in 39b3ee2 (owner go to fix in Phase 47); regression test added; keyboard re-check on the preview PASS (47-19 summary) |
 | perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
 | ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | optional orphan sweep later |
 | security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
 | security | Switch prepare-image.ts to the heic-to/csp entry before CSP enforcement (HEIC conversion needs eval today) | with CSP enforcement |
 | ops | Browser copies of thumbnails cached under the pre-44 one-year immutable header expire on their own | accepted (D-12) |
-| seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | Phase 47 (canonical host); owner picks apex vs www |
+| seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | RESOLVED 2026-12-14 in 47-02 (16cae35, 6da0744): www via `src/lib/site.ts` SITE_URL (D-01); production check in 47-21 |
 | bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | quick task + one-off cleanup SQL (owner runs) |
 | bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | quick task |
 | bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | quick task (pre-existing) |
@@ -124,6 +125,26 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - 46-09: runtimes: bun 1.4.5 locally, in `packageManager` and in the CI setup-bun pin; Vercel installs with its own bun 1.3.14 and accepts the 1.4.5 lockfile (observed 46-06); deployed Node major is 26 (engines.node 26.x). CI Node parity is already fixed in this phase by the review fix WR-01 (e88b837): SHA-pinned `actions/setup-node` v7.2.0 with `node-version: 26.x` before `bun install`, and the DEPS-12 hygiene test requires it to match engines.node. Nothing on this is deferred to Phase 48
 - 46-09: final gate on 6dbe11b: frozen install (no changes), typecheck, lint, 80 files / 1364 tests, build (1031/1031 static pages) all green
 - 46-09: final head 5f18118 pushed on its own owner go ("yes", 2026-12-14T15:38:25Z; branch only, no --force, origin/main unchanged at 503a574). Vercel status success; preview https://hudsonfam-li498yq25-hudson-dev.vercel.app built on Node 26 (engines override of the 24.x project setting), Vercel bun 1.3.14 accepted the 1.4.5 lockfile, Next 16.5.1, 1031/1031 pages. No PR opened
+- 47-01: native Postgres enums kept for user.role / Collection.kind / InviteToken.role: the pre-change Prisma client passed 18/18 read/write probe ops against the enum columns on the local PG18 rehearsal, so the CHECK-constraint fallback is not needed. Migrations M1-M4 (870d0db) are committed but UNAPPLIED; each goes to production only on its own owner go in 47-14..47-17
+- 47-01 (orchestrator security deviation): invite consumption is the new `InviteToken.consumedAt` (M3 adds and backfills it before nulling orphan usedById, and expires the orphans); the claim/pending/classify checks require consumedAt null AND usedById null, so neither the SET NULL FK nor pre-merge old-code finalizes can re-arm a consumed invite (f976997, 6a26632)
+- 47-02: `src/lib/site.ts` `SITE_URL = "https://www.thehudsonfam.com"` is the one origin for metadata, sitemap, robots and the memorial canonical/OG/JSON-LD; `auth-origins.ts` `PRODUCTION_URL` stays apex (Google OAuth). A whole-tree test forbids the apex literal under src/app and src/components. The three one-off scripts (fix-photo-data, verify-db-state, prisma/seed-content) are deleted and scripts-guard forbids UUID/cuid literals in scripts/*.ts and prisma/*.ts (ceb53ff)
+- 47-03: `deletePhoto` is one conditional `photo.updateMany` (`{ id, deletedAt: null }` -> deletedAt now, deletedById session user; count 0 -> NOT_FOUND); no row delete, no R2 call, memberships kept. Delete rights unchanged (owner/admin). Shared `NOT_DELETED` / `PUBLIC_PHOTO` / `TRASHED` / `TRASH_RETENTION_DAYS` / `trashCutoff` / `daysLeft` in client-safe `src/lib/soft-delete.ts`; Wave 0 mock adds `passthroughTransaction()` (f01e7cc, 9073051)
+- 47-04: public readers filter through `PUBLIC_PHOTO` (CollectionPhoto filter `{ photo: PUBLIC_PHOTO }`, also on album `_count` and the sitemap `some`); an album card uses its cover only when `published && deletedAt === null`, else the first visible photo; dashboard readers use `NOT_DELETED` (filtered relation `_count` form `{ photos: { where: { photo: NOT_DELETED } } }`); every sortOrder read in photo-queries and the album page orders `[{ sortOrder: "asc" }, { id: "asc" }]` (7d2e177, d1f0e79)
+- 47-05: Featured manager counts non-trashed members for the cap (D-21); over the cap it shows `Over the limit: the homepage shows the first {FEATURED_MAX}. Remove {n} to choose.` and the Live Preview shows the first FEATURED_MAX. `soft-delete-filters.test.ts` scans src/app + src/lib for Prisma photo reads; allowlist entries ending `removed in 47-NN.` fail once that plan's SUMMARY exists (89603af, 985ffe6)
+- 47-06: collection positions come from `nextSortOrder(_max.sortOrder)` (src/lib/sort-order.ts) inside `$transaction(async (tx) => ...)` whose first statement is `tx.$queryRaw` `SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE` (add, upload, reorder; never queryRawUnsafe). Reorder uses `mergeOrder` (supplied visible ids fill the slots they already hold; trashed members keep theirs) and writes only changed rows. A trashed photo is NOT_FOUND for add/publish and COVER_NOT_IN_COLLECTION as a cover. SortablePhotoGrid uses the `serverKey`/`prevKey` render-time sync, not a key remount (b8c02a7, 357af7a, de7eb31)
+- 47-07: album slugs come only from `slugify(title)` in client-safe `src/lib/slug.ts` (no server-only); reserved surface slugs return `SLUG_RESERVED` (inline under Title, no toast); collisions get the lowest free `-N`; an empty slug is `album`; createCollection re-reads `slug startsWith base` each attempt plus the slugs it lost, 10 attempts then `SLUG_TAKEN`. Forms: `useZodForm` takes optional `onSubmit`/`onSubmitInvalid`; render field errors with `fieldErrorMessage(field.state.meta.errors)` (never `errors.join`), shown when `isBlurred || submissionAttempts > 0`; `Input error` sets aria-invalid + aria-describedby `{id}-error` (368407f, c13232f, ffc08ca)
+- 47-08: dashboard photo lists page with `?page=` through `src/lib/pagination.ts` (48 per page, fixed server-side) and `<DashboardPagination basePath page totalPages />`; the page counts first, redirects `page > totalPages` (when total > 0) to `pageHref(base, totalPages)`, then runs `findMany` with skip/take, so no query sees an out-of-range offset. `PaginationLink` is next/link; omit `href` for a disabled boundary (`role="link"` `aria-disabled` span). Counts in copy go through `plural(n, noun)` (fe727d9, 0b247d4)
+- 47-09: permanent photo deletion goes only through `purgePhotos` in server-only `src/lib/trash.ts` (guarded `deleteMany` on `deletedAt: { not: null }` first, R2 `deleteImageFiles` only when count === 1, failures logged by id and counted, batch of 100, `remaining` returned). Trash actions (`restorePhoto`, `purgePhoto`, `emptyTrash`) are owner only. The cron route `GET /api/cron/purge-trash` authenticates `Bearer CRON_SECRET` with timingSafeEqual over SHA-256 digests and fails closed; `CRON_SECRET` is optional in env.ts. The image proxy serves a trashed photo only to an owner session with AUTH_IMAGE_HEADERS; everyone else gets a no-store 404 (45e4537, ae03fe1, d771842)
+- 47-10: the Trash UI (`/dashboard/photos/trash`, owner only, no sidebar entry) imports `restorePhoto`/`purgePhoto`/`emptyTrash` from `@/lib/trash-actions` directly and never removes a card optimistically: each card action runs in its own `useTransition` and calls `router.refresh()` inside it, so the pending state lasts until the refreshed list drops the card. Focus after removal goes from an index ref applied in `useEffect([items])`. Trash copy lives in pure `src/lib/trash-copy.ts`; the urgent days-left badge is `Badge variant="destructive"` (3 days or fewer). The Photos page queries the TRASHED count only for the owner (12a8aee, 7cdd0e9, 75f88cd)
+- 47-11: public photo readers are cached with `'use cache: remote'` + `cacheTag(PUBLIC_PHOTOS_TAG)` + `cacheLife("hours")` (one coarse tag `public-photos`, `src/lib/cache-tags.ts`); server actions invalidate with `updateTag` (only in `"use server"` modules), route handlers with `revalidateTag(tag, { expire: 0 })`, never the single-arg form. A generateMetadata that reads a cached reader on a dynamic page awaits `connection()` first (otherwise prerender runs the DB query at build time). `cache-tags.test.ts` enumerates every mutation and the Photo/Collection/CollectionPhoto writer modules; a new writer must be added there with its invalidation. Local `next build` runs in an APFS clone without `.env*` (87d5222, a64099c, 213b2b7)
+- 47-12: `@vercel/functions` is pinned exactly at 3.13.0 (not latest 4.0.0: Node >= 22, @vercel/oidc 6). Its real tree is 16 new names (@vercel/oidc 5.1.0 pulls @vercel/cli-exec -> execa 5 and @vercel/cli-config -> xdg-app-paths), all owner-approved ("approved", 2026-12-14T20:06:14Z). prisma.ts owns the pg Pool: `attachDatabasePool(pool)` then `new PrismaPg(pool, callbacks)`; min 0 and idleTimeoutMillis 5_000 so waitUntil does not pin functions. attachDatabasePool is a no-op without VERCEL_URL + VERCEL_REGION (7a51e9a)
+- 47-13 (SUPERSEDED by D-22 on 2026-12-15: the backup workflow, its secrets and the restore rehearsal were dropped; see 47-18): backups only add. The workflow's only removal is `rclone deletefile` of dumps under `db/` beyond the newest 30, after a verified upload; photos go through `rclone copy` (never sync/move/delete), so purged photos stay in the backup bucket. Secrets reach run scripts only via env (no `${{ }}` in any run body), every run body starts with `set -euo pipefail`, and `backup-workflow.test.ts` enforces it. The eight repo secrets: BACKUP_DATABASE_URL, R2_ACCOUNT_ID, R2_SRC_ACCESS_KEY_ID, R2_SRC_SECRET_ACCESS_KEY, R2_SRC_BUCKET, R2_DST_ACCESS_KEY_ID, R2_DST_SECRET_ACCESS_KEY, R2_DST_BUCKET (owner creates in 47-18). The runbook names buckets only as `<main-bucket>`/`<backup-bucket>` (361a818, e99498d)
+- 47-14: M1 (soft-delete columns + index) is live in production; previews share the DB. M2-M4 remain pending in production and each needs its own owner go (47-15/16/17)
+- 47-15: M2 (enums + redundant index drop) is live in production. Schema checks via information_schema must filter `table_schema = 'public'`: Neon's own `neon_auth.user` also has a text `role` column. M3 and M4 still need their own go (47-16/17)
+- 47-16: M3 (user FKs, consumedAt, orphan-invite and featured-position fixes) is live in production. Main's pre-merge upload code can still create duplicate positions until the merge; 47-21 re-checks the duplicate-group count. Album slugs other than memorial/featured contain personal details and are never written to committed files
+- 47-17: all four Phase 47 migrations are live in production and production matches schema.prisma (read-only migrate diff exit 0). Previews of this branch can now run against the shared database
+- 47-18 / D-22: no external backups (owner, 2026-12-15). Recovery is the 30-day Trash plus Neon's 6-hour PITR (`docs/recovery-runbook.md`); a purge is final. Do not reintroduce a backup bucket, dump job or mirror without a new owner decision
+- 47-19: preview UAT runs on the shared production DB with disposable test photos only, proven by SELECT-only before/after counts and md5 digests of pre-T0 Photo and CollectionPhoto rows. A signed-out dashboard request returns 200 with a streamed redirect to /login (Next.js behaviour, same on production), not a 307
 
 ## Blockers
 

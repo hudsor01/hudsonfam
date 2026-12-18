@@ -1,5 +1,8 @@
+import { cacheLife, cacheTag } from "next/cache";
 import prisma from "@/lib/prisma";
+import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import { FEATURED_SLUG, FEATURED_MAX } from "@/lib/featured";
+import { NOT_DELETED, PUBLIC_PHOTO } from "@/lib/soft-delete";
 import type {
   PublicPhoto,
   PublicAlbumCard,
@@ -16,19 +19,26 @@ export const COLLECTION_KIND = {
   SURFACE: "surface",
 } as const;
 
-const PUBLISHED_PHOTO = { photo: { published: true } } as const;
+/** CollectionPhoto filter: the joined photo is published and not in the Trash (D-06). */
+const PUBLISHED_PHOTO = { photo: PUBLIC_PHOTO } as const;
+
+/** sortOrder, then id: legacy duplicate positions render in a stable order (DATA-01). */
+const BY_SORT_ORDER = [{ sortOrder: "asc" }, { id: "asc" }] as const;
 
 /**
- * getFeaturedPhotos — Homepage featured grid (published only, ids only; SEC-03).
+ * getFeaturedPhotos — Homepage featured grid (published, not trashed, ids only; SEC-03).
  * Returns [] when the featured collection row is absent.
  */
 export async function getFeaturedPhotos(): Promise<PublicPhoto[]> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   const collection = await prisma.collection.findUnique({
     where: { slug: FEATURED_SLUG },
     select: {
       photos: {
-        where: { photo: { published: true } },
-        orderBy: { sortOrder: "asc" },
+        where: PUBLISHED_PHOTO,
+        orderBy: [...BY_SORT_ORDER],
         take: FEATURED_MAX,
         select: { photo: { select: { id: true } } },
       },
@@ -46,10 +56,12 @@ export async function getFeaturedPhotos(): Promise<PublicPhoto[]> {
  *
  * A photo is uncollected when it has ZERO memberships in album-kind
  * collections; surface-only photos (memorial, featured) are still returned.
+ * Trashed photos are excluded (D-06).
  */
 export async function getUncollectedPhotos() {
   return prisma.photo.findMany({
     where: {
+      ...NOT_DELETED,
       collections: {
         none: {
           collection: {
@@ -64,11 +76,14 @@ export async function getUncollectedPhotos() {
   });
 }
 
-/** Public All Photos: published, uncollected, ids only. */
+/** Public All Photos: published, not trashed, uncollected, ids only. */
 export async function getPublicUncollectedPhotos(): Promise<PublicPhoto[]> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   return prisma.photo.findMany({
     where: {
-      published: true,
+      ...PUBLIC_PHOTO,
       collections: {
         none: { collection: { kind: COLLECTION_KIND.ALBUM } },
       },
@@ -80,9 +95,13 @@ export async function getPublicUncollectedPhotos(): Promise<PublicPhoto[]> {
 
 /**
  * Public album cards. Lists EVERY album (D-15), including those with no
- * published photos. Counts and covers consider published photos only.
+ * visible photos. Counts and covers consider published, non-trashed photos
+ * only; a trashed or unpublished cover falls back to the first visible photo.
  */
 export async function getPublicAlbumCards(): Promise<PublicAlbumCard[]> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   const albums = await prisma.collection.findMany({
     where: { kind: COLLECTION_KIND.ALBUM },
     orderBy: { date: "desc" },
@@ -92,15 +111,15 @@ export async function getPublicAlbumCards(): Promise<PublicAlbumCard[]> {
       title: true,
       description: true,
       date: true,
-      coverPhoto: { select: { id: true, published: true } },
+      coverPhoto: { select: { id: true, published: true, deletedAt: true } },
       photos: {
-        where: { photo: { published: true } },
-        orderBy: { sortOrder: "asc" },
+        where: PUBLISHED_PHOTO,
+        orderBy: [...BY_SORT_ORDER],
         take: 1,
         select: { photo: { select: { id: true } } },
       },
       _count: {
-        select: { photos: { where: { photo: { published: true } } } },
+        select: { photos: { where: PUBLISHED_PHOTO } },
       },
     },
   });
@@ -111,20 +130,40 @@ export async function getPublicAlbumCards(): Promise<PublicAlbumCard[]> {
     title: a.title,
     description: a.description,
     date: a.date,
-    coverPhotoId: a.coverPhoto?.published
-      ? a.coverPhoto.id
-      : (a.photos[0]?.photo.id ?? null),
+    coverPhotoId:
+      a.coverPhoto?.published && a.coverPhoto.deletedAt === null
+        ? a.coverPhoto.id
+        : (a.photos[0]?.photo.id ?? null),
     photoCount: a._count.photos,
   }));
 }
 
-/** Public album page data: published photos only, ids only. */
-export async function getPublicAlbumBySlug(slug: string): Promise<{
+/** Album slug shape (DATA-03 slugify output; 80 leaves room for legacy slugs). */
+const ALBUM_SLUG_RE = /^[a-z0-9-]{1,80}$/;
+
+type PublicAlbum = {
   title: string;
   description: string | null;
   kind: string;
   photos: PublicPhoto[];
-} | null> {
+};
+
+/**
+ * Public album page data: published, non-trashed photos only, ids only.
+ * The slug is part of the cache key, so a malformed (bot-supplied) slug is
+ * rejected here and never creates a cache entry (T-47-44).
+ */
+export async function getPublicAlbumBySlug(
+  slug: string,
+): Promise<PublicAlbum | null> {
+  if (!ALBUM_SLUG_RE.test(slug)) return null;
+  return readPublicAlbumBySlug(slug);
+}
+
+async function readPublicAlbumBySlug(slug: string): Promise<PublicAlbum | null> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   const album = await prisma.collection.findUnique({
     where: { slug },
     select: {
@@ -133,7 +172,7 @@ export async function getPublicAlbumBySlug(slug: string): Promise<{
       kind: true,
       photos: {
         where: PUBLISHED_PHOTO,
-        orderBy: { sortOrder: "asc" },
+        orderBy: [...BY_SORT_ORDER],
         select: { photo: { select: { id: true } } },
       },
     },
@@ -149,11 +188,14 @@ export async function getPublicAlbumBySlug(slug: string): Promise<{
   };
 }
 
-/** Memorial page photos: published only. */
+/** Memorial page photos: published, non-trashed only. */
 export async function getPublicMemorialPhotos(): Promise<PublicMemorialPhoto[]> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
   const rows = await prisma.collectionPhoto.findMany({
-    where: { collection: { slug: "memorial" }, photo: { published: true } },
-    orderBy: { sortOrder: "asc" },
+    where: { collection: { slug: "memorial" }, ...PUBLISHED_PHOTO },
+    orderBy: [...BY_SORT_ORDER],
     select: {
       caption: true,
       photo: { select: { id: true, caption: true } },

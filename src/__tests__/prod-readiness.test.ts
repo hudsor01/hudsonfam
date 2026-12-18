@@ -12,15 +12,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
+import { SITE_URL } from '@/lib/site';
 
 // ============================================================
 // Mock setup (must be before imports of modules under test)
 // ============================================================
 
 const mockRevalidatePath = vi.fn();
+const mockUpdateTag = vi.fn();
+const mockRevalidateTag = vi.fn();
 
 vi.mock('next/cache', () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
+  updateTag: (...args: unknown[]) => mockUpdateTag(...args),
+  revalidateTag: (...args: unknown[]) => mockRevalidateTag(...args),
   // Cache Components directives — no-ops (require Next's cacheComponents runtime).
   cacheLife: () => {},
   cacheTag: () => {},
@@ -100,47 +105,11 @@ describe('Bug Fix Verification', () => {
     }
   });
 
-  // Bug 1: Photo URLs should be direct CDN URLs (not /api/images/ route)
-  it('photo seed data uses direct Unsplash CDN URLs, not /api/images/ paths', async () => {
-    const seedFile = await fs.readFile(
-      path.join(process.cwd(), 'prisma', 'seed-content.ts'),
-      'utf-8'
-    );
-    // Extract all originalPath and thumbnailPath URLs
-    const urlMatches = seedFile.match(/(?:originalPath|thumbnailPath):\s*"([^"]+)"/g) || [];
-    expect(urlMatches.length).toBeGreaterThan(0);
-
-    for (const match of urlMatches) {
-      expect(match).not.toContain('/api/images/');
-      expect(match).toContain('images.unsplash.com');
-    }
-  });
-
   it('image route gates visibility on published, not album membership', async () => {
     const route = await fs.readFile(
       path.join(process.cwd(), 'src', 'app', 'api', 'images', '[...path]', 'route.ts'), 'utf-8');
     expect(route).toMatch(/requiresAuth\s*=\s*!photo\.published/);
     expect(route).not.toMatch(/requiresAuth\s*=\s*!photo\.albumId/);
-  });
-
-  // Bug 6: All Unsplash URLs in seed/memorial are valid format
-  it('all seed photo URLs are valid Unsplash CDN format', async () => {
-    const seedFile = await fs.readFile(
-      path.join(process.cwd(), 'prisma', 'seed-content.ts'),
-      'utf-8'
-    );
-    const urlRegex = /https:\/\/images\.unsplash\.com\/photo-[a-zA-Z0-9-]+\?[^"]+/g;
-    const urls = seedFile.match(urlRegex) || [];
-    expect(urls.length).toBeGreaterThan(0);
-
-    for (const url of urls) {
-      // Validate URL format
-      expect(() => new URL(url)).not.toThrow();
-      // Should have query params for sizing
-      const parsed = new URL(url);
-      expect(parsed.hostname).toBe('images.unsplash.com');
-      expect(parsed.searchParams.has('w')).toBe(true);
-    }
   });
 
   it('memorial uses the DB hero photo and has no stock images, gallery, video, or memory form', async () => {
@@ -184,7 +153,10 @@ describe('SEO -- Memorial Page', () => {
       path.join(process.cwd(), 'src', 'app', '(public)', 'richard-hudson-sr', 'page.tsx'),
       'utf-8'
     );
-    expect(page).toContain('canonical: "https://thehudsonfam.com/richard-hudson-sr"');
+    // DATA-07 / D-01: the canonical is built from the www SITE_URL constant.
+    expect(page).toContain('import { SITE_URL } from "@/lib/site";');
+    expect(page).toContain('canonical: `${SITE_URL}/richard-hudson-sr`');
+    expect(SITE_URL).toBe('https://www.thehudsonfam.com');
   });
 
   it('memorial page has Open Graph profile type', async () => {
@@ -378,7 +350,9 @@ describe('Integration -- Page Rendering', () => {
       path.join(process.cwd(), 'src', 'app', 'robots.ts'),
       'utf-8'
     );
-    expect(robotsFile).toContain('sitemap: "https://thehudsonfam.com/sitemap.xml"');
+    // DATA-07 / D-01: the sitemap URL is built from the www SITE_URL constant.
+    expect(robotsFile).toContain('import { SITE_URL } from "@/lib/site";');
+    expect(robotsFile).toContain('sitemap: `${SITE_URL}/sitemap.xml`');
   });
 
   it('Hudson Digital Solutions backlink present in public layout footer', async () => {

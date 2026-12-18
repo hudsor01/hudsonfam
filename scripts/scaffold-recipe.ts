@@ -9,7 +9,7 @@
  *   bun run scaffold:recipe <slug>
  *   # e.g. bun run scaffold:recipe grandma-hudson-apple-pie
  *
- * Invoked via `bun run scaffold:recipe` (bun runtime, same as seed:content).
+ * Invoked via `bun run scaffold:recipe` (bun runtime).
  */
 
 import fs from "fs/promises";

@@ -182,6 +182,49 @@ describe('Input', () => {
     expect(wrapper!.querySelector('p')).toBeNull();
   });
 
+  it('ties the error to the input with aria-invalid and aria-describedby', () => {
+    render(<Input label="Title" error="Title is required" />);
+    const input = screen.getByLabelText('Title');
+    const message = screen.getByText('Title is required');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(message).toHaveAttribute('id', 'title-error');
+    expect(input).toHaveAttribute('aria-describedby', 'title-error');
+  });
+
+  it('uses the id prop for the error id', () => {
+    render(<Input id="album-title" label="Title" error="Bad" />);
+    expect(screen.getByText('Bad')).toHaveAttribute('id', 'album-title-error');
+    expect(screen.getByLabelText('Title')).toHaveAttribute('aria-describedby', 'album-title-error');
+  });
+
+  it('falls back to a generated error id without id or label', () => {
+    render(<Input error="Bad" placeholder="anon" />);
+    const input = screen.getByPlaceholderText('anon');
+    const id = screen.getByText('Bad').id;
+    expect(id).toMatch(/-error$/);
+    expect(input).toHaveAttribute('aria-describedby', id);
+  });
+
+  it('keeps a caller aria-describedby alongside the error id', () => {
+    render(<Input label="Email" error="Bad" aria-describedby="email-help" />);
+    expect(screen.getByLabelText('Email')).toHaveAttribute(
+      'aria-describedby',
+      'email-help email-error',
+    );
+  });
+
+  it('sets no aria-invalid or aria-describedby without an error', () => {
+    render(<Input placeholder="clean" />);
+    const input = screen.getByPlaceholderText('clean');
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(input).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('passes a caller aria-invalid through when there is no error prop', () => {
+    render(<Input placeholder="caller" aria-invalid />);
+    expect(screen.getByPlaceholderText('caller')).toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('forwards type prop', () => {
     render(<Input type="email" placeholder="email" />);
     const input = screen.getByPlaceholderText('email');

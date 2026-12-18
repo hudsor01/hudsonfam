@@ -7,8 +7,22 @@ interface InputProps extends React.ComponentProps<"input"> {
   error?: string;
 }
 
-function Input({ className, type, label, error, id, ...props }: InputProps) {
+function Input({
+  className,
+  type,
+  label,
+  error,
+  id,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
+  ...props
+}: InputProps) {
   const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
+  // Field errors are tied to the input (aria-invalid + aria-describedby); the
+  // generated id covers inputs with neither an id nor a label.
+  const fallbackId = React.useId();
+  const errorId = error ? `${inputId ?? fallbackId}-error` : undefined;
+  const describedBy = [ariaDescribedBy, errorId].filter(Boolean).join(" ") || undefined;
 
   return (
     <div className="w-full">
@@ -31,10 +45,12 @@ function Input({ className, type, label, error, id, ...props }: InputProps) {
           error && "border-destructive",
           className
         )}
+        aria-invalid={error ? true : ariaInvalid}
+        aria-describedby={describedBy}
         {...props}
       />
       {error && (
-        <p className="text-xs text-destructive mt-1">{error}</p>
+        <p id={errorId} className="text-xs text-destructive mt-1">{error}</p>
       )}
     </div>
   )

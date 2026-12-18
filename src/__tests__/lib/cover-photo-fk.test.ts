@@ -30,7 +30,9 @@ describe('cover photo FK schema', () => {
     expect(schema).toMatch(/coverOf\s+Collection\[\]\s+@relation\("CollectionCover"\)/);
     expect(schema).toContain('@@index([uploadedById, createdAt])');
     expect(schema).toContain('@@index([coverPhotoId])');
-    expect(schema).toContain('@@index([uploadedById])');
+    // 43 IN-03 closed in Phase 47 (DATA-04): the standalone uploadedById index was a redundant
+    // prefix of the composite above and is dropped by 20261214120100_enums_drop_redundant_indexes.
+    expect(schema).not.toContain('@@index([uploadedById])');
   });
 });
 

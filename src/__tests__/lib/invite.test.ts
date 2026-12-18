@@ -24,6 +24,7 @@ function row(overrides: Record<string, unknown> = {}) {
     role: 'member',
     usedAt: null,
     usedById: null,
+    consumedAt: null,
     expiresAt: new Date(NOW.getTime() + 7 * DAY),
     createdBy: 'owner-1',
     createdAt: new Date(NOW.getTime() - DAY),
@@ -94,6 +95,25 @@ describe('classifyInvite', () => {
     expect(await classifyInvite('tok', NOW)).toEqual({ kind: 'used' });
   });
 
+  it('returns used when consumedAt is set but usedById was cleared (user deleted, SET NULL FK)', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(
+      row({ usedAt: new Date(NOW.getTime() - DAY), usedById: null, consumedAt: new Date(NOW.getTime() - DAY) }),
+    );
+    expect(await classifyInvite('tok', NOW)).toEqual({ kind: 'used' });
+  });
+
+  it('returns used when usedById is set even without consumedAt (finalized before consumedAt existed)', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(row({ usedAt: null, usedById: 'u1' }));
+    expect(await classifyInvite('tok', NOW)).toEqual({ kind: 'used' });
+  });
+
+  it('returns used, not expired, for an orphan-fixed invite (consumed, usedById null, expired)', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(
+      row({ usedAt: new Date(NOW.getTime() - DAY), consumedAt: new Date(NOW.getTime() - DAY), expiresAt: NOW }),
+    );
+    expect(await classifyInvite('tok', NOW)).toEqual({ kind: 'used' });
+  });
+
   it('returns used for a fresh reservation (usedAt < 5 min ago, usedById null)', async () => {
     prismaMock.inviteToken.findUnique.mockResolvedValue(
       row({ usedAt: new Date(NOW.getTime() - 60_000), usedById: null }),
@@ -130,8 +150,14 @@ describe('classifyInvite', () => {
 });
 
 describe('pendingInviteWhere', () => {
-  it('lists every unexpired invite not finalized by a user, including abandoned claims', () => {
-    expect(pendingInviteWhere(NOW)).toEqual({ usedById: null, expiresAt: { gt: NOW } });
+  it('lists every unexpired, unconsumed invite, including abandoned claims', () => {
+    expect(pendingInviteWhere(NOW)).toEqual({ consumedAt: null, usedById: null, expiresAt: { gt: NOW } });
+  });
+
+  it('excludes a consumed invite whose user was deleted (consumedAt set, usedById null)', () => {
+    const consumed = row({ usedAt: new Date(NOW.getTime() - DAY), consumedAt: new Date(NOW.getTime() - DAY) });
+    expect(consumed.usedById).toBe(pendingInviteWhere(NOW).usedById);
+    expect(consumed.consumedAt).not.toBe(pendingInviteWhere(NOW).consumedAt);
   });
 
   it('covers every invite classifyInvite can return as valid (stale reservation stays visible)', async () => {
@@ -140,6 +166,7 @@ describe('pendingInviteWhere', () => {
     expect((await classifyInvite('tok', NOW)).kind).toBe('valid');
     const where = pendingInviteWhere(NOW);
     expect(stale.usedById).toBe(where.usedById);
+    expect(stale.consumedAt).toBe(where.consumedAt);
     expect(stale.expiresAt.getTime()).toBeGreaterThan(where.expiresAt.gt.getTime());
   });
 

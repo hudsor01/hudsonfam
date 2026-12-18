@@ -2,10 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock next/cache and next/navigation
 const mockRevalidatePath = vi.fn();
+const mockUpdateTag = vi.fn();
+const mockRevalidateTag = vi.fn();
 const mockRedirect = vi.fn();
 
 vi.mock('next/cache', () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
+  updateTag: (...args: unknown[]) => mockUpdateTag(...args),
+  revalidateTag: (...args: unknown[]) => mockRevalidateTag(...args),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -76,7 +80,7 @@ describe('dashboard-actions', () => {
     prismaMock.$transaction.mockImplementation(async (arg: unknown) =>
       Array.isArray(arg) ? Promise.all(arg) : (arg as (tx: typeof prismaMock) => unknown)(prismaMock)
     );
-    prismaMock.photo.delete.mockResolvedValue({ id: 'photo-1' });
+    prismaMock.photo.updateMany.mockResolvedValue({ count: 1 });
     mockDeleteImageFiles.mockResolvedValue(undefined);
     prismaMock.inviteToken.create.mockResolvedValue({ id: 'invite-1', token: 'abc-123' });
     prismaMock.inviteToken.delete.mockResolvedValue({ id: 'invite-1' });
@@ -240,82 +244,81 @@ describe('dashboard-actions', () => {
     });
   });
 
-  describe('deletePhoto', () => {
-    it('deletes photo (owner/admin only)', async () => {
-      prismaMock.photo.findUnique.mockResolvedValue({ originalPath: null, thumbnailPath: null });
+  describe('deletePhoto (DATA-06: Move to Trash)', () => {
+    it.each(['owner', 'admin'])('as %s marks the photo deleted by the session user and returns ok', async (role) => {
+      mockRequireRole.mockResolvedValue({ ...fakeSession, user: { ...fakeSession.user, id: `${role}-1`, role } });
 
       expect(await deletePhoto('photo-1')).toEqual({ ok: true });
 
       expect(mockRequireRole).toHaveBeenCalledWith(['owner', 'admin']);
-      expect(prismaMock.photo.delete).toHaveBeenCalledWith({ where: { id: 'photo-1' } });
+      expect(prismaMock.photo.updateMany).toHaveBeenCalledTimes(1);
+      expect(prismaMock.photo.updateMany).toHaveBeenCalledWith({
+        where: { id: 'photo-1', deletedAt: null },
+        data: { deletedAt: expect.any(Date), deletedById: `${role}-1` },
+      });
     });
 
-    it('deletes the DB row before R2 objects and revalidates', async () => {
-      prismaMock.photo.findUnique.mockResolvedValue({
-        originalPath: 'originals/unassigned/photo-1.webp',
-        thumbnailPath: 'derived/photo-1-thumbnail.webp',
-      });
-
+    it('keeps the row, its memberships and its R2 objects (no hard delete, no R2 call)', async () => {
       expect(await deletePhoto('photo-1')).toEqual({ ok: true });
 
-      expect(prismaMock.photo.delete.mock.invocationCallOrder[0]).toBeLessThan(
-        mockDeleteImageFiles.mock.invocationCallOrder[0]
-      );
-      expect(mockDeleteImageFiles).toHaveBeenCalledWith('photo-1', 'originals/unassigned/photo-1.webp');
-      expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/photos');
-      expect(mockRevalidatePath).toHaveBeenCalledWith('/photos');
-    });
-
-    it('still returns ok, logs and revalidates when R2 cleanup fails', async () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      prismaMock.photo.findUnique.mockResolvedValue({
-        originalPath: 'originals/unassigned/photo-1.webp',
-        thumbnailPath: null,
-      });
-      mockDeleteImageFiles.mockRejectedValue(new Error('r2 down'));
-
-      expect(await deletePhoto('photo-1')).toEqual({ ok: true });
-
-      expect(errorSpy.mock.calls[0][0]).toContain('R2 cleanup failed');
-      expect(errorSpy.mock.calls[0][1]).toMatchObject({ id: 'photo-1' });
-      // A summary, never the raw error object (IN-06).
-      expect(errorSpy.mock.calls[0][2]).not.toBeInstanceOf(Error);
-      expect(errorSpy.mock.calls[0][2]).toMatchObject({ name: 'Error', message: 'r2 down' });
-      expect(mockRevalidatePath).toHaveBeenCalledTimes(2);
-      errorSpy.mockRestore();
-    });
-
-    it('propagates a DB delete failure and never touches R2', async () => {
-      prismaMock.photo.findUnique.mockResolvedValue({
-        originalPath: 'originals/unassigned/photo-1.webp',
-        thumbnailPath: null,
-      });
-      prismaMock.photo.delete.mockRejectedValue(new Error('db down'));
-
-      await expect(deletePhoto('photo-1')).rejects.toThrow('db down');
+      expect(prismaMock.photo.delete).not.toHaveBeenCalled();
+      expect(prismaMock.photo.deleteMany).not.toHaveBeenCalled();
+      expect(prismaMock.collectionPhoto.deleteMany).not.toHaveBeenCalled();
+      expect(prismaMock.collectionPhoto.delete).not.toHaveBeenCalled();
       expect(mockDeleteImageFiles).not.toHaveBeenCalled();
     });
 
-    it('returns NOT_FOUND without touching R2 when a concurrent delete wins (P2025)', async () => {
-      prismaMock.photo.findUnique.mockResolvedValue({
-        originalPath: 'originals/unassigned/photo-1.webp',
-        thumbnailPath: null,
-      });
-      prismaMock.photo.delete.mockRejectedValue(
-        Object.assign(new Error('Record to delete does not exist.'), { code: 'P2025' })
+    it('revalidates the dashboard list, the Trash and the public photos page', async () => {
+      expect(await deletePhoto('photo-1')).toEqual({ ok: true });
+
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/photos');
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/photos/trash');
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/photos');
+      expect(mockRevalidatePath).toHaveBeenCalledTimes(3);
+    });
+
+    it('expires the cached public photo readers with updateTag (DATA-08)', async () => {
+      expect(await deletePhoto('photo-1')).toEqual({ ok: true });
+
+      expect(mockUpdateTag).toHaveBeenCalledTimes(1);
+      expect(mockUpdateTag).toHaveBeenCalledWith('public-photos');
+      expect(mockRevalidateTag).not.toHaveBeenCalled();
+      // The tag is expired only after the soft delete is written.
+      expect(prismaMock.photo.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+        mockUpdateTag.mock.invocationCallOrder[0]
       );
+    });
+
+    it('does not touch the cache on INVALID_INPUT', async () => {
+      expect(await deletePhoto('')).toEqual({ ok: false, error: 'INVALID_INPUT' });
+
+      expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
+      expect(mockUpdateTag).not.toHaveBeenCalled();
+    });
+
+    it('returns NOT_FOUND when the photo is missing or already in the Trash (count 0)', async () => {
+      prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
 
       expect(await deletePhoto('photo-1')).toEqual({ ok: false, error: 'NOT_FOUND' });
+
+      expect(mockDeleteImageFiles).not.toHaveBeenCalled();
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+      expect(mockUpdateTag).not.toHaveBeenCalled();
+    });
+
+    it('propagates an unexpected DB failure', async () => {
+      prismaMock.photo.updateMany.mockRejectedValue(new Error('db down'));
+
+      await expect(deletePhoto('photo-1')).rejects.toThrow('db down');
       expect(mockDeleteImageFiles).not.toHaveBeenCalled();
       expect(mockRevalidatePath).not.toHaveBeenCalled();
     });
 
-    it('returns NOT_FOUND and deletes nothing when the photo is missing', async () => {
-      prismaMock.photo.findUnique.mockResolvedValue(null);
+    it('does nothing when requireRole refuses (members cannot delete)', async () => {
+      mockRequireRole.mockRejectedValue(new Error('Forbidden'));
 
-      expect(await deletePhoto('missing')).toEqual({ ok: false, error: 'NOT_FOUND' });
-
-      expect(prismaMock.photo.delete).not.toHaveBeenCalled();
+      await expect(deletePhoto('photo-1')).rejects.toThrow('Forbidden');
+      expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
     });
   });
 
@@ -451,6 +454,7 @@ describe('dashboard-actions', () => {
       expect(mockRequireRole).toHaveBeenCalled();
       expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
       expect(prismaMock.photo.findUnique).not.toHaveBeenCalled();
+      expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
       expect(prismaMock.inviteToken.delete).not.toHaveBeenCalled();
       expectNoMemberWrite();
     });

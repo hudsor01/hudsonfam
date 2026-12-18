@@ -5,6 +5,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { requireRole } from "@/lib/session";
 import { actorFromSession } from "@/lib/permissions";
+import { NOT_DELETED } from "@/lib/soft-delete";
 
 export default async function CollectionsPage() {
   await connection();
@@ -13,7 +14,8 @@ export default async function CollectionsPage() {
   const collections = await prisma.collection.findMany({
     orderBy: { createdAt: "desc" },
     include: {
-      _count: { select: { photos: true } },
+      // Trashed photos keep their memberships but are not counted (D-06).
+      _count: { select: { photos: { where: { photo: NOT_DELETED } } } },
     },
   });
 

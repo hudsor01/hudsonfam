@@ -3,6 +3,7 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import type { Readable } from "stream";
 import prisma from "@/lib/prisma";
 import { getActiveSession } from "@/lib/session";
+import { actorFromSession } from "@/lib/permissions";
 import { resolveImageKey, getS3Client } from "@/lib/images";
 import {
   PUBLIC_IMAGE_HEADERS,
@@ -39,7 +40,9 @@ function noStoreRedirect(request: NextRequest, photoId: string) {
  *   - errors (400/401/404/502) and 307 redirects: no-store
  *
  * Auth: photos with `published: true` are public; unpublished photos
- *   require an authenticated, non-banned session.
+ *   require an authenticated, non-banned session. A trashed photo (DATA-06,
+ *   D-18) is served only to an owner session, as private, no-store, noindex,
+ *   so the Trash can show thumbnails; everyone else gets a no-store 404.
  *
  * Graceful degradation (CLOUD-03): if the R2 object is missing (NoSuchKey / 404),
  * returns a 307 redirect to /api/images/placeholder/{photoId} — which serves an
@@ -71,7 +74,7 @@ export async function GET(
   // Look up photo in database
   const photo = await prisma.photo.findUnique({
     where: { id: photoId },
-    select: { id: true, published: true, originalPath: true },
+    select: { id: true, published: true, originalPath: true, deletedAt: true },
   });
 
   if (!photo) {
@@ -79,6 +82,25 @@ export async function GET(
       { error: "Photo not found" },
       { status: 404, headers: NO_STORE_HEADERS }
     );
+  }
+
+  // DATA-06 / D-18: a trashed photo is not found for everyone but the owner,
+  // members and admins included, whatever its published flag. A 404 (not the
+  // placeholder redirect) so nothing about the photo leaks. The owner gets it
+  // with private, no-store, noindex headers below, never publicly cacheable.
+  //
+  // Accepted policy (SEC-02, src/lib/image-cache.ts): a published image the
+  // Vercel CDN cached before the photo was trashed can keep being served from
+  // the CDN for up to 55 minutes; moving to Trash is not an instant takedown
+  // (documented in docs/recovery-runbook.md).
+  if (photo.deletedAt) {
+    const session = await getActiveSession();
+    if (!session || actorFromSession(session).role !== "owner") {
+      return NextResponse.json(
+        { error: "Photo not found" },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
   }
 
   // Auth check: photos with published=true are public; unpublished photos
@@ -90,7 +112,8 @@ export async function GET(
   // member can fetch any unpublished photo by id — there is no owner/ACL check.
   // This is by design for the single-trusted-family threat model and should not
   // be flagged as an authorization gap.
-  const requiresAuth = !photo.published;
+  // A trashed photo already passed the stricter owner check above.
+  const requiresAuth = !photo.published && !photo.deletedAt;
 
   if (requiresAuth) {
     const session = await getActiveSession();
@@ -160,7 +183,11 @@ export async function GET(
     status: 200,
     headers: {
       "Content-Type": contentType,
-      ...(photo.published ? PUBLIC_IMAGE_HEADERS : AUTH_IMAGE_HEADERS),
+      ...(photo.deletedAt
+        ? AUTH_IMAGE_HEADERS
+        : photo.published
+          ? PUBLIC_IMAGE_HEADERS
+          : AUTH_IMAGE_HEADERS),
       "Content-Length": fileBuffer.length.toString(),
     },
   });

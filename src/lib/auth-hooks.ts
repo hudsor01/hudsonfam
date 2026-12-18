@@ -242,14 +242,18 @@ export async function inviteGateBefore(
 
   // D-04: single conditional UPDATE. This write is outside Better Auth's
   // transaction, so it is a reservation (usedAt) that becomes reclaimable after
-  // INVITE_RESERVATION_MS if user creation fails before finalize sets usedById.
+  // INVITE_RESERVATION_MS if user creation fails before finalize sets consumedAt.
+  // Every branch requires consumedAt null: usedById alone cannot prove an invite
+  // is unconsumed (the SET NULL FK clears it when the user is deleted).
   const { count } = await prisma.inviteToken.updateMany({
     where: {
       token,
+      consumedAt: null,
+      usedById: null,
       expiresAt: { gt: now },
       OR: [
         { usedAt: null },
-        { usedById: null, usedAt: { lt: new Date(now.getTime() - INVITE_RESERVATION_MS) } },
+        { usedAt: { lt: new Date(now.getTime() - INVITE_RESERVATION_MS) } },
       ],
     },
     data: { usedAt: now },
@@ -276,8 +280,8 @@ export async function inviteFinalizeAfter(
   if (!token) return;
   try {
     await prisma.inviteToken.updateMany({
-      where: { token, usedById: null },
-      data: { usedById: user.id },
+      where: { token, consumedAt: null },
+      data: { usedById: user.id, consumedAt: new Date() },
     });
     ctx?.setCookie?.(INVITE_COOKIE, "", { maxAge: 0, path: INVITE_COOKIE_PATH });
   } catch (err) {

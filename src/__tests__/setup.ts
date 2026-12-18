@@ -14,7 +14,8 @@ import { beforeAll, afterEach, afterAll, vi } from 'vitest';
 // content readers) throw outside Next's `cacheComponents` runtime, which the
 // vitest environment doesn't provide. Neutralize just those directives so unit
 // tests exercise the data logic; the production build verifies the real cache
-// behavior. `revalidatePath`/`revalidateTag` are left intact for action tests.
+// behavior. `revalidatePath` is left intact; action tests mock next/cache
+// locally with spies.
 vi.mock('next/cache', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/cache')>();
   return {
@@ -23,6 +24,12 @@ vi.mock('next/cache', async (importOriginal) => {
     cacheTag: () => {},
     unstable_cacheLife: () => {},
     unstable_cacheTag: () => {},
+    // The real updateTag and revalidateTag throw outside a Next request store
+    // ("static generation store missing"), so every suite that reaches a
+    // mutation (e.g. POST /api/photos) would fail. Suites that assert
+    // invalidation mock next/cache locally with spies (DATA-08).
+    updateTag: () => {},
+    revalidateTag: () => {},
   };
 });
 

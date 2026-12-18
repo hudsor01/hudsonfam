@@ -19,10 +19,14 @@ import path from 'path';
 // ============================================================
 
 const mockRevalidatePath = vi.fn();
+const mockUpdateTag = vi.fn();
+const mockRevalidateTag = vi.fn();
 const mockRedirect = vi.fn();
 
 vi.mock('next/cache', () => ({
   revalidatePath: (...args: unknown[]) => mockRevalidatePath(...args),
+  updateTag: (...args: unknown[]) => mockUpdateTag(...args),
+  revalidateTag: (...args: unknown[]) => mockRevalidateTag(...args),
   // Cache Components directives — no-ops (require Next's cacheComponents runtime).
   cacheLife: () => {},
   cacheTag: () => {},
