@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { z } from 'zod';
 import {
-  EMAIL_PATTERN,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   forgotFormSchema,
@@ -18,8 +18,9 @@ import {
   photoIdListSchema,
   photoLayoutSchema,
   uploadTextFieldsSchema,
+  TEXT_LIMITS,
 } from '@/lib/schemas';
-import { ALT_COPY } from '@/lib/alt-text-config';
+import { ALT_CAPTION_MAX, ALT_COPY } from '@/lib/alt-text-config';
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from '@/lib/action-result';
 
 const NULL_FIELDS = { collectionId: null, published: null, title: null, caption: null, takenAt: null };
@@ -132,7 +133,23 @@ describe('auth form schemas (QUAL-05, 49-04)', () => {
   it('exports the constants', () => {
     expect(PASSWORD_MIN_LENGTH).toBe(8);
     expect(PASSWORD_MAX_LENGTH).toBe(128);
-    expect(EMAIL_PATTERN.test('a@b.co')).toBe(true);
+  });
+
+  // WR-C01: Better Auth validates with z.email(); the client must agree exactly.
+  it.each(['a@b.c', 'josé@example.com', 'a..b@example.com', 'a@-x.com'])(
+    'rejects %s, which the server rejects',
+    (email) => {
+      expect(z.email().safeParse(email).success).toBe(false);
+      expect(msgs(loginFormSchema.safeParse({ email, password: 'x' }), 'email')).toEqual([
+        'Enter a valid email address.',
+      ]);
+      expect(msgs(forgotFormSchema.safeParse({ email }), 'email')).toEqual(['Enter a valid email address.']);
+    },
+  );
+
+  it.each(['a@b.co', 'Kid@Example.com', 'first.last+tag@sub.example.org'])('accepts %s', (email) => {
+    expect(loginFormSchema.safeParse({ email, password: 'x' }).success).toBe(true);
+    expect(forgotFormSchema.safeParse({ email }).success).toBe(true);
   });
 
   it('login: empty yields exactly two issues', () => {
@@ -196,18 +213,31 @@ describe('altTextReviewSchema (QUAL-09)', () => {
   });
 
   it('rejects a caption over the limit', () => {
-    const r = altTextReviewSchema.safeParse({ ...ok, caption: 'c'.repeat(201) });
+    const r = altTextReviewSchema.safeParse({ ...ok, caption: 'c'.repeat(ALT_CAPTION_MAX + 1) });
     expect(r.success).toBe(false);
     if (!r.success) expect(r.error.issues[0].message).toBe(ALT_COPY.captionTooLong);
+  });
+
+  // WR-B01: a caption the upload accepted must not block an alt-text review.
+  it('shares one caption limit with the upload path', () => {
+    expect(TEXT_LIMITS.caption).toBe(ALT_CAPTION_MAX);
+    const longest = 'c'.repeat(TEXT_LIMITS.caption);
+    expect(
+      uploadTextFieldsSchema.safeParse({ ...NULL_FIELDS, caption: longest }).success,
+    ).toBe(true);
+    expect(altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: longest }).success).toBe(true);
+    expect(altTextReviewSchema.safeParse({ ...ok, caption: longest }).success).toBe(true);
   });
 
   it('requires a valid photo id', () => {
     expect(altTextReviewSchema.safeParse({ ...ok, photoId: '' }).success).toBe(false);
   });
 
-  it('the form schema has no photoId and keeps the caption as typed', () => {
+  it('the form schema has no photoId, trims the caption and keeps an empty one as ""', () => {
     const r = altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: '' });
     expect(r.success).toBe(true);
     if (r.success) expect(r.data.caption).toBe('');
+    const t = altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: '  Rex  ' });
+    expect(t.success && t.data.caption).toBe('Rex');
   });
 });

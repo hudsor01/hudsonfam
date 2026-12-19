@@ -74,3 +74,35 @@ describe('success toast contrast', () => {
     expect(contrast(tokens['success'], tokens['popover'])).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+// `bg-<token>/10` over a surface, blended per channel (sRGB approximation of
+// Tailwind's color-mix; the margins below are far larger than the difference).
+function tint(fg: string, surface: string, alpha: number): string {
+  return (
+    '#' +
+    [1, 3, 5]
+      .map((i) => {
+        const a = parseInt(fg.slice(i, i + 2), 16);
+        const b = parseInt(surface.slice(i, i + 2), 16);
+        return Math.round(a * alpha + b * (1 - alpha)).toString(16).padStart(2, '0');
+      })
+      .join('')
+  );
+}
+
+// success text on its own tint is 3.89:1 (linen) / 4.17:1 (card), so these
+// notices use foreground text and put the success color on the icon only.
+describe('success notices on their 10% tint (AuthAlert, invite notice)', () => {
+  for (const surface of ['background', 'card'] as const) {
+    const bg = () => tint(tokens['success'], tokens[surface], 0.1);
+    it(`foreground text on bg-success/10 over ${surface} is at least 4.5:1`, () => {
+      expect(contrast(tokens['foreground'], bg())).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+});
+
+describe('invite link text (WR-C04)', () => {
+  it('foreground on background is at least 4.5:1 (accent is not used for the link text)', () => {
+    expect(contrast(tokens['foreground'], tokens['background'])).toBeGreaterThanOrEqual(4.5);
+  });
+});

@@ -29,6 +29,7 @@ const review = (over: Partial<AltReviewPhoto> = {}): AltReviewPhoto => ({
   captionSuggestion: 'Beach day',
   caption: null,
   state: 'review',
+  requested: false,
   lastAttemptFailed: false,
   ...over,
 });
@@ -74,7 +75,7 @@ describe('AltTextReview badge', () => {
   });
 
   it('renders the queued badge with a dashed border', () => {
-    renderReview({ state: 'queued' });
+    renderReview({ state: 'queued', requested: true, altText: null, captionSuggestion: null });
     const badge = screen.getByRole('button', { name: ALT_COPY.queuedBadgeLabel('Beach day') });
     expect(badge.textContent).toBe(ALT_COPY.queuedBadge);
     for (const cls of ['bg-card', 'text-muted-foreground', 'border-dashed', 'border-border']) {
@@ -90,11 +91,59 @@ describe('AltTextReview badge', () => {
     expect(badge.className).toContain('bg-destructive/10');
   });
 
-  it('renders nothing for a reviewed photo', () => {
-    const { container } = render(
-      <AltTextReview photoId="p1" photoName="Beach day" review={review({ state: 'reviewed' })} />,
+  it('renders a low-emphasis Edit alt text control for a reviewed photo (WR-B07)', () => {
+    renderReview({ state: 'reviewed', captionSuggestion: null });
+    const edit = screen.getByRole('button', { name: ALT_COPY.editAltLabel('Beach day') });
+    expect(edit.textContent).toBe(ALT_COPY.editAlt);
+    expect(edit.className).toContain('text-muted-foreground');
+    expect(edit.className).toContain('h-6');
+    expect(edit.className).not.toContain('bg-secondary');
+    expect(edit.className).not.toContain('text-destructive');
+    expect(screen.queryByRole('button', { name: ALT_COPY.reviewBadgeLabel('Beach day') })).toBeNull();
+  });
+});
+
+describe('editing reviewed alt text (WR-B07)', () => {
+  const reviewedPhoto = {
+    state: 'reviewed' as const,
+    altText: 'A brown dog asleep on a porch',
+    caption: 'Rex on a Sunday',
+    captionSuggestion: null,
+    lastAttemptFailed: true,
+  };
+
+  it('opens the same dialog prefilled with the reviewed values, without Reject or Try again', async () => {
+    renderReview(reviewedPhoto);
+    const dialog = await openDialog(ALT_COPY.editAltLabel('Beach day'));
+    expect(within(dialog).getByRole('heading', { name: ALT_COPY.titleEdit })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(altField()));
+    expect(altField().value).toBe('A brown dog asleep on a porch');
+    expect(captionField().value).toBe('Rex on a Sunday');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).getByRole('status').textContent).toBe('');
+    const labels = within(dialog)
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter((t) => t !== 'Close');
+    expect(labels).toEqual([ALT_COPY.cancel, ALT_COPY.saveChanges]);
+  });
+
+  it('saves the corrected text and returns focus to the Edit control', async () => {
+    renderReview(reviewedPhoto);
+    const name = ALT_COPY.editAltLabel('Beach day');
+    await openDialog(name);
+    fireEvent.change(altField(), { target: { value: 'A brown dog asleep on a red porch' } });
+    fireEvent.click(screen.getByRole('button', { name: ALT_COPY.saveChanges }));
+    await waitFor(() =>
+      expect(altActions.reviewAltText).toHaveBeenCalledWith({
+        photoId: 'p1',
+        altText: 'A brown dog asleep on a red porch',
+        caption: 'Rex on a Sunday',
+      }),
     );
-    expect(container.innerHTML).toBe('');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name })));
+    expect(altActions.retryAltText).not.toHaveBeenCalled();
   });
 });
 
@@ -113,7 +162,7 @@ describe('AltTextReview dialog', () => {
     expect(altField().value).toBe('A dog on a beach');
     expect(captionField().value).toBe('Beach day');
     expect(within(dialog).getByText('16/300')).toBeTruthy();
-    expect(within(dialog).getByText('9/200')).toBeTruthy();
+    expect(within(dialog).getByText('9/1000')).toBeTruthy();
     expect(within(dialog).getByText(ALT_COPY.captionHelper)).toBeTruthy();
 
     const labels = within(dialog)
@@ -123,10 +172,80 @@ describe('AltTextReview dialog', () => {
     expect(labels).toEqual([ALT_COPY.reject, ALT_COPY.tryAgain, ALT_COPY.cancel, ALT_COPY.accept]);
   });
 
-  it('falls back to the saved caption when there is no suggestion', async () => {
+  it('shows the saved caption when there is no suggestion', async () => {
     renderReview({ captionSuggestion: null, caption: 'Saved caption' });
-    await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+    const dialog = await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
     expect(captionField().value).toBe('Saved caption');
+    expect(within(dialog).queryByText(ALT_COPY.captionSuggestionLabel)).toBeNull();
+  });
+
+  describe('an owner-written caption (CR-B01)', () => {
+    const owned = { caption: "Mom's 60th", captionSuggestion: 'A warm moment' };
+
+    it('shows the existing caption and offers the suggestion separately', async () => {
+      renderReview(owned);
+      const dialog = await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      expect(captionField().value).toBe("Mom's 60th");
+      expect(within(dialog).getByText(ALT_COPY.captionSuggestionLabel)).toBeTruthy();
+      expect(within(dialog).getByText('A warm moment')).toBeTruthy();
+      const describedBy = captionField().getAttribute('aria-describedby') ?? '';
+      expect(describedBy.split(' ')).toContain('alt-caption-p1-suggestion');
+    });
+
+    it('Accept keeps the existing caption', async () => {
+      renderReview(owned);
+      await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      fireEvent.click(screen.getByRole('button', { name: ALT_COPY.accept }));
+      await waitFor(() =>
+        expect(altActions.reviewAltText).toHaveBeenCalledWith({
+          photoId: 'p1',
+          altText: 'A dog on a beach',
+          caption: "Mom's 60th",
+        }),
+      );
+    });
+
+    it('Reject clears the alt text but keeps the existing caption', async () => {
+      renderReview(owned);
+      await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      fireEvent.click(screen.getByRole('button', { name: ALT_COPY.reject }));
+      expect(altField().value).toBe('');
+      expect(captionField().value).toBe("Mom's 60th");
+
+      fireEvent.change(altField(), { target: { value: 'A cake with candles' } });
+      fireEvent.click(screen.getByRole('button', { name: ALT_COPY.saveChanges }));
+      await waitFor(() =>
+        expect(altActions.reviewAltText).toHaveBeenCalledWith({
+          photoId: 'p1',
+          altText: 'A cake with candles',
+          caption: "Mom's 60th",
+        }),
+      );
+    });
+
+    it('Use suggestion puts the suggestion in the field only when asked', async () => {
+      renderReview(owned);
+      await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      const use = screen.getByRole('button', { name: ALT_COPY.useSuggestion }) as HTMLButtonElement;
+      fireEvent.click(use);
+      expect(captionField().value).toBe('A warm moment');
+      expect(document.activeElement).toBe(captionField());
+      expect(use.disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: ALT_COPY.saveChanges }));
+      await waitFor(() =>
+        expect(altActions.reviewAltText).toHaveBeenCalledWith({
+          photoId: 'p1',
+          altText: 'A dog on a beach',
+          caption: 'A warm moment',
+        }),
+      );
+    });
+
+    it('offers nothing when the suggestion equals the caption', async () => {
+      renderReview({ caption: 'Beach day', captionSuggestion: 'Beach day' });
+      const dialog = await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      expect(within(dialog).queryByRole('button', { name: ALT_COPY.useSuggestion })).toBeNull();
+    });
   });
 
   it('accepts the shown values, toasts, refreshes and closes', async () => {
@@ -159,7 +278,7 @@ describe('AltTextReview dialog', () => {
     );
   });
 
-  it('Reject clears both fields, focuses Alt text, saves nothing, then requires alt text', async () => {
+  it('Reject clears the AI alt text and caption, focuses Alt text, saves nothing, then requires alt text', async () => {
     renderReview();
     await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
     fireEvent.click(screen.getByRole('button', { name: ALT_COPY.reject }));
@@ -227,11 +346,20 @@ describe('AltTextReview dialog', () => {
   });
 
   it('shows the queued status on open for a queued photo', async () => {
-    renderReview({ state: 'queued', altText: null, captionSuggestion: null });
+    renderReview({ state: 'queued', requested: true, altText: null, captionSuggestion: null });
     const dialog = await openDialog(ALT_COPY.queuedBadgeLabel('Beach day'));
     expect(within(dialog).getByRole('heading', { name: ALT_COPY.titleAdd })).toBeTruthy();
     expect(within(dialog).getByRole('status').textContent).toBe(ALT_COPY.queuedStatus);
     expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it('a pending suggestion that was re-queued keeps the review badge and title, with the queued status (WR-B02)', async () => {
+    renderReview({ state: 'review', requested: true });
+    const dialog = await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+    expect(within(dialog).getByRole('heading', { name: ALT_COPY.titleReview })).toBeTruthy();
+    expect(within(dialog).getByRole('status').textContent).toBe(ALT_COPY.queuedStatus);
+    expect(altField().value).toBe('A dog on a beach');
+    expect(screen.getByRole('button', { name: ALT_COPY.accept })).toBeTruthy();
   });
 
   it('keeps the dialog open and toasts the mapped message on an error result', async () => {
@@ -287,6 +415,17 @@ describe('AltTextReview dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: ALT_COPY.accept }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('alt-filter-nav')));
+  });
+
+  it('ties each field to its helper and error ids as a plain id list (IN-B03)', async () => {
+    renderReview();
+    await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+    expect(altField().getAttribute('aria-describedby')).toBe('alt-text-p1-helper');
+    fireEvent.change(altField(), { target: { value: '' } });
+    fireEvent.blur(altField());
+    await screen.findByText(ALT_COPY.altRequired);
+    expect(altField().getAttribute('aria-describedby')).toBe('alt-text-p1-helper alt-text-p1-error');
+    expect(captionField().getAttribute('aria-describedby')).toBe('alt-caption-p1-helper');
   });
 
   it('shows the too-long message after blur at 301 characters', async () => {

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { CircleCheck } from "lucide-react";
 import { createInvite } from "@/lib/dashboard-actions";
 import { actionErrorMessage, ACTION_FALLBACK_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
 import { useZodForm } from "@/lib/form-utils";
@@ -119,24 +120,35 @@ export function InviteForm() {
         </form.Field>
       </form>
 
-      {notice && (
-        <p
-          role="status"
-          className={
-            notice.emailed
-              ? "mt-3 rounded-lg px-4 py-3 text-sm bg-success/10 border border-success/25 text-success"
-              : "mt-3 rounded-lg px-4 py-3 text-sm bg-warning/10 border border-warning/25 text-foreground"
-          }
-        >
-          {notice.emailed
-            ? `Invite sent to ${notice.email}.`
-            : "Invite created, but the email didn't send. Copy the link below and share it."}
-        </p>
-      )}
+      {/* Persistent polite region; only its content changes, so the result is
+          announced reliably (WR-C08). This is the only signal for success. */}
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {notice && (
+          <div
+            className={
+              notice.emailed
+                ? // success text on its tint over linen is 3.89:1, so the text uses
+                  // foreground and the icon carries the color (same as AuthAlert).
+                  "mt-3 rounded-lg px-4 py-3 text-sm bg-success/10 border border-success/25 text-foreground flex gap-2"
+                : "mt-3 rounded-lg px-4 py-3 text-sm bg-warning/10 border border-warning/25 text-foreground"
+            }
+          >
+            {notice.emailed && (
+              <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
+            )}
+            <p>
+              {notice.emailed
+                ? `Invite sent to ${notice.email}.`
+                : "Invite created, but the email didn't send. Copy the link below and share it."}
+            </p>
+          </div>
+        )}
+      </div>
 
       {inviteLink && (
         <div className="mt-3 bg-background border border-accent/30 rounded-lg px-4 py-3 flex items-center gap-3">
-          <code className="text-xs text-accent flex-1 select-all truncate">{inviteLink}</code>
+          {/* foreground, not accent (2.08:1 on linen): this is the D-31 fallback link. */}
+          <code className="text-xs text-foreground font-mono flex-1 select-all truncate">{inviteLink}</code>
           <button
             onClick={handleCopy}
             className="text-xs text-muted-foreground hover:text-foreground px-2 py-1 border border-border rounded-md transition-colors shrink-0"

@@ -154,6 +154,13 @@ describe('Badge', () => {
 });
 
 describe('Input', () => {
+  it('draws a 3:1 boundary with the input-border alias (WR-C09)', () => {
+    render(<Input placeholder="edge" />);
+    const input = screen.getByPlaceholderText('edge');
+    expect(input).toHaveClass('border-input-border', 'contrast-more:border-foreground');
+    expect(input).not.toHaveClass('border-input');
+  });
+
   it('renders an input element', () => {
     render(<Input placeholder="Test" />);
     expect(screen.getByPlaceholderText('Test')).toBeInTheDocument();

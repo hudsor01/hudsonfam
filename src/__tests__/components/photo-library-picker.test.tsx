@@ -12,9 +12,9 @@ vi.mock('sonner', () => ({ toast }));
 import { PhotoLibraryPicker } from '@/app/(dashboard)/dashboard/memorial/media/photo-library-picker';
 
 const photos = [
-  { id: 'p1', title: 'IMG_1.jpg', caption: null },
-  { id: 'p2', title: null, caption: 'Second caption' },
-  { id: 'p3', title: null, caption: null },
+  { id: 'p1', title: 'IMG_1.jpg', caption: null, altText: null },
+  { id: 'p2', title: null, caption: 'Second caption', altText: null },
+  { id: 'p3', title: null, caption: null, altText: null },
 ];
 
 beforeEach(() => {
@@ -25,6 +25,23 @@ afterEach(() => {
   cleanup();
 });
 
+describe('PhotoLibraryPicker thumbnail alt (IN-B04)', () => {
+  it('uses the alt text first, then the caption, never the file title or an empty alt', () => {
+    const { container } = render(
+      <PhotoLibraryPicker
+        collectionId="c1"
+        photos={[
+          { id: 'a', title: 'IMG_1234', caption: 'Rex', altText: 'A dog on a porch' },
+          { id: 'b', title: 'IMG_2', caption: 'Lake day', altText: '' },
+          { id: 'c', title: 'IMG_3', caption: '', altText: null },
+        ]}
+      />,
+    );
+    const alts = Array.from(container.querySelectorAll('img')).map((img) => img.getAttribute('alt'));
+    expect(alts).toEqual(['A dog on a porch', 'Lake day', 'Photo']);
+  });
+});
+
 // QUAL-06: the Add control is visible on keyboard focus and touch, named per photo.
 describe('PhotoLibraryPicker keyboard visibility (QUAL-06)', () => {
   it('names each Add button after its photo, starting with the visible text', () => {
@@ -32,6 +49,22 @@ describe('PhotoLibraryPicker keyboard visibility (QUAL-06)', () => {
     expect(screen.getByRole('button', { name: 'Add IMG_1.jpg' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Second caption' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument();
+  });
+
+  it('skips an empty title for the visible text and the name (IN-B08)', () => {
+    render(
+      <PhotoLibraryPicker
+        collectionId="c1"
+        photos={[
+          { id: 'a', title: '', caption: 'Lake day', altText: null },
+          { id: 'b', title: '', caption: '', altText: null },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Add Lake day' })).toBeInTheDocument();
+    expect(screen.getByText('Lake day')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
   });
 
   it('shows the label on keyboard focus and touch, not only hover', () => {

@@ -9,9 +9,9 @@ import {
 } from "@/lib/auth-errors";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
-import { resetFormSchema } from "@/lib/schemas";
+import { PASSWORD_MIN_LENGTH, resetFormSchema } from "@/lib/schemas";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthAlert } from "../auth-alert";
@@ -35,7 +35,8 @@ function ResetForm() {
       passwordRef.current?.focus();
     },
     onSubmit: async ({ value }) => {
-      const { password } = value;
+      // Submit the schema output, not the raw field values (same as the other auth forms).
+      const { password } = resetFormSchema.parse(value);
       setAlert(null);
       try {
         const result = await authClient.resetPassword({ newPassword: password, token: token! });
@@ -62,7 +63,7 @@ function ResetForm() {
   });
 
   // Subscribed so errors that already exist surface when a submit is attempted.
-  const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
+  const submissionAttempts = useSelector(form.store, (s) => s.submissionAttempts);
 
   useEffect(() => {
     if (mounted.current && expired) headingRef.current?.focus();
@@ -111,16 +112,21 @@ function ResetForm() {
                   placeholder="New password"
                   autoComplete="new-password"
                   required
-                  minLength={8}
+                  minLength={PASSWORD_MIN_LENGTH}
                   value={field.state.value}
                   onChange={(e) => {
                     setServerPasswordError(undefined);
                     field.handleChange(e.target.value);
                   }}
                   onBlur={field.handleBlur}
+                  aria-describedby={error ? undefined : "reset-password-hint"}
                   error={error}
                 />
-                {!error && <p className="text-xs text-text-dim">At least 8 characters.</p>}
+                {!error && (
+                  <p id="reset-password-hint" className="text-xs text-muted-foreground">
+                    At least {PASSWORD_MIN_LENGTH} characters.
+                  </p>
+                )}
               </div>
             );
           }}

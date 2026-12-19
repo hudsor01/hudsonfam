@@ -4,6 +4,7 @@
 // the model (Pitfall 5). The reply is untrusted text: it is schema-checked,
 // control-stripped and length-capped before it can be stored.
 import { z } from "zod";
+import { ALT_CAPTION_MAX, ALT_TEXT_MAX } from "@/lib/alt-text-config";
 
 export const ALT_TEXT_SYSTEM_PROMPT = [
   "You write alt text and a short caption for a family photo website.",
@@ -22,8 +23,10 @@ export const ALT_TEXT_USER_TEXT = "Write alt text and a caption for this photo."
 export const ALT_TEXT_RETRY_NUDGE =
   "Return only the JSON object with the keys alt and caption, and nothing else.";
 
-const ALT_REPLY_MAX = 250;
-const CAPTION_REPLY_MAX = 200;
+// Reply caps sit at or under the review form's limits, so a stored
+// suggestion can always be accepted as is.
+export const ALT_REPLY_MAX = Math.min(ALT_TEXT_MAX, 250);
+export const CAPTION_REPLY_MAX = Math.min(ALT_CAPTION_MAX, 200);
 
 /** Plain shape (no transforms) so it can be represented as JSON Schema. */
 const altResponseShape = z.object({
@@ -33,9 +36,15 @@ const altResponseShape = z.object({
 
 export const ALT_RESPONSE_JSON_SCHEMA = z.toJSONSchema(altResponseShape);
 
+// Invisible formatting characters: zero-width, bidi marks, embeddings,
+// overrides and isolates, word joiners, BOM. A model reading text in a photo
+// could emit them to make stored alt text display misleadingly.
+const INVISIBLE_FORMAT = /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
 function clean(s: string): string {
   return s
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(INVISIBLE_FORMAT, "")
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

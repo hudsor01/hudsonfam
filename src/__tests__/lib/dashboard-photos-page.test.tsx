@@ -67,6 +67,7 @@ import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
 
 import PhotosPage from '@/app/(dashboard)/dashboard/photos/page';
+import { DASHBOARD_PAGE_SIZE } from '@/lib/pagination';
 
 function photos(n: number) {
   return Array.from({ length: n }, (_, i) => ({
@@ -324,8 +325,8 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
     prismaMock.photo.count.mockImplementation((async (args?: { where?: Record<string, unknown> }) => {
       const w = args?.where ?? {};
       if (w.deletedAt !== null) return 9;
+      if (w.altRequestedAt) return 1; // queued
       if ('altText' in w && w.altText === null) return 3; // missing
-      if ('altRequestedAt' in w && w.altRequestedAt && w.altText === undefined) return 1; // queued
       if ('altText' in w) return 2; // review
       return total;
     }) as never);
@@ -387,7 +388,7 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
   it('filters the list and total by altFilterWhere for an owner, unscoped', async () => {
     setupAlt('owner', [row('a')]);
     await renderPage(undefined, 'review');
-    const where = { deletedAt: null, altReviewedAt: null, altRequestedAt: null, altText: { not: null } };
+    const where = { deletedAt: null, altReviewedAt: null, altText: { not: null } };
     expect(prismaMock.photo.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
     expect(prismaMock.photo.count).toHaveBeenCalledWith({ where });
   });
@@ -399,13 +400,14 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
       deletedAt: null,
       uploadedById: 'member-1',
       altReviewedAt: null,
+      altText: null,
       altRequestedAt: { not: null },
     };
     expect(prismaMock.photo.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
     expect(prismaMock.photo.count).toHaveBeenCalledWith({ where });
     for (const f of [
-      { altReviewedAt: null, altRequestedAt: null, altText: { not: null } },
-      { altReviewedAt: null, altRequestedAt: null, altText: null },
+      { altReviewedAt: null, altText: { not: null } },
+      { altReviewedAt: null, altText: null, altRequestedAt: null },
     ]) {
       expect(prismaMock.photo.count).toHaveBeenCalledWith({
         where: { deletedAt: null, uploadedById: 'member-1', ...f },
@@ -478,10 +480,21 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
     expect(badges[0]).toHaveAttribute('data-photo-name', 'Mine');
   });
 
-  it('lets an admin review any photo, naming untitled ones "photo"', async () => {
-    setupAlt('admin', [row('x', { uploadedById: 'someone-else', title: null })]);
+  it('lets an admin review any photo, naming untitled ones by alt text or position (IN-B05)', async () => {
+    setupAlt('admin', [
+      row('x', { uploadedById: 'someone-else', title: null }),
+      row('y', { uploadedById: 'someone-else', title: '', altText: 'A dog on a porch' }),
+      row('z', { uploadedById: 'someone-else', title: null }),
+    ]);
     await renderPage();
-    expect(screen.getByTestId('alt-review')).toHaveAttribute('data-photo-name', 'photo');
+    const names = screen.getAllByTestId('alt-review').map((b) => b.getAttribute('data-photo-name'));
+    expect(names).toEqual(['photo 1', 'A dog on a porch', 'photo 3']);
+  });
+
+  it('counts the untitled position across pages (IN-B05)', async () => {
+    setupAlt('admin', [row('x', { uploadedById: 'someone-else', title: null })], 100);
+    await renderPage('2');
+    expect(screen.getByTestId('alt-review')).toHaveAttribute('data-photo-name', `photo ${DASHBOARD_PAGE_SIZE + 1}`);
   });
 
   it.each([

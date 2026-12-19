@@ -6,6 +6,9 @@ const fs = process.getBuiltinModule("node:fs");
 
 const ISSUE_TITLE = "Production hydration check failed";
 const ISSUE_LABEL = "monitoring";
+// The workflow's GITHUB_TOKEN acts as this user. Only its issues are managed:
+// anyone can open an issue with the same title in a public repo.
+const ISSUE_CREATOR = "github-actions[bot]";
 const CHECK_URL_TEXT = "https://thehudsonfam.com";
 const INCOMPLETE = "the check did not finish (see the run log)";
 
@@ -48,14 +51,22 @@ async function runAlert({ github, context, failed, failures, now }) {
   const date = formatUtc(now);
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
 
-  const { data } = await issues.listForRepo({
+  // Every page: past 100 open issues and PRs a single page would miss the alert.
+  const open = await github.paginate(issues.listForRepo, {
     owner,
     repo,
     state: "open",
+    creator: ISSUE_CREATOR,
     per_page: 100,
   });
   const issue =
-    data.find((i) => !i.pull_request && i.title === ISSUE_TITLE) ?? null;
+    open.find(
+      (i) =>
+        !i.pull_request &&
+        i.title === ISSUE_TITLE &&
+        i.user &&
+        i.user.login === ISSUE_CREATOR,
+    ) ?? null;
 
   const action = decideAlert({ failed, issue });
   if (action === "open") {
@@ -100,6 +111,7 @@ async function runAlert({ github, context, failed, failures, now }) {
 module.exports = {
   ISSUE_TITLE,
   ISSUE_LABEL,
+  ISSUE_CREATOR,
   CHECK_URL_TEXT,
   INCOMPLETE,
   formatUtc,

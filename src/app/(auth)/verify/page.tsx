@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AuthAlert, type AuthAlertState } from "../auth-alert";
+import { AuthAlerts, type AuthAlertState } from "../auth-alert";
 import { ResendVerification } from "../resend-verification";
 
 function VerifyContent() {
@@ -21,11 +21,10 @@ function VerifyContent() {
       </p>
       <p className="text-xs text-text-dim mt-2">Can&apos;t find it? Check your spam folder.</p>
 
-      {alert && (
-        <div className="mt-4">
-          <AuthAlert message={alert.message} variant={alert.variant} />
-        </div>
-      )}
+      {/* Always mounted so the status region inside persists (WR-C08). */}
+      <div className={alert ? "mt-4" : undefined}>
+        <AuthAlerts alert={alert} />
+      </div>
 
       {email && (
         <div className="mt-4">

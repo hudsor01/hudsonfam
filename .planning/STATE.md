@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: executing
-last_updated: "2026-12-18T22:31:15.506Z"
-last_activity: 2026-12-18
+status: verifying
+last_updated: "2026-12-19T18:02:15.241Z"
+last_activity: 2026-12-19
 progress:
   total_phases: 9
-  completed_phases: 8
+  completed_phases: 9
   total_plans: 122
-  completed_plans: 119
-  percent: 89
+  completed_plans: 122
+  percent: 100
 ---
 
 # State
@@ -25,9 +25,9 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 49 (Accessibility, Alt Text, Monitoring & Docs) — EXECUTING
-Plan: 21 of 23
-Status: Ready to execute
-Last activity: 2026-12-18
+Plan: 23 of 23
+Status: Phase complete — ready for verification
+Last activity: 2026-12-19
 
 ## What's Done
 
@@ -166,7 +166,8 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 - Alt-text worker (runs on the owner's Mac, never on Vercel): clone `~/Developer/hudsonfam-worker` on `main`. The clone updates itself at the start of every run (`scripts/alt-worker-run.sh`): fast-forward only to `origin/main`, skipped when the tree is dirty, off `main` or offline; `bun install --frozen-lockfile` runs through Safe Chain (with a placeholder `DIRECT_DATABASE_URL`) only when `bun.lock` or `package.json` changed, and `prisma generate` when the schema changed. It fails closed: a missing Safe Chain or a failed install rolls back to the previous commit and the worker runs on the old code. Manual `git pull` is no longer needed. Logs: `~/Library/Logs/hudsonfam-alt-worker/`. LaunchAgent label `com.thehudsonfam.alt-text-worker`; stop with `launchctl bootout gui/$(id -u)/com.thehudsonfam.alt-text-worker`. Render the plist with `bun run alt:plist -- --worker-dir ... --env-file ...` (the `--` separator is required).
 - Bun auto-loads `.env.local` for every `bun run` script in the repo. Smoke runs that must not touch real data use `env -i PATH="$PATH" HOME="$HOME" bun --no-env-file ...`.
 - The 48-01 "unexplained suite failure" note is resolved (92d7873): a Neon cold start against Vitest's 5 s default; `neon-connection.test.ts` now has a 30 s `LIVE_DB_TIMEOUT_MS`.
-- Worker timing numbers (memory, latency) are added after the rollout plans (49-22, 49-23).
+- Alt-text worker (measured 2026-12-18, first backfill): model load 6.2 s warm (9.0 s on the first dry run), about 2.0 s per image, 19 photos written and 0 failed in 43.5 s, peak vision-server RSS 11.3 GB, peak 5-minute load average 5.2, minimum system free memory 27 %. The 8081 chat server was unaffected. All 19 suggestions are unreviewed and wait in /dashboard/photos; the forbidden-word check (names and relationship words) counted 0.
+- Alt-text LaunchAgent installed 2026-12-19: label `com.thehudsonfam.alt-text-worker`, every 15 minutes (StartInterval 900, not run at load, no KeepAlive), from the `~/Developer/hudsonfam-worker` clone with `--env-file` pointing at the main checkout's `.env.local`. Logs: `~/Library/Logs/hudsonfam-alt-worker/worker.log` and `worker.err.log`. Stop with `launchctl bootout gui/$(id -u)/com.thehudsonfam.alt-text-worker`. The clone updates itself each run, so merges that touch the worker need no manual step. Scheduled runs pass `--quiet`: an idle run logs nothing (0ca729d; until that commit reaches `main`, idle runs still log a mode line and a zero-count summary). New uploads, "Try again" and "Queue missing" get suggestions within about 15 minutes while the Mac is awake.
 
 ## Blockers
 

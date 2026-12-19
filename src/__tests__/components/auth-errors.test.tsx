@@ -235,7 +235,9 @@ describe('LoginPage', () => {
     fillAndSubmit({ Email: 'a@b.com', Password: 'password123' }, 'Sign In');
 
     expect(await screen.findByText('Sign in failed')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // WR-C02: the neutral failure is announced as the only alert, with no branded copy.
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Sign in failed$/);
     expect(screen.queryByRole('button', { name: /Resend/ })).not.toBeInTheDocument();
     expect(container.textContent).not.toContain('Invalid email or password');
   });
@@ -351,8 +353,9 @@ describe('SignupPage', () => {
       });
       const { container } = await renderSignup({ token: 'tok', error: code });
 
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expect(screen.getByText('Sign up failed')).toBeInTheDocument();
+      // WR-C02: the neutral failure is announced as the only alert.
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(screen.getByRole('alert')).toHaveTextContent(/^Sign up failed$/);
       expect(container.textContent).not.toContain(AUTH_COPY.inviteOnly);
       expect(container.textContent).not.toContain(code);
       expect(screen.getByRole('button', { name: 'Create Account' })).toBeInTheDocument();
@@ -558,7 +561,8 @@ describe('SignupForm', () => {
     fillAndSubmit({ 'Full name': 'Jane Hudson', Password: 'password123' }, 'Create Account');
 
     expect(await screen.findByText('Sign up failed')).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Sign up failed$/);
     expect(container.textContent).not.toContain('already exists');
   });
 });

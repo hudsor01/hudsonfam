@@ -574,9 +574,9 @@ The CONTEXT.md decisions for RECIPE-01 (cmdk search), RECIPE-03 (print CSS + but
 - `https://react.dev/reference/react-dom/client/hydrateRoot` — SSR hydration, localStorage in useEffect pattern, useState lazy initializer behavior
 
 ### SECONDARY (read directly from installed codebase)
-- `/Users/richard/Developer/hudsonfam/src/components/ui/command.tsx` — exact API of the installed shadcn CommandDialog wrapper
-- `/Users/richard/Developer/hudsonfam/src/app/(public)/recipes/page.tsx` — existing listing page structure
-- `/Users/richard/Developer/hudsonfam/src/app/(public)/recipes/[slug]/page.tsx` — existing detail page structure
-- `/Users/richard/Developer/hudsonfam/src/app/(public)/layout.tsx` — existing public layout (where MenuProvider goes)
-- `/Users/richard/Developer/hudsonfam/src/lib/recipes.ts` — recipe loader, RecipeMeta type, sort/filter logic
-- `/Users/richard/Developer/hudsonfam/package.json` — confirmed installed versions
+- `~/Developer/hudsonfam/src/components/ui/command.tsx` — exact API of the installed shadcn CommandDialog wrapper
+- `~/Developer/hudsonfam/src/app/(public)/recipes/page.tsx` — existing listing page structure
+- `~/Developer/hudsonfam/src/app/(public)/recipes/[slug]/page.tsx` — existing detail page structure
+- `~/Developer/hudsonfam/src/app/(public)/layout.tsx` — existing public layout (where MenuProvider goes)
+- `~/Developer/hudsonfam/src/lib/recipes.ts` — recipe loader, RecipeMeta type, sort/filter logic
+- `~/Developer/hudsonfam/package.json` — confirmed installed versions

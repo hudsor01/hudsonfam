@@ -679,7 +679,7 @@ uv pip install --python ~/mlx-vlm-venv/bin/python "mlx-vlm==0.8.5"
 - Package-age policy: **a pip/uv equivalent exists.** The shell wraps `pip`, `pip3`, `uv`, `uvx`, `pipx` in the same Aikido Safe Chain functions as `bun` (`[VERIFIED: shell function snapshot]`). Safe Chain README: Python managers also get min-age enforcement ("suppresses too-young files and releases from PyPI metadata"), default 48 h, same bypass flag and `SAFE_CHAIN_MINIMUM_PACKAGE_AGE_HOURS` (`[CITED: github.com/AikidoSec/safe-chain README, fetched 2026-12-18]`). Never bypass it. Native fallback if the wrapper is absent in a non-interactive shell: `uv pip install --exclude-newer 2026-12-16T00:00:00Z ...` (`[VERIFIED: uv pip install --help]`).
 - Practical effect today: `mlx` **0.33.0 was published 2026-12-18 07:27 UTC (< 48 h)**, so the resolver must pick `mlx` 0.32.5 (2026-11-25); `mlx-vlm 0.8.5` needs `mlx>=0.32.4`, so it resolves. `transformers` 5.27.1 is 7 days old (OK). If a resolution error mentions `mlx`, wait, do not bypass.
 - Supply-chain surface: `mlx-vlm` pulls a wide tree (`transformers>=5.14`, `datasets`, `opencv-python`, `miniaudio`, `mlx-audio>=0.6.2`, `cryptography`, `fastapi`, `uvicorn`, `llguidance`, `websockets`). Larger than `mlx-lm`. slopcheck was **not run** (read-only research), so every new Python package here is `[ASSUMED]` legitimacy; the planner gates the install behind `checkpoint:human-verify` with the owner's go. Pin exactly (`==0.8.5`) and record the lock with `uv pip freeze > ~/mlx-vlm-venv/requirements.lock` (outside the repo). wheel sha256 for 0.8.5: `7c5220d0d69191fca2c1d26713307002fd1a5cf24d32e740a404ed2dc56010e8` `[VERIFIED: PyPI JSON]` (`uv pip install --require-hashes` optional).
-- Model files: reuse the existing cache, no second 19 GB on disk. Run with `HF_HUB_CACHE=/Users/richard/.cache/huggingface/hub HF_HUB_OFFLINE=1` so it can never download. The cache is 19 GB, only `Qwen3.6-35B-A3B-4bit` (`[VERIFIED: du]`).
+- Model files: reuse the existing cache, no second 19 GB on disk. Run with `HF_HUB_CACHE=~/.cache/huggingface/hub HF_HUB_OFFLINE=1` so it can never download. The cache is 19 GB, only `Qwen3.6-35B-A3B-4bit` (`[VERIFIED: du]`).
 
 **Bind to localhost only:** pass `--host 127.0.0.1 --port 8082` explicitly. The default is `0.0.0.0` (`[VERIFIED: cli.py]`), unlike a typical safe default, and the 8081 job also uses `0.0.0.0`. Port 8082 is not used by the existing launchd jobs (`ls ~/Library/LaunchAgents`; only 8081 in `com.mlx.general-chat.plist`). No `--api-key`: the owner wants no new secret, and the server only lives for the minutes of a run on loopback. Confirm after start: `lsof -nP -iTCP:8082 -sTCP:LISTEN` shows `127.0.0.1:8082`.
 
@@ -799,26 +799,26 @@ LaunchAgent `~/Library/LaunchAgents/com.hudsonfam.alt-text-worker.plist` (modell
 <plist version="1.0"><dict>
   <key>Label</key><string>com.hudsonfam.alt-text-worker</string>
   <key>ProgramArguments</key><array>
-    <string>/Users/richard/.bun/bin/bun</string>
-    <string>--env-file=/Users/richard/Developer/hudsonfam/.env.local</string>
+    <string>~/.bun/bin/bun</string>
+    <string>--env-file=~/Developer/hudsonfam/.env.local</string>
     <string>run</string>
     <string>alt:generate</string>
   </array>
-  <key>WorkingDirectory</key><string>/Users/richard/Developer/hudsonfam-worker</string>
+  <key>WorkingDirectory</key><string>~/Developer/hudsonfam-worker</string>
   <key>EnvironmentVariables</key><dict>
-    <key>HOME</key><string>/Users/richard</string>
-    <key>PATH</key><string>/Users/richard/.bun/bin:/usr/bin:/bin</string>
-    <key>MLX_VLM_PYTHON</key><string>/Users/richard/mlx-vlm-venv/bin/python</string>
+    <key>HOME</key><string>~</string>
+    <key>PATH</key><string>~/.bun/bin:/usr/bin:/bin</string>
+    <key>MLX_VLM_PYTHON</key><string>~/mlx-vlm-venv/bin/python</string>
   </dict>
   <key>StartInterval</key><integer>900</integer>
   <key>RunAtLoad</key><false/>
   <key>ProcessType</key><string>Interactive</string>
-  <key>StandardOutPath</key><string>/Users/richard/Library/Logs/hudsonfam/alt-text-worker.log</string>
-  <key>StandardErrorPath</key><string>/Users/richard/Library/Logs/hudsonfam/alt-text-worker.err</string>
+  <key>StandardOutPath</key><string>~/Library/Logs/hudsonfam/alt-text-worker.log</string>
+  <key>StandardErrorPath</key><string>~/Library/Logs/hudsonfam/alt-text-worker.err</string>
 </dict></plist>
 ```
 
-- `bun` is at `/Users/richard/.bun/bin/bun` (`[VERIFIED: ls]`; the shell's `bun` is a safe-chain function, not a binary on PATH for launchd, so use the absolute path; the job runs only the repo's own script, no install, so the safe-chain wrapper is not needed). `~/Library/Logs/hudsonfam/` must exist (launchd does not create it); the plist step does `mkdir -p`. `ProcessType` unspecified applies light CPU/IO throttling (`[CITED: man launchd.plist]`), so set it explicitly (`Interactive`, `[ASSUMED]` sufficient; check with the first timed run).
+- `bun` is at `~/.bun/bin/bun` (`[VERIFIED: ls]`; the shell's `bun` is a safe-chain function, not a binary on PATH for launchd, so use the absolute path; the job runs only the repo's own script, no install, so the safe-chain wrapper is not needed). `~/Library/Logs/hudsonfam/` must exist (launchd does not create it); the plist step does `mkdir -p`. `ProcessType` unspecified applies light CPU/IO throttling (`[CITED: man launchd.plist]`), so set it explicitly (`Interactive`, `[ASSUMED]` sufficient; check with the first timed run).
 - `.env.local` loading: Bun auto-loads `.env.local` from the working directory, **a fresh clone has none**, so pass `--env-file=<abs path to the main checkout's .env.local>` before `run` (`[CITED: bun.sh/docs/runtime/env]`: flag precedes `run`, works for package.json scripts, still loads when auto-loading is off). No copy of secrets, no symlink, no new secret, and Claude still never reads the file. `bunfig.toml` preload comes from the clone's own cwd. The `MLX_VLM_PYTHON` env var (default `~/mlx-vlm-venv/bin/python`) is a path, not a secret; the worker reads it via `process.env`.
 - Interval 900 s. `StartInterval` is not coalesced: if the Mac is asleep when it would fire, that firing is **missed** (not queued), and a firing while the job is still running is also missed (`[CITED: man launchd.plist]`). So no overlap (good: never two models at once) and a sleeping Mac simply catches up on the first interval after wake. Alt text is not time-critical; no `WakeFromSleep` tricks.
 - Logging: the worker prints nothing when there are no candidates (96 firings a day would otherwise bloat the log); one summary line per working run. No rotation needed at this volume.

@@ -35,7 +35,7 @@ Local bun, packageManager, CI pin and hygiene test floor moved to bun 1.4.5; bun
 - `shasum -a 256 -c`: `bun-darwin-aarch64.zip: OK`
 - Extracted binary printed 1.4.5
 - Backup of 1.3.14: /private/tmp/claude-501/s/719011484484/scratchpad/bun-1.3.14/bun
-- Replaced /Users/richard/.bun/bin/bun via cp. `bun --version` and `bunx --version` print 1.4.5; `vercel` still resolves at /Users/richard/.bun/bin/vercel. No repo changes from this task.
+- Replaced ~/.bun/bin/bun via cp. `bun --version` and `bunx --version` print 1.4.5; `vercel` still resolves at ~/.bun/bin/vercel. No repo changes from this task.
 
 ## Task 3
 - package.json packageManager bun@1.4.5; ci.yml `bun-version: 1.4.5` (action SHA 0c5077e... unchanged); hygiene test comment/name/floor `[1, 4, 5]`.

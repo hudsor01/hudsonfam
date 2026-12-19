@@ -12,6 +12,8 @@ import {
   ALT_TEXT_USER_TEXT,
   ALT_TEXT_RETRY_NUDGE,
   ALT_RESPONSE_JSON_SCHEMA,
+  ALT_REPLY_MAX,
+  CAPTION_REPLY_MAX,
   buildChatRequest,
   parseModelContent,
 } from "@/lib/alt-text-prompt";
@@ -21,7 +23,7 @@ describe("alt-text-config", () => {
     expect(ALT_WORKER_INTERVAL_MINUTES).toBe(15);
     expect(GENERIC_ALT).toBe("The Hudson Family photo");
     expect(ALT_TEXT_MAX).toBe(300);
-    expect(ALT_CAPTION_MAX).toBe(200);
+    expect(ALT_CAPTION_MAX).toBe(1000);
   });
 
   it("queuedStatus matches the UI-SPEC copy", () => {
@@ -51,7 +53,7 @@ describe("alt-text-config", () => {
     expect(ALT_COPY.filterQueued(0)).toBe("Queued (0)");
     expect(ALT_COPY.filterMissing(5)).toBe("No alt text (5)");
     expect(ALT_COPY.altTooLong).toBe("Alt text must be 300 characters or fewer");
-    expect(ALT_COPY.captionTooLong).toBe("Caption must be 200 characters or fewer");
+    expect(ALT_COPY.captionTooLong).toBe("Caption must be 1000 characters or fewer");
     expect(ALT_COPY.emptyReview).toEqual({
       heading: "Nothing to review.",
       body: "Every suggestion has been handled.",
@@ -179,6 +181,13 @@ describe("parseModelContent", () => {
     expect(parseModelContent('{"alt":"   ","caption":"c"}')).toBeNull();
   });
 
+  it("caps replies at or under the review form limits", () => {
+    expect(ALT_REPLY_MAX).toBe(250);
+    expect(CAPTION_REPLY_MAX).toBe(200);
+    expect(ALT_REPLY_MAX).toBeLessThanOrEqual(ALT_TEXT_MAX);
+    expect(CAPTION_REPLY_MAX).toBeLessThanOrEqual(ALT_CAPTION_MAX);
+  });
+
   it("returns null when alt exceeds 250 or caption exceeds 200", () => {
     expect(parseModelContent(JSON.stringify({ alt: "a".repeat(251), caption: "c" }))).toBeNull();
     expect(parseModelContent(JSON.stringify({ alt: "a", caption: "c".repeat(201) }))).toBeNull();
@@ -190,5 +199,23 @@ describe("parseModelContent", () => {
   it("turns control characters into spaces and collapses whitespace", () => {
     const out = parseModelContent('{"alt":"a\\u0000b\\n\\n  c","caption":"x\\ty"}');
     expect(out).toEqual({ alt: "a b c", caption: "x y" });
+  });
+
+  it("removes zero-width and bidi formatting characters", () => {
+    const invisible = ["\u061c", "\u200b", "\u200d", "\u200f", "\u202a", "\u202e", "\u2060", "\u2066", "\u2069", "\ufeff"];
+    const alt = `A red${invisible.join("")} barn`;
+    const out = parseModelContent(JSON.stringify({ alt, caption: "\u202eBarn day\u202c" }));
+    expect(out).toEqual({ alt: "A red barn", caption: "Barn day" });
+  });
+
+  it("turns C1 control characters into spaces", () => {
+    expect(parseModelContent(JSON.stringify({ alt: "a\u0085b\u009fc", caption: "c" }))).toEqual({
+      alt: "a b c",
+      caption: "c",
+    });
+  });
+
+  it("returns null when alt is only invisible characters", () => {
+    expect(parseModelContent(JSON.stringify({ alt: "\u200b\u202e\ufeff", caption: "c" }))).toBeNull();
   });
 });

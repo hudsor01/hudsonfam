@@ -29,7 +29,7 @@ export default async function MemorialMediaPage() {
   const allPhotos = await prisma.photo.findMany({
     where: NOT_DELETED,
     orderBy: { createdAt: "desc" },
-    select: { id: true, title: true, caption: true },
+    select: { id: true, title: true, caption: true, altText: true },
   });
   const libraryPhotos = allPhotos.filter((p) => !memorialPhotoIds.has(p.id));
 
@@ -37,6 +37,7 @@ export default async function MemorialMediaPage() {
     memorial?.photos.map((cp) => ({
       photoId: cp.photoId,
       caption: cp.caption ?? cp.photo.caption,
+      altText: cp.photo.altText,
       layout: cp.layout,
     })) ?? [];
 

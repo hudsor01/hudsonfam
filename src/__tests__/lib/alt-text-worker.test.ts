@@ -4,22 +4,28 @@
  *
  *   AltCandidate = { id; altRequestedAt; altAttemptedAt; altGeneratedAt; altReviewedAt }  (Dates | null)
  *   AltWorkerIO = {
- *     listCandidates(limit): Promise<AltCandidate[]>;
+ *     listCandidates(limit, now): Promise<AltCandidate[]>;
  *     getMedium(id): Promise<Buffer>;
- *     startServer(): Promise<{ readyMs; stop(): Promise<void> }>;
+ *     startServer(): Promise<{ readyMs; stop(): Promise<void>; isAlive(): boolean }>;
  *     fetch: typeof fetch;
  *     writeSuggestion(id, { altText, captionSuggestion, at }, { requestedAt }): Promise<boolean>;
  *     markAttempted(id, at, { requestedAt }): Promise<void>;
  *     log(line): void;
  *     now(): Date;
  *   }
- *   AltRunSummary = { candidates; written; wouldWrite; failed; skipped; ms; readyMs | null }
+ *   AltRunSummary = { candidates; written; wouldWrite; failed; skipped; ms; readyMs | null; serverError | null }
  */
 import { describe, it, expect, vi } from "vitest";
 import {
+  ALT_BATCH_LIMIT,
+  altCandidateWhere,
+  altExitCode,
+  connectionErrorCode,
   isCandidate,
   runAltWorker,
   missingAltEnv,
+  parseAltWorkerArgs,
+  altRunReport,
   type AltCandidate,
   type AltWorkerIO,
 } from "@/lib/alt-text-worker";
@@ -59,7 +65,7 @@ function makeIO(candidates: AltCandidate[], overrides: Partial<AltWorkerIO> = {}
   const io: AltWorkerIO = {
     listCandidates: vi.fn(async () => candidates),
     getMedium: vi.fn(async () => Buffer.from("medium-bytes")),
-    startServer: vi.fn(async () => ({ readyMs: 1234, stop })),
+    startServer: vi.fn(async () => ({ readyMs: 1234, stop, isAlive: () => true })),
     fetch: vi.fn(async (url: unknown, init?: RequestInit) => {
       calls.push({ url: String(url), body: String(init?.body) });
       return goodReply();
@@ -115,6 +121,56 @@ describe("isCandidate", () => {
   });
 });
 
+// Evaluates the small Prisma where subset altCandidateWhere uses, so the query
+// and isCandidate can be checked against the same fixtures.
+type Where = Record<string, unknown>;
+function matches(row: Record<string, Date | string | null>, where: Where): boolean {
+  return Object.entries(where).every(([key, cond]) => {
+    if (key === "OR") return (cond as Where[]).some((w) => matches(row, w));
+    const value = row[key] ?? null;
+    if (cond === null) return value === null;
+    const c = cond as { not?: null; lte?: Date };
+    if ("not" in c) return value !== null;
+    if (c.lte) return value instanceof Date && value.getTime() <= c.lte.getTime();
+    throw new Error(`unhandled condition on ${key}`);
+  });
+}
+
+describe("altCandidateWhere", () => {
+  const fixtures: Record<string, AltCandidate> = {
+    never: cand(),
+    queuedNever: cand({ altRequestedAt: hoursAgo(1) }),
+    queuedAfterAttempt: cand({ altRequestedAt: hoursAgo(1), altAttemptedAt: hoursAgo(2), altGeneratedAt: hoursAgo(5) }),
+    cooling: cand({ altAttemptedAt: hoursAgo(5.9) }),
+    cooledExactly: cand({ altAttemptedAt: hoursAgo(6) }),
+    cooledLong: cand({ altAttemptedAt: hoursAgo(30) }),
+    generated: cand({ altGeneratedAt: hoursAgo(10), altAttemptedAt: hoursAgo(10) }),
+    reviewed: cand({ altReviewedAt: hoursAgo(1), altRequestedAt: hoursAgo(1) }),
+  };
+
+  it("excludes trashed and reviewed photos", () => {
+    const where = altCandidateWhere(NOW);
+    expect(where.deletedAt).toBeNull();
+    expect(where.altReviewedAt).toBeNull();
+  });
+
+  it("agrees with isCandidate, cooldown included", () => {
+    const where = altCandidateWhere(NOW);
+    for (const [name, c] of Object.entries(fixtures)) {
+      expect({ name, match: matches({ ...c, deletedAt: null }, where) }).toEqual({
+        name,
+        match: isCandidate(c, NOW),
+      });
+    }
+  });
+
+  it("keeps cooled-down failures out of the query, so they cannot fill the window", () => {
+    const where = altCandidateWhere(NOW);
+    const cooling = Array.from({ length: 100 }, () => cand({ altAttemptedAt: hoursAgo(1) }));
+    expect(cooling.filter((c) => matches({ ...c, deletedAt: null }, where))).toEqual([]);
+  });
+});
+
 describe("runAltWorker: idle", () => {
   it("never starts the server nor logs with zero candidates", async () => {
     const { io, logs } = makeIO([]);
@@ -124,11 +180,11 @@ describe("runAltWorker: idle", () => {
     expect(summary).toMatchObject({ candidates: 0, written: 0, failed: 0, wouldWrite: 0 });
   });
 
-  it("treats candidates that fail isCandidate as none", async () => {
+  it("treats candidates that fail isCandidate as none and logs the mismatch", async () => {
     const { io, logs } = makeIO([cand({ altReviewedAt: hoursAgo(1) })]);
     const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
     expect(io.startServer).not.toHaveBeenCalled();
-    expect(logs).toEqual([]);
+    expect(logs).toEqual(["candidate filter dropped 1 of 1 listed"]);
     expect(summary.candidates).toBe(0);
   });
 });
@@ -148,7 +204,7 @@ describe("runAltWorker: ordering and limit", () => {
       }),
     });
     await runAltWorker(io, { dryRun: false, limit: 25 });
-    expect(io.listCandidates).toHaveBeenCalledWith(25);
+    expect(io.listCandidates).toHaveBeenCalledWith(25, NOW);
     expect(order).toEqual(["q-old", "q-new", "never"]);
   });
 
@@ -298,6 +354,66 @@ describe("runAltWorker: writes", () => {
   });
 });
 
+describe("runAltWorker: infrastructure failures", () => {
+  const three = () => [
+    cand({ id: "a" }),
+    cand({ id: "b", altRequestedAt: hoursAgo(1), altGeneratedAt: hoursAgo(9) }),
+    cand({ id: "c" }),
+  ];
+
+  it("stops the batch without marking when the vision server has exited", async () => {
+    let alive = true;
+    let n = 0;
+    const fetchFn = vi.fn(async () => {
+      if (++n === 1) return goodReply();
+      throw Object.assign(new Error("connect 127.0.0.1"), { code: "ConnectionRefused" });
+    }) as unknown as typeof fetch;
+    const { io, logs, stop } = makeIO(three(), {
+      fetch: fetchFn,
+      startServer: vi.fn(async () => ({ readyMs: 1, stop, isAlive: () => alive })),
+      writeSuggestion: vi.fn(async () => {
+        alive = false; // the model process dies after the first photo
+        return true;
+      }),
+    });
+    const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(io.markAttempted).not.toHaveBeenCalled();
+    expect(io.getMedium).toHaveBeenCalledTimes(2);
+    expect(summary).toMatchObject({ written: 1, failed: 2 });
+    expect(logs).toContain("run stopped at photo 2/3: EXITED");
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops without marking when R2 is unreachable", async () => {
+    const getMedium = vi.fn(async () => {
+      throw Object.assign(new Error("getaddrinfo ENOTFOUND r2.example"), { code: "ENOTFOUND" });
+    });
+    const { io, logs } = makeIO(three(), { getMedium });
+    const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(getMedium).toHaveBeenCalledTimes(1);
+    expect(io.markAttempted).not.toHaveBeenCalled();
+    expect(summary.failed).toBe(3);
+    expect(logs).toContain("run stopped at photo 1/3: ENOTFOUND");
+  });
+
+  it("reads the code from an undici-style cause", async () => {
+    const fetchFn = vi.fn(async () => {
+      throw new TypeError("fetch failed", { cause: Object.assign(new Error("x"), { code: "ECONNRESET" }) });
+    }) as unknown as typeof fetch;
+    const { io, logs } = makeIO(three(), { fetch: fetchFn });
+    await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(io.markAttempted).not.toHaveBeenCalled();
+    expect(logs).toContain("run stopped at photo 1/3: ECONNRESET");
+  });
+
+  it("connectionErrorCode ignores per-photo failures", () => {
+    expect(connectionErrorCode(Object.assign(new Error("x"), { code: "NoSuchKey" }))).toBeNull();
+    expect(connectionErrorCode(Object.assign(new Error("x"), { name: "TimeoutError" }))).toBeNull();
+    expect(connectionErrorCode(new Error("UNPARSABLE"))).toBeNull();
+    expect(connectionErrorCode(null)).toBeNull();
+  });
+});
+
 describe("runAltWorker: dry run", () => {
   it("generates and logs lengths but writes nothing", async () => {
     const { io, logs } = makeIO([cand()]);
@@ -330,7 +446,7 @@ describe("runAltWorker: server lifecycle", () => {
       }),
       startServer: vi.fn(async () => {
         events.push("start");
-        return { readyMs: 5, stop };
+        return { readyMs: 5, stop, isAlive: () => true };
       }),
       fetch: vi.fn(async () => {
         events.push("fetch");
@@ -363,33 +479,44 @@ describe("runAltWorker: server lifecycle", () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
-  it("returns untouched and logs the code when the server cannot start", async () => {
+  it("returns untouched, logs the code and reports the server error when it cannot start", async () => {
+    let t = NOW.getTime();
     const { io, logs } = makeIO([cand()], {
       startServer: vi.fn(async () => {
+        t += 1500;
         throw new AltServerError("PORT_BUSY");
       }),
+      now: () => new Date(t),
     });
     const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
     expect(logs).toContain("vision server not started: PORT_BUSY");
     expect(io.getMedium).not.toHaveBeenCalled();
     expect(io.writeSuggestion).not.toHaveBeenCalled();
     expect(io.markAttempted).not.toHaveBeenCalled();
-    expect(summary).toMatchObject({ written: 0, failed: 0 });
+    expect(summary).toMatchObject({ written: 0, failed: 0, serverError: "PORT_BUSY", ms: 1500 });
+    expect(altExitCode(summary)).toBe(1);
+  });
+
+  it("a run whose server started reports no server error", async () => {
+    const { io } = makeIO([cand()]);
+    const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(summary.serverError).toBeNull();
+    expect(altExitCode(summary)).toBe(0);
   });
 });
 
 describe("runAltWorker: logging", () => {
-  it("emits the summary line and never ids, alt text, captions or keys", async () => {
+  it("leaves the summary to the CLI and never logs ids, alt text, captions or keys", async () => {
     const { io, logs } = makeIO([cand(), cand({ id: "photo-secret-id-2" })], {
       fetch: vi
         .fn()
         .mockResolvedValueOnce(goodReply("Secret alt words", "Secret caption"))
         .mockResolvedValueOnce(new Response("x", { status: 500 })) as unknown as typeof fetch,
     });
-    await runAltWorker(io, { dryRun: false, limit: 25 });
-    const last = logs.at(-1) as string;
-    expect(last).toMatch(
-      /^alt text: 1 written, 1 failed, 0 skipped of 2 in \d+ ms \(server ready 1234 ms\)$/
+    const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(logs).toEqual(["photo 2/2 failed: HTTP_500"]);
+    expect(altRunReport({ dryRun: false, quiet: true }).after(summary)).toBe(
+      "candidates=2 written=1 wouldWrite=0 failed=1 skipped=0 ms=0 readyMs=1234"
     );
     for (const line of logs) {
       expect(line).not.toContain("photo-secret-id");
@@ -400,9 +527,71 @@ describe("runAltWorker: logging", () => {
   });
 });
 
+describe("altExitCode", () => {
+  const base = { candidates: 1, written: 1, wouldWrite: 0, failed: 0, skipped: 0, ms: 1, readyMs: 1, serverError: null };
+  it("is 0 for a clean run and an idle run", () => {
+    expect(altExitCode(base)).toBe(0);
+    expect(altExitCode({ ...base, candidates: 0, written: 0, readyMs: null })).toBe(0);
+  });
+  it("is 1 when a photo failed or the server did not start", () => {
+    expect(altExitCode({ ...base, failed: 1 })).toBe(1);
+    expect(altExitCode({ ...base, written: 0, readyMs: null, serverError: "READY_TIMEOUT" })).toBe(1);
+  });
+});
+
 describe("missingAltEnv", () => {
   it("matches the regen env check", () => {
     expect(missingAltEnv({})).toEqual(missingRegenEnv({}));
     expect(missingAltEnv({}).length).toBeGreaterThan(0);
+  });
+});
+
+describe("parseAltWorkerArgs", () => {
+  it("defaults to a loud write run at the batch limit", () => {
+    expect(parseAltWorkerArgs([])).toEqual({ dryRun: false, limit: ALT_BATCH_LIMIT, quiet: false });
+  });
+
+  it("reads --dry-run, --limit, --quiet and ignores a -- separator", () => {
+    expect(parseAltWorkerArgs(["--", "--dry-run", "--limit", "3", "--quiet"])).toEqual({
+      dryRun: true,
+      limit: 3,
+      quiet: true,
+    });
+  });
+
+  it("rejects unknown flags and bad limits", () => {
+    for (const argv of [["--verbose"], ["--limit"], ["--limit", "0"], ["--limit", "x"], ["--limit", String(ALT_BATCH_LIMIT + 1)]]) {
+      expect(parseAltWorkerArgs(argv)).toBeNull();
+    }
+  });
+});
+
+describe("altRunReport", () => {
+  const summary = (candidates: number) => ({
+    candidates,
+    written: candidates,
+    wouldWrite: 0,
+    failed: 0,
+    skipped: 0,
+    ms: 7,
+    readyMs: null,
+    serverError: null,
+  });
+
+  it("prints the mode before and the counts after a normal run", () => {
+    const r = altRunReport({ dryRun: true, quiet: false });
+    expect(r.before).toBe("Mode: dry run (no writes)");
+    expect(r.after(summary(0))).toBe("candidates=0 written=0 wouldWrite=0 failed=0 skipped=0 ms=7");
+    expect(altRunReport({ dryRun: false, quiet: false }).before).toBe("Mode: write suggestions");
+  });
+
+  it("a quiet idle run prints nothing; a quiet run with work prints its counts", () => {
+    const r = altRunReport({ dryRun: false, quiet: true });
+    expect(r.before).toBeNull();
+    expect(r.after(summary(0))).toBeNull();
+    expect(r.after(summary(2))).toBe("candidates=2 written=2 wouldWrite=0 failed=0 skipped=0 ms=7");
+    expect(r.after({ ...summary(2), readyMs: 900 })).toBe(
+      "candidates=2 written=2 wouldWrite=0 failed=0 skipped=0 ms=7 readyMs=900"
+    );
   });
 });

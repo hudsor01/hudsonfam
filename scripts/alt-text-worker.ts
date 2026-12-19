@@ -5,12 +5,16 @@
  * stores them for owner review. Runs on the owner's Mac from the dedicated
  * `main` clone (49-21), every 15 minutes through launchd (49-23).
  *
- * Usage: bun run alt:generate [--dry-run] [--limit N]
+ * Usage: bun run alt:generate [--dry-run] [--limit N] [--quiet]
+ *
+ * --quiet (used by the launchd schedule) prints nothing when there is no work.
  *
  * A `--` separator is ignored. Requires DB and R2 env, loaded from the main
  * checkout's .env.local with `--env-file`. The vision server binds
- * 127.0.0.1:8082 and lives only for this run; the general-chat job is never
- * touched. Exits 1 when any photo failed, 0 otherwise.
+ * 127.0.0.1:8082 and lives only for this run (its output goes to vlm.log in
+ * ~/Library/Logs/hudsonfam-alt-worker); the general-chat job is never
+ * touched. Exits 1 when any photo failed or the vision server did not start,
+ * 0 otherwise.
  *
  * Writes are guarded updateMany calls (not reviewed, not trashed, queue
  * request unchanged), so a review or re-queue made meanwhile always wins. The
@@ -20,48 +24,34 @@
 
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { spawn } from "node:child_process";
-import { closeSync, existsSync, openSync } from "node:fs";
+import { closeSync, existsSync } from "node:fs";
 import { createConnection } from "node:net";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import type { Readable } from "node:stream";
 import prisma from "../src/lib/prisma";
 import { getS3Client, resolveImageKey } from "../src/lib/images";
 import { NOT_DELETED } from "../src/lib/soft-delete";
 import { errorCode } from "../src/lib/error-summary";
 import {
-  ALT_BATCH_LIMIT,
+  altCandidateWhere,
+  altExitCode,
+  altRunReport,
   missingAltEnv,
+  parseAltWorkerArgs,
   runAltWorker,
   type AltWorkerIO,
 } from "../src/lib/alt-text-worker";
+import { altWorkerLogDir } from "../src/lib/alt-text-launchd";
+import { openVlmLog } from "../src/lib/alt-text-vlm-log";
 import {
   AltServerError,
+  childHandle,
   startVisionServer,
   vlmPythonPath,
   type ServerDeps,
 } from "../src/lib/alt-text-server";
 
-const USAGE = "Usage: bun run alt:generate [--dry-run] [--limit N]";
-
-function parseArgs(argv: string[]): { dryRun: boolean; limit: number } | null {
-  let dryRun = false;
-  let limit = ALT_BATCH_LIMIT;
-  const args = argv.filter((a) => a !== "--");
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--dry-run") {
-      dryRun = true;
-    } else if (a === "--limit") {
-      const raw = args[++i];
-      if (raw === undefined || !/^\d+$/.test(raw)) return null;
-      limit = Number(raw);
-      if (limit < 1 || limit > ALT_BATCH_LIMIT) return null;
-    } else {
-      return null;
-    }
-  }
-  return { dryRun, limit };
-}
+const USAGE = "Usage: bun run alt:generate [--dry-run] [--limit N] [--quiet]";
 
 function probePort(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -82,18 +72,14 @@ function buildServerDeps(): ServerDeps {
     spawn(cmd, args, env) {
       if (!existsSync(vlmPythonPath(home))) throw new AltServerError("VLM_NOT_INSTALLED");
       // Model output only; never inherit the parent's stdio.
-      const fd = openSync(`${tmpdir()}/hudsonfam-alt-vlm.log`, "a");
+      const fd = openVlmLog(altWorkerLogDir(home));
       try {
-        const child = spawn(cmd, args, {
-          stdio: ["ignore", fd, fd],
-          env: env as NodeJS.ProcessEnv,
-        });
-        return {
-          kill: (signal) => {
-            child.kill(signal);
-          },
-          exited: new Promise((resolve) => child.once("exit", (code) => resolve(code))),
-        };
+        return childHandle(
+          spawn(cmd, args, {
+            stdio: ["ignore", fd, fd],
+            env: env as NodeJS.ProcessEnv,
+          })
+        );
       } finally {
         closeSync(fd);
       }
@@ -107,7 +93,7 @@ function buildServerDeps(): ServerDeps {
 }
 
 async function main() {
-  const parsed = parseArgs(process.argv.slice(2));
+  const parsed = parseAltWorkerArgs(process.argv.slice(2));
   if (!parsed) {
     console.error(USAGE);
     process.exit(1);
@@ -121,6 +107,8 @@ async function main() {
 
   const home = homedir();
   const serverDeps = buildServerDeps();
+  // Set as soon as the child is spawned (not when it is ready), so a signal
+  // during the up-to-5-minute model load still stops the Python server.
   let activeStop: (() => Promise<void>) | null = null;
 
   const onSignal = (code: number) => () => {
@@ -131,14 +119,9 @@ async function main() {
   process.on("SIGTERM", onSignal(143));
 
   const io: AltWorkerIO = {
-    listCandidates(limit) {
-      // Over-fetch: the pure candidate rule drops cooled-down photos afterwards.
+    listCandidates(limit, now) {
       return prisma.photo.findMany({
-        where: {
-          ...NOT_DELETED,
-          altReviewedAt: null,
-          OR: [{ altRequestedAt: { not: null } }, { altGeneratedAt: null }],
-        },
+        where: altCandidateWhere(now),
         select: {
           id: true,
           altRequestedAt: true,
@@ -147,7 +130,7 @@ async function main() {
           altReviewedAt: true,
         },
         orderBy: [{ altRequestedAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
-        take: limit * 4,
+        take: limit,
       });
     },
     async getMedium(id) {
@@ -163,8 +146,10 @@ async function main() {
         python: vlmPythonPath(home),
         home,
         path: "/usr/bin:/bin",
+        onSpawned: (stop) => {
+          activeStop = stop;
+        },
       });
-      activeStop = server.stop;
       return server;
     },
     fetch: globalThis.fetch,
@@ -191,13 +176,13 @@ async function main() {
     now: () => new Date(),
   };
 
-  console.log(parsed.dryRun ? "Mode: dry run (no writes)" : "Mode: write suggestions");
+  const report = altRunReport(parsed);
+  if (report.before) console.log(report.before);
   try {
     const summary = await runAltWorker(io, parsed);
-    console.log(
-      `candidates=${summary.candidates} written=${summary.written} wouldWrite=${summary.wouldWrite} failed=${summary.failed} skipped=${summary.skipped} ms=${summary.ms}`
-    );
-    process.exitCode = summary.failed > 0 ? 1 : 0;
+    const after = report.after(summary);
+    if (after) console.log(after);
+    process.exitCode = altExitCode(summary);
   } finally {
     await prisma.$disconnect();
   }

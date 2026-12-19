@@ -88,6 +88,14 @@ describe('LoginPage', () => {
     expect(mocks.signInEmail).toHaveBeenCalledWith({ email: 'a@example.com', password: 'secret' });
   });
 
+  it('submits the trimmed email (IN-C02)', async () => {
+    render(<LoginPage />);
+    fill('  a@example.com  ', 'secret');
+    submit();
+    await waitFor(() => expect(mocks.signInEmail).toHaveBeenCalledTimes(1));
+    expect(mocks.signInEmail).toHaveBeenCalledWith({ email: 'a@example.com', password: 'secret' });
+  });
+
   it('EMAIL_NOT_VERIFIED shows the unverified message and the resend control', async () => {
     mocks.signInEmail.mockResolvedValue({ data: null, error: { status: 403, code: 'EMAIL_NOT_VERIFIED' } });
     render(<LoginPage />);
@@ -126,7 +134,44 @@ describe('LoginPage', () => {
     render(<LoginPage />);
     fill('a@example.com', 'secret');
     submit();
+    // WR-C02: announced through the shared alert, not a bare paragraph.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign in failed');
+  });
+
+  it('server INVALID_EMAIL is a field error on Email, not "Sign in failed" (WR-C01)', async () => {
+    mocks.signInEmail.mockResolvedValue({ data: null, error: { status: 400, code: 'INVALID_EMAIL' } });
+    render(<LoginPage />);
+    fill('a@example.com', 'secret');
+    submit();
+    const msg = await screen.findByText(AUTH_COPY.invalidEmail);
+    const email = screen.getByLabelText('Email');
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email.getAttribute('aria-describedby')).toContain(msg.id);
+    expect(screen.queryByText('Sign in failed')).toBeNull();
+    await waitFor(() => expect(email).toHaveFocus());
+    fireEvent.change(email, { target: { value: 'b@example.com' } });
+    expect(screen.queryByText(AUTH_COPY.invalidEmail)).toBeNull();
+  });
+
+  it('rejects an address the server would reject before calling it (WR-C01)', async () => {
+    render(<LoginPage />);
+    fill('a@b.c', 'secret');
+    submit();
+    expect(await screen.findByText(AUTH_COPY.invalidEmail)).toBeInTheDocument();
+    expect(mocks.signInEmail).not.toHaveBeenCalled();
+  });
+
+  it('Google sign-in clears a stale "Sign in failed" (IN-C03)', async () => {
+    mocks.signInEmail.mockResolvedValue({ data: null, error: { status: 401, code: 'INVALID_EMAIL_OR_PASSWORD' } });
+    mocks.signInSocial.mockResolvedValue({ data: null, error: { status: 400, code: 'X' } });
+    render(<LoginPage />);
+    fill('a@example.com', 'secret');
+    submit();
     expect(await screen.findByText('Sign in failed')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /google/i }));
+    expect(await screen.findByText(AUTH_COPY.googleFailed)).toBeInTheDocument();
+    expect(screen.queryByText('Sign in failed')).toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 
   it('?reason=banned renders the banned alert on load', () => {

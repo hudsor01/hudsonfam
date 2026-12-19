@@ -60,13 +60,14 @@ export default async function FeaturedPhotosPage() {
   const photoItems = featured.photos.map((cp) => ({
     photoId: cp.photoId,
     caption: cp.caption ?? cp.photo.caption,
+    altText: cp.photo.altText,
     layout: cp.layout,
   }));
 
   const allPhotos = await prisma.photo.findMany({
     where: NOT_DELETED,
     orderBy: { createdAt: "desc" },
-    select: { id: true, title: true, caption: true },
+    select: { id: true, title: true, caption: true, altText: true },
   });
   const libraryPhotos = allPhotos.filter((p) => !featuredPhotoIds.has(p.id));
 

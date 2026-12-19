@@ -50,6 +50,7 @@ export default async function EditCollectionPage({ params }: Props) {
   const photoItems = collection.photos.map((cp) => ({
     photoId: cp.photoId,
     caption: cp.caption ?? cp.photo.caption,
+    altText: cp.photo.altText,
     layout: cp.layout,
   }));
 
@@ -62,6 +63,7 @@ export default async function EditCollectionPage({ params }: Props) {
       id: p.id,
       title: p.title,
       caption: p.caption,
+      altText: p.altText,
     }));
 
   async function handleUpdate(input: {

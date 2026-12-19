@@ -8,9 +8,13 @@ interface PhotoGridPreviewProps {
   photos: PublicPhoto[];
 }
 
+// WR-B08 (WCAG 2.4.4): the whole grid is one link, so it gets an explicit name
+// that says where it goes instead of up to nine concatenated photo alts.
+const PHOTO_PREVIEW_LINK_LABEL = "View all photos";
+
 export function PhotoGridPreview({ photos }: PhotoGridPreviewProps) {
   return (
-    <Link href="/photos" className="block group">
+    <Link href="/photos" aria-label={PHOTO_PREVIEW_LINK_LABEL} className="block group">
       <div className="grid grid-cols-3 gap-1.5">
         {photos.map((photo) => (
           <div

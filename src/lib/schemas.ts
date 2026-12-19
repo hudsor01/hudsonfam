@@ -4,7 +4,13 @@ import { AUTH_COPY } from "@/lib/auth-errors";
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
 
 // 255 because the upload form sends the file's base name as the photo title.
-export const TEXT_LIMITS = { title: 255, description: 2000, caption: 1000, banReason: 500 } as const;
+// caption is ALT_CAPTION_MAX: upload and alt-text review share one caption limit.
+export const TEXT_LIMITS = {
+  title: 255,
+  description: 2000,
+  caption: ALT_CAPTION_MAX,
+  banReason: 500,
+} as const;
 
 // ─── Collection ───────────────────────────────────────────────────────────────
 export const collectionFormSchema = z.object({
@@ -26,7 +32,7 @@ const altTextField = z
   .max(ALT_TEXT_MAX, ALT_COPY.altTooLong);
 const altCaptionField = z.string().trim().max(ALT_CAPTION_MAX, ALT_COPY.captionTooLong);
 
-/** Dialog form: no photo id, caption kept as typed. */
+/** Dialog form: no photo id; caption trimmed but not mapped to null (empty stays ""). */
 export const altTextReviewFormSchema = z.object({
   altText: altTextField,
   caption: altCaptionField,
@@ -82,14 +88,15 @@ export const memberRoleSchema = z.enum(["member", "admin"]);
 export const PASSWORD_MIN_LENGTH = 8;
 /** Better Auth's default maxPasswordLength (PASSWORD_TOO_LONG above it). */
 export const PASSWORD_MAX_LENGTH = 128;
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // abort: true stops at the first failing check so each field yields one message.
+// z.email() is the validator Better Auth runs on sign-in and password-reset
+// requests, so the client accepts exactly the addresses the server accepts.
 const authEmail = z
   .string()
   .trim()
   .min(1, { error: AUTH_COPY.emailRequired, abort: true })
-  .regex(EMAIL_PATTERN, AUTH_COPY.invalidEmail);
+  .pipe(z.email(AUTH_COPY.invalidEmail));
 
 const newPassword = z
   .string()

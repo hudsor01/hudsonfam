@@ -82,7 +82,7 @@ function member(photoId: string, sortOrder: number) {
     sortOrder,
     caption: null,
     layout: 'standard',
-    photo: { id: photoId, caption: `Caption ${photoId}` },
+    photo: { id: photoId, caption: `Caption ${photoId}`, altText: `Alt ${photoId}` },
   };
 }
 
@@ -126,6 +126,11 @@ describe('dashboard Featured page wiring', () => {
     expect(pickerProps[0].label).toBe('featured collection');
     // the library excludes photos that are already featured
     expect((pickerProps[0].photos as Array<{ id: string }>).map((p) => p.id)).toEqual(['p-3']);
+    // IN-B04: thumbnails get the photo alt text
+    expect((gridProps[0].items as Array<{ altText: string }>).map((i) => i.altText)).toEqual(['Alt p-1', 'Alt p-2']);
+    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ select: expect.objectContaining({ altText: true }) }),
+    );
   });
 });
 
@@ -151,12 +156,14 @@ describe('dashboard album edit page wiring', () => {
     mockRequireRole.mockResolvedValue(sessionFor('owner', 'owner-1'));
     prismaMock.collection.findUnique.mockResolvedValue(album('member-9'));
     mockGetUncollectedPhotos.mockResolvedValue([
-      { id: 'u-1', title: 'Loose A', caption: null, uploadedById: 'member-9' },
-      { id: 'u-2', title: 'Loose B', caption: null, uploadedById: 'owner-1' },
+      { id: 'u-1', title: 'Loose A', caption: null, altText: 'Alt u-1', uploadedById: 'member-9' },
+      { id: 'u-2', title: 'Loose B', caption: null, altText: null, uploadedById: 'owner-1' },
     ]);
 
     render(await EditCollectionPage({ params }));
 
+    expect((pickerProps[0].photos as Array<{ altText: string | null }>).map((p) => p.altText)).toEqual(['Alt u-1', null]);
+    expect((gridProps[0].items as Array<{ altText: string }>)[0].altText).toBe('Alt p-1');
     expect(gridProps[0].collectionId).toBe('col-album');
     expect(gridProps[0].readOnly).toBe(false);
     expect(pickerProps).toHaveLength(1);

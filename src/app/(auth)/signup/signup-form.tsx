@@ -12,9 +12,9 @@ import {
   isRateLimitedError,
   normalizeAuthErrorCode,
 } from "@/lib/auth-errors";
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
-import { signupFormSchema } from "@/lib/schemas";
+import { PASSWORD_MIN_LENGTH, signupFormSchema } from "@/lib/schemas";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthAlert } from "../auth-alert";
@@ -117,7 +117,8 @@ export function SignupForm({
       (first === "password" ? passwordRef : nameRef).current?.focus();
     },
     onSubmit: async ({ value }) => {
-      const { name, password } = value;
+      // Submit the schema output (trimmed name), not the raw field values.
+      const { name, password } = signupFormSchema.parse(value);
       setAlert(null);
       setError("");
       let result: Awaited<ReturnType<typeof authClient.signUp.email>>;
@@ -140,7 +141,7 @@ export function SignupForm({
   });
 
   // Subscribed so errors that already exist surface when a submit is attempted.
-  const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
+  const submissionAttempts = useSelector(form.store, (s) => s.submissionAttempts);
 
   if (refusal) return <InviteRefusal message={refusal} />;
 
@@ -211,6 +212,7 @@ export function SignupForm({
               field.state.meta.errors.length > 0 &&
               (field.state.meta.isBlurred || submissionAttempts > 0);
             const clientError = showError ? fieldErrorMessage(field.state.meta.errors) : undefined;
+            const passwordError = clientError ?? serverPasswordError;
             return (
               <div className="space-y-2">
                 <Label htmlFor="signup-password">Password</Label>
@@ -228,13 +230,20 @@ export function SignupForm({
                     field.handleChange(e.target.value);
                   }}
                   onBlur={field.handleBlur}
-                  error={clientError ?? serverPasswordError}
+                  aria-describedby={passwordError ? undefined : "signup-password-hint"}
+                  error={passwordError}
                 />
+                {!passwordError && (
+                  <p id="signup-password-hint" className="text-xs text-muted-foreground">
+                    At least {PASSWORD_MIN_LENGTH} characters.
+                  </p>
+                )}
               </div>
             );
           }}
         </form.Field>
-        {error && <p className="text-destructive text-xs">{error}</p>}
+        {/* role="alert" (AuthAlert) so the failure is announced; focus stays on submit. */}
+        {error && <AuthAlert message={error} />}
         <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting] as const}>
           {([, isSubmitting]) => (
             <button type="submit" disabled={isSubmitting} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { toast } from "sonner";
 import { Clock, RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,6 +38,15 @@ const BADGE_REVIEW = "bg-secondary text-secondary-foreground border border-borde
 const BADGE_QUEUED = "bg-card text-muted-foreground border border-dashed border-border";
 // Same recipe as the destructive variant in src/components/ui/badge.tsx.
 const BADGE_MISSING = "bg-destructive/10 text-destructive border border-destructive/25";
+// WR-B07: low-emphasis text control for reviewed photos (not a badge, not accent).
+const EDIT_TRIGGER =
+  "inline-flex h-6 items-center px-1 -mx-1 rounded text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+// IN-B03: an id list, not classes; cn() (tailwind-merge) could drop or merge
+// an id that looks like a utility.
+function idList(...ids: Array<string | false | null | undefined>): string {
+  return ids.filter(Boolean).join(" ");
+}
 
 export function AltTextReview({ photoId, photoName, review }: AltTextReviewProps) {
   const [open, setOpen] = useState(false);
@@ -45,10 +54,16 @@ export function AltTextReview({ photoId, photoName, review }: AltTextReviewProps
   const [saved, setSaved] = useState(false);
   const badgeRef = useRef<HTMLButtonElement>(null);
 
-  if (review.state === "reviewed") return null;
+  const reviewed = review.state === "reviewed";
 
-  const badge =
-    review.state === "review"
+  const badge = reviewed
+    ? {
+        label: ALT_COPY.editAltLabel(photoName),
+        text: ALT_COPY.editAlt,
+        cls: EDIT_TRIGGER,
+        icon: null,
+      }
+    : review.state === "review"
       ? {
           label: ALT_COPY.reviewBadgeLabel(photoName),
           text: ALT_COPY.reviewBadge,
@@ -81,12 +96,12 @@ export function AltTextReview({ photoId, photoName, review }: AltTextReviewProps
 
   return (
     <>
-      {!saved && (
+      {(reviewed || !saved) && (
         <button
           ref={badgeRef}
           type="button"
           aria-label={badge.label}
-          className={cn(BADGE_BASE, badge.cls)}
+          className={reviewed ? badge.cls : cn(BADGE_BASE, badge.cls)}
           onClick={() => setOpen(true)}
         >
           {badge.icon}
@@ -136,10 +151,20 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
   const altId = `alt-text-${photoId}`;
   const captionId = `alt-caption-${photoId}`;
 
+  // CR-B01: `caption` is the owner's field. When one exists it is what the
+  // field shows and what an untouched save keeps; the AI caption is offered
+  // beside it ("Use suggestion") and prefills the field only when there is no
+  // caption yet.
+  const savedCaption = review.caption ?? "";
+  const offeredSuggestion =
+    savedCaption && review.captionSuggestion && review.captionSuggestion !== savedCaption
+      ? review.captionSuggestion
+      : null;
+
   const form = useZodForm({
     defaultValues: {
       altText: review.altText ?? "",
-      caption: review.captionSuggestion ?? review.caption ?? "",
+      caption: savedCaption || (review.captionSuggestion ?? ""),
     },
     schema: altTextReviewFormSchema,
     onSubmit: async ({ value }) => {
@@ -171,7 +196,7 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
   });
 
   // Subscribe so a submit attempt re-renders the fields and reveals their errors.
-  const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
+  const submissionAttempts = useSelector(form.store, (s) => s.submissionAttempts);
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -179,12 +204,21 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
     await form.handleSubmit();
   }
 
+  // Reject discards the AI values only: the alt text, and the caption field
+  // when it held the AI caption. An owner-written caption stays (CR-B01).
   function handleReject() {
     form.setFieldValue("altText", "");
-    form.setFieldValue("caption", "");
+    form.setFieldValue("caption", savedCaption);
     setEdited(true);
     setRejected(true);
     altRef.current?.focus();
+  }
+
+  function handleUseSuggestion() {
+    if (!offeredSuggestion) return;
+    form.setFieldValue("caption", offeredSuggestion);
+    setEdited(true);
+    captionRef.current?.focus();
   }
 
   async function handleRetry() {
@@ -203,13 +237,21 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
     }
   }
 
-  const showQueued = review.state === "queued" || queued;
-  const showFailure = review.lastAttemptFailed && !queued;
+  // Editing reviewed text (WR-B07): no suggestion to reject and no Try again
+  // (retryAltText refuses reviewed photos, IN-B02), so only Cancel and Save.
+  const editing = review.state === "reviewed";
+  const showQueued = !editing && (review.requested || queued);
+  const showFailure = !editing && review.lastAttemptFailed && !queued;
+  const title = editing
+    ? ALT_COPY.titleEdit
+    : review.state === "review"
+      ? ALT_COPY.titleReview
+      : ALT_COPY.titleAdd;
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4" noValidate>
       <DialogHeader>
-        <DialogTitle>{review.state === "review" ? ALT_COPY.titleReview : ALT_COPY.titleAdd}</DialogTitle>
+        <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{ALT_COPY.description}</DialogDescription>
       </DialogHeader>
 
@@ -251,7 +293,7 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
                 }}
                 onBlur={field.handleBlur}
                 aria-invalid={error ? true : undefined}
-                aria-describedby={cn(`${altId}-helper`, error && `${altId}-error`)}
+                aria-describedby={idList(`${altId}-helper`, error && `${altId}-error`)}
               />
               <div id={`${altId}-helper`} className="flex justify-between gap-2 text-xs text-muted-foreground">
                 <span>{showRejectHelper ? ALT_COPY.rejectHelper : ""}</span>
@@ -286,7 +328,11 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
                 }}
                 onBlur={field.handleBlur}
                 aria-invalid={error ? true : undefined}
-                aria-describedby={cn(`${captionId}-helper`, error && `${captionId}-error`)}
+                aria-describedby={idList(
+                  `${captionId}-helper`,
+                  offeredSuggestion && `${captionId}-suggestion`,
+                  error && `${captionId}-error`,
+                )}
               />
               <div id={`${captionId}-helper`} className="flex justify-between gap-2 text-xs text-muted-foreground">
                 <span>{ALT_COPY.captionHelper}</span>
@@ -296,6 +342,24 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
                 <p id={`${captionId}-error`} className="text-xs text-destructive mt-1">
                   {error}
                 </p>
+              )}
+              {offeredSuggestion && (
+                <div className="flex items-start justify-between gap-3 rounded-md border border-border bg-card p-3">
+                  <div id={`${captionId}-suggestion`} className="min-w-0 space-y-1">
+                    <p className="text-xs text-muted-foreground">{ALT_COPY.captionSuggestionLabel}</p>
+                    <p className="text-sm text-foreground break-words">{offeredSuggestion}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    disabled={field.state.value === offeredSuggestion}
+                    onClick={handleUseSuggestion}
+                  >
+                    {ALT_COPY.useSuggestion}
+                  </Button>
+                </div>
               )}
             </div>
           );
@@ -311,25 +375,33 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
           const pending = isSubmitting || retrying;
           return (
             <DialogFooter className="gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={pending} onClick={handleReject}>
-                {ALT_COPY.reject}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="gap-2"
-                disabled={pending}
-                onClick={handleRetry}
-              >
-                <RotateCcw className="size-4" aria-hidden="true" />
-                {retrying ? ALT_COPY.queuing : ALT_COPY.tryAgain}
-              </Button>
+              {!editing && (
+                <>
+                  <Button type="button" variant="outline" size="sm" disabled={pending} onClick={handleReject}>
+                    {ALT_COPY.reject}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="gap-2"
+                    disabled={pending}
+                    onClick={handleRetry}
+                  >
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    {retrying ? ALT_COPY.queuing : ALT_COPY.tryAgain}
+                  </Button>
+                </>
+              )}
               <Button type="button" variant="ghost" size="sm" onClick={onClose}>
                 {ALT_COPY.cancel}
               </Button>
               <Button type="submit" size="sm" disabled={pending}>
-                {isSubmitting ? ALT_COPY.saving : edited ? ALT_COPY.saveChanges : ALT_COPY.accept}
+                {isSubmitting
+                  ? ALT_COPY.saving
+                  : edited || editing
+                    ? ALT_COPY.saveChanges
+                    : ALT_COPY.accept}
               </Button>
             </DialogFooter>
           );

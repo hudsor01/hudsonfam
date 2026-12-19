@@ -12,7 +12,10 @@ interface AlbumPhotoGridProps {
 }
 
 export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  // WR-B04: open and index are separate, so closing keeps the current photo
+  // in the dialog for its exit animation instead of flashing photo 1.
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   // One dialog serves every thumbnail, so remember the opener and hand focus
   // back to it on close (UI-SPEC Surface 3).
   const openerRef = useRef<HTMLButtonElement | null>(null);
@@ -21,16 +24,19 @@ export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
     <>
       <div className="max-sm:flex max-sm:overflow-x-auto max-sm:snap-x max-sm:snap-mandatory max-sm:gap-3 max-sm:-mx-5 max-sm:px-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mt-8">
         {photos.map((photo, index) => (
+          // WR-B06: no aria-label, which would replace the image alt. The
+          // name comes from the content: the position, then the alt.
           <button
             key={photo.id}
             type="button"
-            aria-label={`View photo ${index + 1} of ${photos.length}`}
             onClick={(e) => {
               openerRef.current = e.currentTarget;
               setLightboxIndex(index);
+              setLightboxOpen(true);
             }}
             className="perspective-midrange max-sm:snap-center max-sm:shrink-0 max-sm:w-[80vw] group relative aspect-square overflow-hidden rounded-lg bg-background border border-border hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
           >
+            <span className="sr-only">{`Photo ${index + 1} of ${photos.length}:`}</span>
             <Image
               src={`/api/images/${photo.id}?size=thumbnail`}
               alt={photo.alt ?? GENERIC_ALT}
@@ -46,12 +52,10 @@ export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
 
       <Lightbox
         photos={photos}
-        index={lightboxIndex ?? 0}
+        index={lightboxIndex}
         onIndexChange={setLightboxIndex}
-        open={lightboxIndex !== null}
-        onOpenChange={(open) => {
-          if (!open) setLightboxIndex(null);
-        }}
+        open={lightboxOpen}
+        onOpenChange={setLightboxOpen}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           openerRef.current?.focus();

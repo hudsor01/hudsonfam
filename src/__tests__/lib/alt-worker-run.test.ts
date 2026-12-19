@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
@@ -35,16 +36,21 @@ function git(cwd: string, ...args: string[]): string {
     cwd,
     env: { PATH: process.env.PATH ?? "", HOME: tmp, NODE_ENV: "test", ...GIT_ENV },
     encoding: "utf8",
+    // Capture stderr: git's advisory warnings (cloning the empty origin) would
+    // otherwise print on every run. A failing command still throws with it.
+    stdio: ["ignore", "pipe", "pipe"],
   }).trim();
 }
 
-function writeFake(file: string, name: string, failFlag: string) {
+/** Fake binary: records its args; fails while failFlag exists, or once if failOnceFlag exists. */
+function writeFake(file: string, name: string, failFlag: string, failOnceFlag = `${failFlag}-once`) {
   fs.writeFileSync(
     file,
     [
       "#!/bin/sh",
       `echo "${name} $* DB=\${DIRECT_DATABASE_URL:-}" >> "${record}"`,
       `if [ -f "${failFlag}" ]; then exit 1; fi`,
+      `if [ -f "${failOnceFlag}" ]; then rm -f "${failOnceFlag}"; exit 1; fi`,
       "exit 0",
       "",
     ].join("\n"),
@@ -83,7 +89,7 @@ function run(extraEnv: Record<string, string> = {}) {
   return { status: res.status, out: `${res.stdout}${res.stderr}`, lines };
 }
 
-const WORKER_LINE = () => `bun --env-file=${envFile} run scripts/alt-text-worker.ts DB=`;
+const WORKER_LINE = () => `bun --env-file=${envFile} run scripts/alt-text-worker.ts --quiet DB=`;
 const installLines = (lines: string[]) => lines.filter((l) => l.includes("install"));
 
 beforeEach(() => {
@@ -126,11 +132,12 @@ describe("alt-worker-run.sh", () => {
     }
   });
 
-  it("runs the worker without installing when up to date", () => {
+  it("runs the worker without installing or logging when up to date", () => {
     const r = run();
     expect(r.status).toBe(0);
     expect(installLines(r.lines)).toEqual([]);
     expect(r.lines).toEqual([WORKER_LINE()]);
+    expect(r.out).toBe("");
   });
 
   it("fast-forwards and installs through Safe Chain on a bun.lock change", () => {
@@ -187,6 +194,34 @@ describe("alt-worker-run.sh", () => {
     expect(r.lines).toEqual([WORKER_LINE()]);
   });
 
+  it("gives up on a stalled fetch and still runs the worker", async () => {
+    // Accepts connections and never answers: a half-open or captive-portal fetch.
+    const sockets: net.Socket[] = [];
+    const server = net.createServer((s) => sockets.push(s));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as net.AddressInfo;
+    try {
+      const old = git(clone, "rev-parse", "HEAD");
+      git(clone, "remote", "set-url", "origin", `http://127.0.0.1:${port}/origin.git`);
+      const startedAt = Date.now();
+      const r = run({ ALT_FETCH_STALL_SECONDS: "1" });
+      expect(Date.now() - startedAt).toBeLessThan(10_000);
+      expect(r.status).toBe(0);
+      expect(git(clone, "rev-parse", "HEAD")).toBe(old);
+      expect(r.out).toContain("fetch failed, update skipped");
+      expect(r.lines).toEqual([WORKER_LINE()]);
+    } finally {
+      for (const s of sockets) s.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }, 20_000);
+
+  it("bounds the fetch by default", () => {
+    const src = fs.readFileSync(SCRIPT_SRC, "utf8");
+    expect(src).toContain('FETCH_STALL_SECONDS="${ALT_FETCH_STALL_SECONDS:-30}"');
+    expect(src).toMatch(/git -c http\.lowSpeedLimit=1000 -c "http\.lowSpeedTime=\$FETCH_STALL_SECONDS" fetch/);
+  });
+
   it("rolls back when Safe Chain is missing", () => {
     const old = git(clone, "rev-parse", "HEAD");
     pushToOrigin({ "bun.lock": "lock2\n" });
@@ -206,5 +241,21 @@ describe("alt-worker-run.sh", () => {
     expect(r.lines[r.lines.length - 1]).toBe(WORKER_LINE());
     // new lockfile install, then a best-effort reinstall of the old one
     expect(installLines(r.lines).length).toBe(2);
+  });
+
+  it("rolls back and regenerates the old client when prisma generate fails", () => {
+    const old = git(clone, "rev-parse", "HEAD");
+    pushToOrigin({ "prisma/schema.prisma": "// s2\n" });
+    fs.writeFileSync(path.join(tmp, "fail-bun-once"), "");
+    const r = run();
+    expect(git(clone, "rev-parse", "HEAD")).toBe(old);
+    expect(fs.readFileSync(path.join(clone, "prisma/schema.prisma"), "utf8")).toBe("// s1\n");
+    expect(r.out).toContain("prisma generate failed, update rolled back");
+    // the failed generate for the new schema, then a rebuild against the old one
+    expect(r.lines).toEqual([
+      `bun x prisma generate DB=${PLACEHOLDER_DB}`,
+      `bun x prisma generate DB=${PLACEHOLDER_DB}`,
+      WORKER_LINE(),
+    ]);
   });
 });

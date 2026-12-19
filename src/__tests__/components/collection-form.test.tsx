@@ -175,6 +175,14 @@ describe('CollectionForm validation (DATA-03)', () => {
     expect(document.body.textContent).not.toContain('[object Object]');
   });
 
+  it('renders Description through the shared Textarea (forms guard, IN-C04)', () => {
+    render(<CollectionForm action={vi.fn()} />);
+    const description = screen.getByLabelText('Description');
+    expect(description.tagName).toBe('TEXTAREA');
+    expect(description).toHaveAttribute('data-slot', 'textarea');
+    expect(description).toHaveClass('border-input-border');
+  });
+
   it('shows a readable description error tied to the textarea after blur', async () => {
     render(<CollectionForm action={vi.fn()} />);
     const description = screen.getByLabelText('Description');
@@ -186,7 +194,7 @@ describe('CollectionForm validation (DATA-03)', () => {
     expect(message).toHaveAttribute('id', 'description-error');
     expect(description).toHaveAttribute('aria-invalid', 'true');
     expect(description).toHaveAttribute('aria-describedby', 'description-error');
-    expect(description.className).toContain('border-destructive');
+    expect(description).toHaveClass('border-destructive');
     expect(document.body.textContent).not.toContain('[object Object]');
   });
 

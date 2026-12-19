@@ -9,6 +9,7 @@ import { actionOk, actionError } from "@/lib/action-result";
 import type { ActionResult } from "@/lib/action-result";
 import { altTextReviewSchema, idSchema } from "@/lib/schemas";
 import { NOT_DELETED } from "@/lib/soft-delete";
+import { altFilterWhere } from "@/lib/alt-text-state";
 
 // QUAL-09 (D-04..D-07, D-09, D-17): the dashboard's alt-text review actions.
 // Whoever can edit a photo can review it: the uploader, admins and the owner
@@ -90,12 +91,22 @@ export async function retryAltText(photoId: string): Promise<ActionResult> {
   if (denied) return denied;
 
   // D-05/D-06: altText stays as it is, so the current suggestion remains
-  // public until the worker replaces it.
+  // public until the worker replaces it. D-17 (IN-B02): a reviewed photo is
+  // never re-queued, because clearing altReviewedAt would let the worker
+  // replace the reviewer's public alt text. Reviewed text is corrected with
+  // reviewAltText instead.
   const { count } = await prisma.photo.updateMany({
-    where: { id: photoId, ...NOT_DELETED },
-    data: { altRequestedAt: new Date(), altReviewedAt: null },
+    where: { id: photoId, ...NOT_DELETED, altReviewedAt: null },
+    data: { altRequestedAt: new Date() },
   });
-  if (count === 0) return actionError("NOT_FOUND");
+  if (count === 0) {
+    const photo = await prisma.photo.findUnique({
+      where: { id: photoId },
+      select: { deletedAt: true, altReviewedAt: true },
+    });
+    const reviewed = photo !== null && photo.deletedAt === null && photo.altReviewedAt !== null;
+    return actionError(reviewed ? "INVALID_INPUT" : "NOT_FOUND");
+  }
 
   revalidatePath("/dashboard/photos");
   return actionOk();
@@ -106,7 +117,7 @@ export async function queueMissingAltText(): Promise<ActionResult<{ queued: numb
   if (!isAdminish(actorFromSession(session))) return actionError("PERMISSION_DENIED");
 
   const { count } = await prisma.photo.updateMany({
-    where: { ...NOT_DELETED, altReviewedAt: null, altRequestedAt: null, altText: null },
+    where: { ...NOT_DELETED, ...altFilterWhere("missing") },
     data: { altRequestedAt: new Date() },
   });
 

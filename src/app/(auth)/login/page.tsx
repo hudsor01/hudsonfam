@@ -9,14 +9,14 @@ import {
   normalizeAuthErrorCode,
   unverifiedMessage,
 } from "@/lib/auth-errors";
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
 import { loginFormSchema } from "@/lib/schemas";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthAlert, type AuthAlertState } from "../auth-alert";
+import { AuthAlert, AuthAlerts, type AuthAlertState } from "../auth-alert";
 import { GoogleButton } from "../google-button";
 import { ResendVerification } from "../resend-verification";
 
@@ -42,9 +42,12 @@ function LoginForm() {
     return null;
   });
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  /** Email error reported by the server; cleared when the email changes. */
+  const [serverEmailError, setServerEmailError] = useState<string | undefined>();
 
   async function handleGoogleSignIn() {
     setAlert(null);
+    setError("");
     setUnverifiedEmail(null);
     try {
       const result = await authClient.signIn.social({
@@ -73,10 +76,12 @@ function LoginForm() {
       (first === "password" ? passwordRef : emailRef).current?.focus();
     },
     onSubmit: async ({ value }) => {
-      const { email, password } = value;
+      // Submit the schema output (trimmed email), not the raw field values.
+      const { email, password } = loginFormSchema.parse(value);
       setAlert(null);
       setError("");
       setUnverifiedEmail(null);
+      setServerEmailError(undefined);
       let result: Awaited<ReturnType<typeof authClient.signIn.email>>;
       try {
         result = await authClient.signIn.email({ email, password });
@@ -96,6 +101,10 @@ function LoginForm() {
           // Better Auth has already sent a fresh link (D-13).
           setAlert({ message: unverifiedMessage(email), variant: "error" });
           setUnverifiedEmail(email);
+        } else if (code === AUTH_ERROR_CODES.INVALID_EMAIL) {
+          // The address format was the problem, not the credentials.
+          setServerEmailError(AUTH_COPY.invalidEmail);
+          emailRef.current?.focus();
         } else {
           setError("Sign in failed");
         }
@@ -106,14 +115,14 @@ function LoginForm() {
   });
 
   // Subscribed so errors that already exist surface when a submit is attempted.
-  const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
+  const submissionAttempts = useSelector(form.store, (s) => s.submissionAttempts);
 
   return (
     <div>
       <h1 className="text-xl font-serif text-foreground mb-1">Sign In</h1>
       <p className="text-sm text-muted-foreground mb-6">Welcome back to The Hudsons</p>
 
-      {alert && <AuthAlert message={alert.message} variant={alert.variant} />}
+      <AuthAlerts alert={alert} />
       {unverifiedEmail && (
         <div className="mb-4">
           <ResendVerification email={unverifiedEmail} onAlert={setAlert} />
@@ -154,9 +163,15 @@ function LoginForm() {
                   autoComplete="email"
                   required
                   value={field.state.value}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(e) => {
+                    setServerEmailError(undefined);
+                    field.handleChange(e.target.value);
+                  }}
                   onBlur={field.handleBlur}
-                  error={showError ? fieldErrorMessage(field.state.meta.errors) : undefined}
+                  error={
+                    (showError ? fieldErrorMessage(field.state.meta.errors) : undefined) ??
+                    serverEmailError
+                  }
                 />
               </div>
             );
@@ -187,7 +202,8 @@ function LoginForm() {
             );
           }}
         </form.Field>
-        {error && <p className="text-destructive text-xs">{error}</p>}
+        {/* role="alert" (AuthAlert) so the failure is announced; focus stays on submit. */}
+        {error && <AuthAlert message={error} />}
         <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting] as const}>
           {([, isSubmitting]) => (
             <button type="submit" disabled={isSubmitting} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">

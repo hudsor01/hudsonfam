@@ -71,6 +71,33 @@ describe('SignupForm', () => {
     expect(authMocks.signUpEmail).not.toHaveBeenCalled();
   });
 
+  it('states the password rule up front and ties it to the input (WR-C07)', async () => {
+    render(<SignupForm {...props} />);
+    const password = screen.getByLabelText('Password');
+    const hint = screen.getByText('At least 8 characters.');
+    expect(hint).toHaveAttribute('id', 'signup-password-hint');
+    expect(hint).toHaveClass('text-muted-foreground');
+    expect(password).toHaveAttribute('aria-describedby', 'signup-password-hint');
+
+    fill('Jane Hudson', 'short');
+    submit();
+    const msg = await screen.findByText(AUTH_COPY.passwordTooShort);
+    expect(password).toHaveAttribute('aria-describedby', msg.id);
+    expect(screen.queryByText('At least 8 characters.')).toBeNull();
+  });
+
+  it('submits the trimmed name (IN-C02)', async () => {
+    render(<SignupForm {...props} />);
+    fill('  Bob Hudson  ', 'password123');
+    submit();
+    await waitFor(() => expect(authMocks.signUpEmail).toHaveBeenCalledTimes(1));
+    expect(authMocks.signUpEmail).toHaveBeenCalledWith({
+      name: 'Bob Hudson',
+      email: 'family@example.com',
+      password: 'password123',
+    });
+  });
+
   it('a short password shows only the too-short error', async () => {
     render(<SignupForm {...props} />);
     fill('Jane Hudson', 'short');
@@ -132,7 +159,8 @@ describe('SignupForm', () => {
     const { container } = render(<SignupForm {...props} />);
     fill('Jane Hudson', 'password123');
     submit();
-    expect(await screen.findByText('Sign up failed')).toBeInTheDocument();
+    // WR-C02: announced through the shared alert, not a bare paragraph.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign up failed');
     expect(container.textContent).not.toContain(RAW);
   });
 

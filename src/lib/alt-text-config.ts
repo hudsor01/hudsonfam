@@ -11,7 +11,12 @@ export const ALT_WORKER_INTERVAL_MINUTES = 15;
 export const GENERIC_ALT = "The Hudson Family photo";
 
 export const ALT_TEXT_MAX = 300;
-export const ALT_CAPTION_MAX = 200;
+/**
+ * Caption limit for every path that writes `Photo.caption` (upload and alt-text
+ * review). `TEXT_LIMITS.caption` in schemas.ts points here, so a caption accepted
+ * at upload never blocks a later alt-text review.
+ */
+export const ALT_CAPTION_MAX = 1000;
 
 const ARRIVES = `It arrives on the worker's next run, within about ${ALT_WORKER_INTERVAL_MINUTES} minutes, while the Mac is on.`;
 
@@ -22,14 +27,22 @@ export const ALT_COPY = {
   reviewBadgeLabel: (name: string) => `Review alt text for ${name}`,
   queuedBadgeLabel: (name: string) => `Queued: add alt text for ${name}`,
   missingBadgeLabel: (name: string) => `Add alt text for ${name}`,
+  // WR-B07: reviewed alt text stays correctable from the card.
+  editAlt: "Edit alt text",
+  editAltLabel: (name: string) => `Edit alt text for ${name}`,
 
   titleReview: "Review alt text",
   titleAdd: "Add alt text",
+  titleEdit: "Edit alt text",
   description:
     "Alt text is read aloud to people who can't see the photo. Describe what's visible. Add names only if you want them there.",
   altLabel: "Alt text",
   captionLabel: "Caption (optional)",
   captionHelper: "Only shown in the dashboard.",
+  // CR-B01: an existing caption is never replaced silently; the AI caption is
+  // offered next to it instead.
+  captionSuggestionLabel: "Suggested caption",
+  useSuggestion: "Use suggestion",
   rejectHelper: "Write your own alt text. It can't be empty.",
 
   accept: "Accept",

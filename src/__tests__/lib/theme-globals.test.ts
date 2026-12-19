@@ -133,6 +133,38 @@ describe('globals.css base layer', () => {
   });
 });
 
+describe('form control boundary (WCAG 1.4.11, WR-C09)', () => {
+  it('border-input-border resolves to the muted-foreground token (an alias, no new value)', () => {
+    expect(rule(build(['border-input-border']), '.border-input-border')).toContain(
+      'border-color: var(--muted-foreground);',
+    );
+  });
+
+  it('muted-foreground reaches 3:1 against card, background and muted', () => {
+    const edge = rootToken('muted-foreground');
+    expect(contrast(edge, rootToken('card'))).toBeGreaterThanOrEqual(3);
+    expect(contrast(edge, rootToken('background'))).toBeGreaterThanOrEqual(3);
+    expect(contrast(edge, rootToken('muted'))).toBeGreaterThanOrEqual(3);
+  });
+
+  // [file, component whose control edge is checked]
+  it.each([
+    ['input', 'Input'],
+    ['textarea', 'Textarea'],
+    ['select', 'SelectTrigger'],
+    ['checkbox', 'Checkbox'],
+    ['radio-group', 'RadioGroupItem'],
+  ])('ui/%s (%s) draws its edge with border-input-border, not the 1.30:1 input/border token', (file, name) => {
+    const src = readFileSync(path.join(ROOT, `src/components/ui/${file}.tsx`), 'utf8');
+    const start = src.search(new RegExp(`(function|const) ${name}\\b`));
+    expect(start, name).toBeGreaterThanOrEqual(0);
+    const next = src.slice(start + 1).search(/\n(function|const) [A-Z]/);
+    const body = next < 0 ? src.slice(start) : src.slice(start, start + 1 + next);
+    expect(body).toContain(' border-input-border ');
+    expect(body).not.toMatch(/ border-(input|border) /);
+  });
+});
+
 describe('globals.css shadow scale', () => {
   const WARM = 'rgba(67, 52, 42,';
   const scale: Record<string, string> = {

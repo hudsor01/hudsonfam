@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from "vitest";
+import { EventEmitter } from "node:events";
 import {
   ALT_VLM_HOST,
   ALT_VLM_PORT,
@@ -11,6 +12,7 @@ import {
   ALT_VLM_STOP_GRACE_MS,
   ALT_REQUEST_TIMEOUT_MS,
   AltServerError,
+  childHandle,
   vlmServerArgs,
   vlmServerEnv,
   vlmPythonPath,
@@ -27,6 +29,7 @@ function makeDeps(
     health?: (call: number) => unknown;
     fetchThrowsFirst?: boolean;
     exitOnTerm?: boolean;
+    exitOnKill?: boolean;
     spawnThrows?: boolean;
   } = {},
 ) {
@@ -58,7 +61,7 @@ function makeDeps(
         kill(signal) {
           events.signals.push(signal);
           if (signal === "SIGTERM" && opts.exitOnTerm) resolveExit(143);
-          if (signal === "SIGKILL") resolveExit(137);
+          if (signal === "SIGKILL" && opts.exitOnKill !== false) resolveExit(137);
         },
         exited,
       };
@@ -182,6 +185,16 @@ describe("startVisionServer", () => {
     });
   });
 
+  it("isAlive() is true while the child runs and false once it exits", async () => {
+    const { deps, events } = makeDeps();
+    const handle = await startVisionServer(deps, start);
+    expect(handle.isAlive()).toBe(true);
+    events.exit(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(handle.isAlive()).toBe(false);
+  });
+
   it("stop() sends SIGTERM only when the child exits within the grace period", async () => {
     const { deps, events } = makeDeps({ exitOnTerm: true });
     const handle = await startVisionServer(deps, start);
@@ -198,11 +211,84 @@ describe("startVisionServer", () => {
     expect(events.signals).toEqual(["SIGTERM", "SIGKILL"]);
   });
 
+  it("stop() returns even when the exit after SIGKILL is never reported", async () => {
+    const { deps, events } = makeDeps({ exitOnTerm: false, exitOnKill: false });
+    const handle = await startVisionServer(deps, start);
+    await handle.stop();
+    expect(events.signals).toEqual(["SIGTERM", "SIGKILL"]);
+    expect(events.logs).toContain("vlm exit not observed");
+  });
+
+  it("hands stop to onSpawned before the model is ready, so a signal can stop the child", async () => {
+    const { deps, events } = makeDeps({ health: () => ({ model_ready: false }), exitOnTerm: true });
+    let resolveSpawned: (stop: () => Promise<void>) => void = () => {};
+    const spawned = new Promise<() => Promise<void>>((r) => {
+      resolveSpawned = r;
+    });
+    const pending = startVisionServer(deps, { ...start, onSpawned: (stop) => resolveSpawned(stop) });
+    const earlyStop = await spawned;
+    expect(events.spawns).toHaveLength(1);
+    expect(events.signals).toEqual([]);
+    await earlyStop();
+    expect(events.signals).toEqual(["SIGTERM"]);
+    await expect(pending).rejects.toMatchObject({ code: "EXITED" });
+  });
+
+  it("does not call onSpawned when the port is busy", async () => {
+    const { deps } = makeDeps({ portBusy: true });
+    const onSpawned = vi.fn();
+    await expect(startVisionServer(deps, { ...start, onSpawned })).rejects.toMatchObject({
+      code: "PORT_BUSY",
+    });
+    expect(onSpawned).not.toHaveBeenCalled();
+  });
+
   it("logs codes and milliseconds only", async () => {
     const { deps, events } = makeDeps();
     await startVisionServer(deps, start);
     for (const line of events.logs) {
       expect(line).not.toMatch(/\/h\b|127\.0\.0\.1|HOME|PATH/);
     }
+  });
+});
+
+describe("childHandle", () => {
+  function fakeChild() {
+    const emitter = new EventEmitter();
+    const kills: string[] = [];
+    const child = Object.assign(emitter, {
+      kill: (signal: "SIGTERM" | "SIGKILL") => {
+        kills.push(signal);
+        return true;
+      },
+    });
+    return { child, kills };
+  }
+
+  it("resolves exited with the exit code", async () => {
+    const { child } = fakeChild();
+    const handle = childHandle(child);
+    child.emit("exit", 3, null);
+    await expect(handle.exited).resolves.toBe(3);
+  });
+
+  it("resolves exited with null on a signal exit", async () => {
+    const { child } = fakeChild();
+    const handle = childHandle(child);
+    child.emit("exit", null, "SIGKILL");
+    await expect(handle.exited).resolves.toBeNull();
+  });
+
+  it("handles a spawn 'error' (no uncaught throw) and settles exited without an exit event", async () => {
+    const { child } = fakeChild();
+    const handle = childHandle(child);
+    expect(() => child.emit("error", Object.assign(new Error("spawn EACCES"), { code: "EACCES" }))).not.toThrow();
+    await expect(handle.exited).resolves.toBeNull();
+  });
+
+  it("forwards kill signals", () => {
+    const { child, kills } = fakeChild();
+    childHandle(child).kill("SIGTERM");
+    expect(kills).toEqual(["SIGTERM"]);
   });
 });

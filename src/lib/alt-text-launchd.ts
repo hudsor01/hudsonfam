@@ -11,6 +11,11 @@ import { ALT_WORKER_INTERVAL_MINUTES } from "@/lib/alt-text-config";
 
 export const ALT_WORKER_LABEL = "com.thehudsonfam.alt-text-worker";
 
+/** Per-user log directory: the plist's stdout/stderr and the worker's vlm.log. */
+export function altWorkerLogDir(home: string): string {
+  return `${home}/Library/Logs/hudsonfam-alt-worker`;
+}
+
 export type AltWorkerPlistOptions = {
   bunPath: string;
   workerDir: string;

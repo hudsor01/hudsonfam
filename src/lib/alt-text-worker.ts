@@ -3,18 +3,21 @@
  *
  * The pure half: decisions and orchestration over injected IO. The script
  * `scripts/alt-text-worker.ts` (49-11) supplies Prisma, R2, spawn and fetch.
- * Candidate selection is also expressed as a Prisma where in the script, and
- * `isCandidate` is the single definition the script post-filters with, so the
- * 6-hour failure rule lives in one place.
+ * Candidate selection lives here twice, side by side: `altCandidateWhere` is the
+ * Prisma where the script queries with (so `take` counts only real candidates,
+ * cooled-down failures included in the filter), and `isCandidate` is the same
+ * rule in JS, kept as a safety post-filter. Change them together.
  */
 
 import { errorCode } from "@/lib/error-summary";
+import { NOT_DELETED } from "@/lib/soft-delete";
 import { buildChatRequest, parseModelContent } from "@/lib/alt-text-prompt";
 import {
   ALT_REQUEST_TIMEOUT_MS,
   ALT_VLM_BASE_URL,
   ALT_VLM_MODEL,
   AltServerError,
+  type VisionServer,
 } from "@/lib/alt-text-server";
 import { REGEN_REQUIRED_ENV, missingRegenEnv } from "@/lib/thumbnail-regen";
 
@@ -32,9 +35,9 @@ export type AltCandidate = {
 };
 
 export type AltWorkerIO = {
-  listCandidates(limit: number): Promise<AltCandidate[]>;
+  listCandidates(limit: number, now: Date): Promise<AltCandidate[]>;
   getMedium(id: string): Promise<Buffer>;
-  startServer(): Promise<{ readyMs: number; stop(): Promise<void> }>;
+  startServer(): Promise<VisionServer>;
   fetch: typeof fetch;
   writeSuggestion(
     id: string,
@@ -54,7 +57,57 @@ export type AltRunSummary = {
   skipped: number;
   ms: number;
   readyMs: number | null;
+  /** Set when the vision server did not start (PORT_BUSY, EXITED, ...); no photo was tried. */
+  serverError: string | null;
 };
+
+/** Process exit code: 1 when any photo failed or the vision server did not start. */
+export function altExitCode(summary: AltRunSummary): 0 | 1 {
+  return summary.failed > 0 || summary.serverError !== null ? 1 : 0;
+}
+
+export type AltWorkerArgs = { dryRun: boolean; limit: number; quiet: boolean };
+
+/** CLI flags: --dry-run, --limit N (1..ALT_BATCH_LIMIT), --quiet; a `--` separator is ignored. Null means usage error. */
+export function parseAltWorkerArgs(argv: string[]): AltWorkerArgs | null {
+  const parsed: AltWorkerArgs = { dryRun: false, limit: ALT_BATCH_LIMIT, quiet: false };
+  const args = argv.filter((a) => a !== "--");
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--dry-run") {
+      parsed.dryRun = true;
+    } else if (a === "--quiet") {
+      parsed.quiet = true;
+    } else if (a === "--limit") {
+      const raw = args[++i];
+      if (raw === undefined || !/^\d+$/.test(raw)) return null;
+      parsed.limit = Number(raw);
+      if (parsed.limit < 1 || parsed.limit > ALT_BATCH_LIMIT) return null;
+    } else {
+      return null;
+    }
+  }
+  return parsed;
+}
+
+/**
+ * The CLI's own lines around a run, including the run's only summary line.
+ * `--quiet` (the launchd schedule, every 15 minutes) prints nothing when there
+ * was nothing to do, so the log only grows when photos were processed.
+ */
+export function altRunReport(opts: { dryRun: boolean; quiet: boolean }): {
+  before: string | null;
+  after(summary: AltRunSummary): string | null;
+} {
+  return {
+    before: opts.quiet ? null : opts.dryRun ? "Mode: dry run (no writes)" : "Mode: write suggestions",
+    after(summary) {
+      if (opts.quiet && summary.candidates === 0) return null;
+      const ready = summary.readyMs === null ? "" : ` readyMs=${summary.readyMs}`;
+      return `candidates=${summary.candidates} written=${summary.written} wouldWrite=${summary.wouldWrite} failed=${summary.failed} skipped=${summary.skipped} ms=${summary.ms}${ready}`;
+    },
+  };
+}
 
 type ParsedAlt = NonNullable<ReturnType<typeof parseModelContent>>;
 
@@ -64,6 +117,27 @@ const HOUR_MS = 3_600_000;
 function isQueued(c: AltCandidate): boolean {
   if (!c.altRequestedAt) return false;
   return !c.altAttemptedAt || c.altAttemptedAt.getTime() < c.altRequestedAt.getTime();
+}
+
+/**
+ * The candidate rule as a Prisma `where` for `photo.findMany`: not trashed, not
+ * reviewed, and either queued or never generated and outside the failure
+ * cooldown. The cooldown is in the query so a window full of recent failures
+ * can never hide newer photos.
+ */
+export function altCandidateWhere(now: Date) {
+  const cutoff = new Date(now.getTime() - ALT_FAILURE_COOLDOWN_HOURS * HOUR_MS);
+  return {
+    ...NOT_DELETED,
+    altReviewedAt: null,
+    OR: [
+      { altRequestedAt: { not: null } },
+      {
+        altGeneratedAt: null,
+        OR: [{ altAttemptedAt: null }, { altAttemptedAt: { lte: cutoff } }],
+      },
+    ],
+  };
 }
 
 export function isCandidate(c: AltCandidate, now: Date): boolean {
@@ -81,6 +155,36 @@ export function orderCandidates(list: AltCandidate[]): AltCandidate[] {
     .sort((a, b) => (a.altRequestedAt as Date).getTime() - (b.altRequestedAt as Date).getTime());
   const rest = list.filter((c) => !c.altRequestedAt);
   return [...queued, ...rest];
+}
+
+/**
+ * Network failure codes (Node, undici, Bun fetch). One of these means the
+ * vision server or R2 is unreachable, not that this photo is bad.
+ */
+const CONNECTION_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "ENETDOWN",
+  "EPIPE",
+  "UND_ERR_SOCKET",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "ConnectionRefused",
+  "ConnectionClosed",
+  "FailedToOpenSocket",
+]);
+
+/** The connection code on the error or its cause, or null for a per-photo failure. */
+export function connectionErrorCode(err: unknown): string | null {
+  for (let e: unknown = err, depth = 0; e && typeof e === "object" && depth < 3; depth++) {
+    const code = errorCode(e);
+    if (CONNECTION_CODES.has(code)) return code;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return null;
 }
 
 function coded(code: string): Error {
@@ -147,23 +251,25 @@ export async function runAltWorker(
     skipped: 0,
     ms: 0,
     readyMs: null,
+    serverError: null,
   };
 
-  const listed = await io.listCandidates(opts.limit);
-  const batch = orderCandidates(listed.filter((c) => isCandidate(c, io.now()))).slice(
-    0,
-    opts.limit
-  );
+  const now = io.now();
+  const listed = await io.listCandidates(opts.limit, now);
+  const batch = orderCandidates(listed.filter((c) => isCandidate(c, now))).slice(0, opts.limit);
+  // The query already applies the rule, so a drop means the two disagree.
+  const dropped = listed.length - batch.length;
+  if (dropped > 0) io.log(`candidate filter dropped ${dropped} of ${listed.length} listed`);
   summary.candidates = batch.length;
   if (batch.length === 0) return summary;
 
-  let server: { readyMs: number; stop(): Promise<void> };
+  let server: VisionServer;
   try {
     server = await io.startServer();
   } catch (err) {
-    io.log(
-      `vision server not started: ${err instanceof AltServerError ? err.code : errorCode(err)}`
-    );
+    summary.serverError = err instanceof AltServerError ? err.code : errorCode(err);
+    summary.ms = io.now().getTime() - startedAt;
+    io.log(`vision server not started: ${summary.serverError}`);
     return summary;
   }
   summary.readyMs = server.readyMs;
@@ -192,6 +298,14 @@ export async function runAltWorker(
         if (wrote) summary.written++;
         else summary.skipped++;
       } catch (err) {
+        // Infrastructure down: stop without marking, so queued requests and the
+        // never-generated rows keep their place for the next run.
+        const lost = !server.isAlive() ? "EXITED" : connectionErrorCode(err);
+        if (lost) {
+          summary.failed += total - idx;
+          io.log(`run stopped at photo ${i}/${total}: ${lost}`);
+          break;
+        }
         summary.failed++;
         io.log(`photo ${i}/${total} failed: ${errorCode(err)}`);
         if (opts.dryRun) continue;
@@ -206,9 +320,7 @@ export async function runAltWorker(
     await server.stop();
   }
 
+  // No summary line here: the CLI prints the one per-run summary (altRunReport).
   summary.ms = io.now().getTime() - startedAt;
-  io.log(
-    `alt text: ${summary.written} written, ${summary.failed} failed, ${summary.skipped} skipped of ${summary.candidates} in ${summary.ms} ms (server ready ${server.readyMs} ms)`
-  );
   return summary;
 }

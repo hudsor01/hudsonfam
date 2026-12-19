@@ -79,7 +79,12 @@ describe('ResetPage', () => {
     const input = screen.getByPlaceholderText('New password') as HTMLInputElement;
     expect(input.minLength).toBe(8);
     expect(input.autocomplete).toBe('new-password');
-    expect(screen.getByText('At least 8 characters.')).toBeInTheDocument();
+    // WR-C07: the rule is tied to the input and readable (muted-foreground, not text-dim).
+    const hint = screen.getByText('At least 8 characters.');
+    expect(hint).toHaveAttribute('id', 'reset-password-hint');
+    expect(hint).toHaveClass('text-muted-foreground');
+    expect(hint).not.toHaveClass('text-text-dim');
+    expect(input).toHaveAttribute('aria-describedby', 'reset-password-hint');
   });
 
   it('INVALID_TOKEN on submit swaps to the expired state with focus on the heading', async () => {
@@ -180,6 +185,7 @@ describe('ResetPage', () => {
     );
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(screen.getByText('At least 8 characters.')).toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-describedby', 'reset-password-hint');
   });
 
   it('labels the password input and an empty submit shows the required error and focuses it', async () => {
