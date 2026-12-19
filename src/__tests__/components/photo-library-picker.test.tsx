@@ -51,6 +51,22 @@ describe('PhotoLibraryPicker keyboard visibility (QUAL-06)', () => {
     expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument();
   });
 
+  it('skips an empty title for the visible text and the name (IN-B08)', () => {
+    render(
+      <PhotoLibraryPicker
+        collectionId="c1"
+        photos={[
+          { id: 'a', title: '', caption: 'Lake day', altText: null },
+          { id: 'b', title: '', caption: '', altText: null },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Add Lake day' })).toBeInTheDocument();
+    expect(screen.getByText('Lake day')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+  });
+
   it('shows the label on keyboard focus and touch, not only hover', () => {
     render(<PhotoLibraryPicker collectionId="c1" photos={photos} />);
     const button = screen.getByRole('button', { name: 'Add IMG_1.jpg' });

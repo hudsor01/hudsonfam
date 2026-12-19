@@ -50,6 +50,8 @@ export function PhotoLibraryPicker({
   }
 
   const visible = photos.filter((p) => !added.has(p.id));
+  // IN-B08: `||`, so an empty title falls through instead of naming "Add ".
+  const nameOf = (p: LibraryPhoto) => p.title || p.caption || null;
 
   if (visible.length === 0) {
     return (
@@ -81,17 +83,15 @@ export function PhotoLibraryPicker({
             />
           </div>
           <div className="px-3 py-2">
-            {(photo.title || photo.caption) && (
-              <p className="text-xs text-muted-foreground truncate">
-                {photo.title ?? photo.caption}
-              </p>
+            {nameOf(photo) && (
+              <p className="text-xs text-muted-foreground truncate">{nameOf(photo)}</p>
             )}
           </div>
           <button
             disabled={disabled || adding === photo.id}
             onClick={() => handleAdd(photo.id)}
             {...(!disabled && adding !== photo.id && {
-              "aria-label": `Add ${photo.title ?? photo.caption ?? "photo"}`,
+              "aria-label": `Add ${nameOf(photo) ?? "photo"}`,
             })}
             className="absolute inset-0 flex items-center justify-center bg-background/0 group-hover:bg-background/60 focus-visible:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring outline-none [@media(hover:none)]:bg-background/60 transition-colors disabled:pointer-events-none"
           >
