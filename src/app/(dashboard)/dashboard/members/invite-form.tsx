@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { CircleCheck } from "lucide-react";
 import { createInvite } from "@/lib/dashboard-actions";
 import { actionErrorMessage, ACTION_FALLBACK_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
 import { useZodForm } from "@/lib/form-utils";
@@ -120,18 +121,25 @@ export function InviteForm() {
       </form>
 
       {notice && (
-        <p
+        <div
           role="status"
           className={
             notice.emailed
-              ? "mt-3 rounded-lg px-4 py-3 text-sm bg-success/10 border border-success/25 text-success"
+              ? // success text on its tint over linen is 3.89:1, so the text uses
+                // foreground and the icon carries the color (same as AuthAlert).
+                "mt-3 rounded-lg px-4 py-3 text-sm bg-success/10 border border-success/25 text-foreground flex gap-2"
               : "mt-3 rounded-lg px-4 py-3 text-sm bg-warning/10 border border-warning/25 text-foreground"
           }
         >
-          {notice.emailed
-            ? `Invite sent to ${notice.email}.`
-            : "Invite created, but the email didn't send. Copy the link below and share it."}
-        </p>
+          {notice.emailed && (
+            <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" />
+          )}
+          <p>
+            {notice.emailed
+              ? `Invite sent to ${notice.email}.`
+              : "Invite created, but the email didn't send. Copy the link below and share it."}
+          </p>
+        </div>
       )}
 
       {inviteLink && (

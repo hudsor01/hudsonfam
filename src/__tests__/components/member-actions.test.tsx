@@ -228,6 +228,22 @@ describe('InviteForm', () => {
     expect(screen.getByText('https://thehudsonfam.com/signup?token=abc')).toBeInTheDocument();
   });
 
+  it('the sent notice uses foreground text with a success icon for AA contrast (WR-C03)', async () => {
+    actions.createInvite.mockResolvedValue({ ok: true, token: 'abc', inviteUrl: null, emailed: true });
+    render(<InviteForm />);
+    typeEmail('kid@example.com');
+    const button = screen.getByRole('button', { name: 'Create Invite' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+
+    const notice = (await screen.findByText('Invite sent to kid@example.com.')).parentElement!;
+    expect(notice).toHaveClass('bg-success/10', 'border-success/25', 'text-foreground');
+    expect(notice).not.toHaveClass('text-success');
+    const icon = notice.querySelector('svg');
+    expect(icon).toHaveClass('text-success');
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('shows the address lower-cased, as stored and emailed', async () => {
     actions.createInvite.mockResolvedValue({ ok: true, token: 'abc', inviteUrl: null, emailed: true });
     render(<InviteForm />);
