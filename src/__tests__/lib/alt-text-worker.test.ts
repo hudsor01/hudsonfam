@@ -506,17 +506,17 @@ describe("runAltWorker: server lifecycle", () => {
 });
 
 describe("runAltWorker: logging", () => {
-  it("emits the summary line and never ids, alt text, captions or keys", async () => {
+  it("leaves the summary to the CLI and never logs ids, alt text, captions or keys", async () => {
     const { io, logs } = makeIO([cand(), cand({ id: "photo-secret-id-2" })], {
       fetch: vi
         .fn()
         .mockResolvedValueOnce(goodReply("Secret alt words", "Secret caption"))
         .mockResolvedValueOnce(new Response("x", { status: 500 })) as unknown as typeof fetch,
     });
-    await runAltWorker(io, { dryRun: false, limit: 25 });
-    const last = logs.at(-1) as string;
-    expect(last).toMatch(
-      /^alt text: 1 written, 1 failed, 0 skipped of 2 in \d+ ms \(server ready 1234 ms\)$/
+    const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(logs).toEqual(["photo 2/2 failed: HTTP_500"]);
+    expect(altRunReport({ dryRun: false, quiet: true }).after(summary)).toBe(
+      "candidates=2 written=1 wouldWrite=0 failed=1 skipped=0 ms=0 readyMs=1234"
     );
     for (const line of logs) {
       expect(line).not.toContain("photo-secret-id");
@@ -590,5 +590,8 @@ describe("altRunReport", () => {
     expect(r.before).toBeNull();
     expect(r.after(summary(0))).toBeNull();
     expect(r.after(summary(2))).toBe("candidates=2 written=2 wouldWrite=0 failed=0 skipped=0 ms=7");
+    expect(r.after({ ...summary(2), readyMs: 900 })).toBe(
+      "candidates=2 written=2 wouldWrite=0 failed=0 skipped=0 ms=7 readyMs=900"
+    );
   });
 });

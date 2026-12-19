@@ -91,9 +91,9 @@ export function parseAltWorkerArgs(argv: string[]): AltWorkerArgs | null {
 }
 
 /**
- * The CLI's own lines around a run. `--quiet` (the launchd schedule, every 15
- * minutes) prints nothing when there was nothing to do, so the log only grows
- * when photos were processed.
+ * The CLI's own lines around a run, including the run's only summary line.
+ * `--quiet` (the launchd schedule, every 15 minutes) prints nothing when there
+ * was nothing to do, so the log only grows when photos were processed.
  */
 export function altRunReport(opts: { dryRun: boolean; quiet: boolean }): {
   before: string | null;
@@ -103,7 +103,8 @@ export function altRunReport(opts: { dryRun: boolean; quiet: boolean }): {
     before: opts.quiet ? null : opts.dryRun ? "Mode: dry run (no writes)" : "Mode: write suggestions",
     after(summary) {
       if (opts.quiet && summary.candidates === 0) return null;
-      return `candidates=${summary.candidates} written=${summary.written} wouldWrite=${summary.wouldWrite} failed=${summary.failed} skipped=${summary.skipped} ms=${summary.ms}`;
+      const ready = summary.readyMs === null ? "" : ` readyMs=${summary.readyMs}`;
+      return `candidates=${summary.candidates} written=${summary.written} wouldWrite=${summary.wouldWrite} failed=${summary.failed} skipped=${summary.skipped} ms=${summary.ms}${ready}`;
     },
   };
 }
@@ -319,9 +320,7 @@ export async function runAltWorker(
     await server.stop();
   }
 
+  // No summary line here: the CLI prints the one per-run summary (altRunReport).
   summary.ms = io.now().getTime() - startedAt;
-  io.log(
-    `alt text: ${summary.written} written, ${summary.failed} failed, ${summary.skipped} skipped of ${summary.candidates} in ${summary.ms} ms (server ready ${server.readyMs} ms)`
-  );
   return summary;
 }
