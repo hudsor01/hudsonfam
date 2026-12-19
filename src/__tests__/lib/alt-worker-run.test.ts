@@ -36,6 +36,9 @@ function git(cwd: string, ...args: string[]): string {
     cwd,
     env: { PATH: process.env.PATH ?? "", HOME: tmp, NODE_ENV: "test", ...GIT_ENV },
     encoding: "utf8",
+    // Capture stderr: git's advisory warnings (cloning the empty origin) would
+    // otherwise print on every run. A failing command still throws with it.
+    stdio: ["ignore", "pipe", "pipe"],
   }).trim();
 }
 
