@@ -60,6 +60,16 @@ describe('ForgotPage', () => {
     });
   });
 
+  it('requests with the trimmed email (IN-C02)', async () => {
+    render(<ForgotPage />);
+    fillAndSubmit({ Email: '  a@example.com  ' }, 'Send Reset Link');
+    await waitFor(() => expect(authMocks.requestPasswordReset).toHaveBeenCalledTimes(1));
+    expect(authMocks.requestPasswordReset).toHaveBeenCalledWith({
+      email: 'a@example.com',
+      redirectTo: '/reset',
+    });
+  });
+
   it('shows the rate-limit alert on a 429 and stays on the form with the email kept', async () => {
     authMocks.requestPasswordReset.mockResolvedValue(RATE_LIMITED);
     render(<ForgotPage />);

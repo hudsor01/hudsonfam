@@ -86,6 +86,18 @@ describe('SignupForm', () => {
     expect(screen.queryByText('At least 8 characters.')).toBeNull();
   });
 
+  it('submits the trimmed name (IN-C02)', async () => {
+    render(<SignupForm {...props} />);
+    fill('  Bob Hudson  ', 'password123');
+    submit();
+    await waitFor(() => expect(authMocks.signUpEmail).toHaveBeenCalledTimes(1));
+    expect(authMocks.signUpEmail).toHaveBeenCalledWith({
+      name: 'Bob Hudson',
+      email: 'family@example.com',
+      password: 'password123',
+    });
+  });
+
   it('a short password shows only the too-short error', async () => {
     render(<SignupForm {...props} />);
     fill('Jane Hudson', 'short');

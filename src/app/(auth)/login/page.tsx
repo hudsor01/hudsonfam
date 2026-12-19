@@ -76,7 +76,8 @@ function LoginForm() {
       (first === "password" ? passwordRef : emailRef).current?.focus();
     },
     onSubmit: async ({ value }) => {
-      const { email, password } = value;
+      // Submit the schema output (trimmed email), not the raw field values.
+      const { email, password } = loginFormSchema.parse(value);
       setAlert(null);
       setError("");
       setUnverifiedEmail(null);

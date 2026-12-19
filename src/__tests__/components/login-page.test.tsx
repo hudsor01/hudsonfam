@@ -88,6 +88,14 @@ describe('LoginPage', () => {
     expect(mocks.signInEmail).toHaveBeenCalledWith({ email: 'a@example.com', password: 'secret' });
   });
 
+  it('submits the trimmed email (IN-C02)', async () => {
+    render(<LoginPage />);
+    fill('  a@example.com  ', 'secret');
+    submit();
+    await waitFor(() => expect(mocks.signInEmail).toHaveBeenCalledTimes(1));
+    expect(mocks.signInEmail).toHaveBeenCalledWith({ email: 'a@example.com', password: 'secret' });
+  });
+
   it('EMAIL_NOT_VERIFIED shows the unverified message and the resend control', async () => {
     mocks.signInEmail.mockResolvedValue({ data: null, error: { status: 403, code: 'EMAIL_NOT_VERIFIED' } });
     render(<LoginPage />);

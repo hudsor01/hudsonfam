@@ -35,7 +35,8 @@ function ResetForm() {
       passwordRef.current?.focus();
     },
     onSubmit: async ({ value }) => {
-      const { password } = value;
+      // Submit the schema output, not the raw field values (same as the other auth forms).
+      const { password } = resetFormSchema.parse(value);
       setAlert(null);
       try {
         const result = await authClient.resetPassword({ newPassword: password, token: token! });

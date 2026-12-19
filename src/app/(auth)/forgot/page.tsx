@@ -31,7 +31,8 @@ export default function ForgotPage() {
     schema: forgotFormSchema,
     onSubmitInvalid: () => emailRef.current?.focus(),
     onSubmit: async ({ value }) => {
-      const { email } = value;
+      // Submit the schema output (trimmed email), not the raw field values.
+      const { email } = forgotFormSchema.parse(value);
       setAlert(null);
       try {
         const result = await authClient.requestPasswordReset({ email, redirectTo: "/reset" });

@@ -117,7 +117,8 @@ export function SignupForm({
       (first === "password" ? passwordRef : nameRef).current?.focus();
     },
     onSubmit: async ({ value }) => {
-      const { name, password } = value;
+      // Submit the schema output (trimmed name), not the raw field values.
+      const { name, password } = signupFormSchema.parse(value);
       setAlert(null);
       setError("");
       let result: Awaited<ReturnType<typeof authClient.signUp.email>>;
