@@ -4,7 +4,7 @@
 **Files analyzed:** 28 (7 new, 21 modified)
 **Analogs found:** 24 / 28 (4 have no in-repo analog; use RESEARCH.md code examples)
 
-Line numbers refer to current files under `/Users/richard/Developer/hudsonfam/src` unless noted.
+Line numbers refer to current files under `~/Developer/hudsonfam/src` unless noted.
 
 ## File Classification
 
