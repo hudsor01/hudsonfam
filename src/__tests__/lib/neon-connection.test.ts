@@ -1,9 +1,10 @@
 /**
  * Neon runtime connection verification (CLOUD-01)
  *
- * Integration test: skips cleanly when DATABASE_URL is unset (CI without secrets).
- * When DATABASE_URL is set, asserts the restored seed counts from the 2026-04-04 backup:
- *   1 user, 1 album, 1 photo.
+ * Integration test. It runs whenever DATABASE_URL is set, which includes every
+ * local `bun run test` (bun auto-loads .env.local, so it reads the live
+ * database), and skips in CI, where DATABASE_URL is deliberately unset.
+ * Queries are read-only counts: at least 1 user, 1 collection and 1 photo.
  *
  * Does NOT re-migrate or re-seed — CLOUD-01's migrate/seed is already complete.
  */
