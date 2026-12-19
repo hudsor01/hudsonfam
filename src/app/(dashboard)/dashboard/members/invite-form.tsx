@@ -144,7 +144,8 @@ export function InviteForm() {
 
       {inviteLink && (
         <div className="mt-3 bg-background border border-accent/30 rounded-lg px-4 py-3 flex items-center gap-3">
-          <code className="text-xs text-accent flex-1 select-all truncate">{inviteLink}</code>
+          {/* foreground, not accent (2.08:1 on linen): this is the D-31 fallback link. */}
+          <code className="text-xs text-foreground font-mono flex-1 select-all truncate">{inviteLink}</code>
           <button
             onClick={handleCopy}
             className="text-xs text-muted-foreground hover:text-foreground px-2 py-1 border border-border rounded-md transition-colors shrink-0"

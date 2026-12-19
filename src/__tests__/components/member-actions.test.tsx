@@ -225,7 +225,10 @@ describe('InviteForm', () => {
     fireEvent.click(button);
 
     expect(await screen.findByRole('status')).toHaveTextContent('Invite sent to kid@example.com.');
-    expect(screen.getByText('https://thehudsonfam.com/signup?token=abc')).toBeInTheDocument();
+    const link = screen.getByText('https://thehudsonfam.com/signup?token=abc');
+    // WR-C04: the fallback link is readable text, not accent (2.08:1 on linen).
+    expect(link).toHaveClass('text-foreground', 'font-mono');
+    expect(link).not.toHaveClass('text-accent');
   });
 
   it('the sent notice uses foreground text with a success icon for AA contrast (WR-C03)', async () => {

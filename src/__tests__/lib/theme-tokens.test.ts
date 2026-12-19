@@ -100,3 +100,9 @@ describe('success notices on their 10% tint (AuthAlert, invite notice)', () => {
     });
   }
 });
+
+describe('invite link text (WR-C04)', () => {
+  it('foreground on background is at least 4.5:1 (accent is not used for the link text)', () => {
+    expect(contrast(tokens['foreground'], tokens['background'])).toBeGreaterThanOrEqual(4.5);
+  });
+});
