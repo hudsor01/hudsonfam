@@ -19,7 +19,7 @@ function press(key: string) {
 
 async function openSecond() {
   render(<AlbumPhotoGrid photos={photos} />);
-  const opener = screen.getByRole('button', { name: 'View photo 2 of 3' });
+  const opener = screen.getByRole('button', { name: 'Photo 2 of 3: Two kids at the lake' });
   opener.focus();
   fireEvent.click(opener);
   const dialog = await screen.findByRole('dialog', { name: 'Photo viewer' });

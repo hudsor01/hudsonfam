@@ -26,8 +26,10 @@ describe('AlbumPhotoGrid', () => {
     render(<AlbumPhotoGrid photos={photos} />);
 
     expect(screen.getAllByRole('button')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'View photo 1 of 2' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'View photo 2 of 2' })).toBeTruthy();
+    // WR-B06: the name carries the image alt and the position.
+    expect(screen.getByRole('button', { name: 'Photo 1 of 2: A dog on a porch' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Photo 2 of 2: The Hudson Family photo' })).toBeTruthy();
+    for (const b of screen.getAllByRole('button')) expect(b.hasAttribute('aria-label')).toBe(false);
     const dog = screen.getByAltText('A dog on a porch');
     expect(dog.getAttribute('src')).toContain('/api/images/a?size=thumbnail');
     const generic = screen.getByAltText('The Hudson Family photo');
