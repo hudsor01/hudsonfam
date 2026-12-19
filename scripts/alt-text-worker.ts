@@ -11,7 +11,8 @@
  *
  * A `--` separator is ignored. Requires DB and R2 env, loaded from the main
  * checkout's .env.local with `--env-file`. The vision server binds
- * 127.0.0.1:8082 and lives only for this run; the general-chat job is never
+ * 127.0.0.1:8082 and lives only for this run (its output goes to vlm.log in
+ * ~/Library/Logs/hudsonfam-alt-worker); the general-chat job is never
  * touched. Exits 1 when any photo failed or the vision server did not start,
  * 0 otherwise.
  *
@@ -23,9 +24,9 @@
 
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { spawn } from "node:child_process";
-import { closeSync, existsSync, openSync } from "node:fs";
+import { closeSync, existsSync } from "node:fs";
 import { createConnection } from "node:net";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import type { Readable } from "node:stream";
 import prisma from "../src/lib/prisma";
 import { getS3Client, resolveImageKey } from "../src/lib/images";
@@ -40,6 +41,8 @@ import {
   runAltWorker,
   type AltWorkerIO,
 } from "../src/lib/alt-text-worker";
+import { altWorkerLogDir } from "../src/lib/alt-text-launchd";
+import { openVlmLog } from "../src/lib/alt-text-vlm-log";
 import {
   AltServerError,
   childHandle,
@@ -69,7 +72,7 @@ function buildServerDeps(): ServerDeps {
     spawn(cmd, args, env) {
       if (!existsSync(vlmPythonPath(home))) throw new AltServerError("VLM_NOT_INSTALLED");
       // Model output only; never inherit the parent's stdio.
-      const fd = openSync(`${tmpdir()}/hudsonfam-alt-vlm.log`, "a");
+      const fd = openVlmLog(altWorkerLogDir(home));
       try {
         return childHandle(
           spawn(cmd, args, {

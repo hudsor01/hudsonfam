@@ -10,7 +10,7 @@
  * Defaults: --bun = the running Bun binary, --log-dir = $HOME/Library/Logs/hudsonfam-alt-worker.
  */
 
-import { renderAltWorkerPlist } from "../src/lib/alt-text-launchd";
+import { altWorkerLogDir, renderAltWorkerPlist } from "../src/lib/alt-text-launchd";
 
 const USAGE =
   "Usage: bun run alt:plist -- --worker-dir <abs> --env-file <abs> [--bun <abs>] [--log-dir <abs>]";
@@ -43,7 +43,7 @@ function main() {
         workerDir,
         envFile,
         home,
-        logDir: flags.get("--log-dir") ?? `${home}/Library/Logs/hudsonfam-alt-worker`,
+        logDir: flags.get("--log-dir") ?? altWorkerLogDir(home),
       }),
     );
   } catch (err) {
