@@ -29,6 +29,7 @@ const review = (over: Partial<AltReviewPhoto> = {}): AltReviewPhoto => ({
   captionSuggestion: 'Beach day',
   caption: null,
   state: 'review',
+  requested: false,
   lastAttemptFailed: false,
   ...over,
 });
@@ -74,7 +75,7 @@ describe('AltTextReview badge', () => {
   });
 
   it('renders the queued badge with a dashed border', () => {
-    renderReview({ state: 'queued' });
+    renderReview({ state: 'queued', requested: true, altText: null, captionSuggestion: null });
     const badge = screen.getByRole('button', { name: ALT_COPY.queuedBadgeLabel('Beach day') });
     expect(badge.textContent).toBe(ALT_COPY.queuedBadge);
     for (const cls of ['bg-card', 'text-muted-foreground', 'border-dashed', 'border-border']) {
@@ -297,11 +298,20 @@ describe('AltTextReview dialog', () => {
   });
 
   it('shows the queued status on open for a queued photo', async () => {
-    renderReview({ state: 'queued', altText: null, captionSuggestion: null });
+    renderReview({ state: 'queued', requested: true, altText: null, captionSuggestion: null });
     const dialog = await openDialog(ALT_COPY.queuedBadgeLabel('Beach day'));
     expect(within(dialog).getByRole('heading', { name: ALT_COPY.titleAdd })).toBeTruthy();
     expect(within(dialog).getByRole('status').textContent).toBe(ALT_COPY.queuedStatus);
     expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it('a pending suggestion that was re-queued keeps the review badge and title, with the queued status (WR-B02)', async () => {
+    renderReview({ state: 'review', requested: true });
+    const dialog = await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+    expect(within(dialog).getByRole('heading', { name: ALT_COPY.titleReview })).toBeTruthy();
+    expect(within(dialog).getByRole('status').textContent).toBe(ALT_COPY.queuedStatus);
+    expect(altField().value).toBe('A dog on a beach');
+    expect(screen.getByRole('button', { name: ALT_COPY.accept })).toBeTruthy();
   });
 
   it('keeps the dialog open and toasts the mapped message on an error result', async () => {

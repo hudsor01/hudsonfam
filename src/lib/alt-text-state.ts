@@ -1,6 +1,14 @@
 // QUAL-09 (D-04): the badge states and the filter pills derive only from these
 // helpers, so the page counts, the badge and the review dialog can never
 // disagree. Pure and client-safe: no database or server imports.
+//
+// Precedence (UI-SPEC Surface 1): reviewed, then a pending suggestion ("review",
+// even when a fresh one was queued with Try again), then queued (no suggestion
+// yet, requested), then missing. altReviewState and altFilterWhere test the same
+// columns the same way: a suggestion is `altText !== null`. Both writers store
+// trimmed, non-empty alt text only (altTextReviewSchema and the worker's
+// altResponseSchema require min 1 after trimming), so a blank string is never
+// written and null is the one "no suggestion" value (IN-B01).
 
 export type AltState = "reviewed" | "queued" | "review" | "missing";
 export type AltFilter = "all" | "review" | "queued" | "missing";
@@ -21,8 +29,8 @@ type AttemptInput = {
 
 export function altReviewState(p: StateInput): AltState {
   if (p.altReviewedAt) return "reviewed";
+  if (p.altText !== null) return "review";
   if (p.altRequestedAt) return "queued";
-  if (p.altText) return "review";
   return "missing";
 }
 
@@ -45,11 +53,11 @@ type AltWhere = {
 export function altFilterWhere(filter: AltFilter): AltWhere {
   switch (filter) {
     case "review":
-      return { altReviewedAt: null, altRequestedAt: null, altText: { not: null } };
+      return { altReviewedAt: null, altText: { not: null } };
     case "queued":
-      return { altReviewedAt: null, altRequestedAt: { not: null } };
+      return { altReviewedAt: null, altText: null, altRequestedAt: { not: null } };
     case "missing":
-      return { altReviewedAt: null, altRequestedAt: null, altText: null };
+      return { altReviewedAt: null, altText: null, altRequestedAt: null };
     default:
       return {};
   }
@@ -74,6 +82,8 @@ export type AltReviewPhoto = {
   captionSuggestion: string | null;
   caption: string | null;
   state: AltState;
+  /** A fresh suggestion is queued for the worker (drives the dialog's status line, not the badge). */
+  requested: boolean;
   lastAttemptFailed: boolean;
 };
 
@@ -83,6 +93,7 @@ export function toAltReviewPhoto(row: AltReviewRow): AltReviewPhoto {
     captionSuggestion: row.captionSuggestion,
     caption: row.caption,
     state: altReviewState(row),
+    requested: row.altRequestedAt !== null,
     lastAttemptFailed: altLastAttemptFailed(row),
   };
 }

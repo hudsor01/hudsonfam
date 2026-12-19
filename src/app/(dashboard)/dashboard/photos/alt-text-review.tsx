@@ -222,7 +222,7 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
     }
   }
 
-  const showQueued = review.state === "queued" || queued;
+  const showQueued = review.requested || queued;
   const showFailure = review.lastAttemptFailed && !queued;
 
   return (

@@ -9,6 +9,7 @@ import { actionOk, actionError } from "@/lib/action-result";
 import type { ActionResult } from "@/lib/action-result";
 import { altTextReviewSchema, idSchema } from "@/lib/schemas";
 import { NOT_DELETED } from "@/lib/soft-delete";
+import { altFilterWhere } from "@/lib/alt-text-state";
 
 // QUAL-09 (D-04..D-07, D-09, D-17): the dashboard's alt-text review actions.
 // Whoever can edit a photo can review it: the uploader, admins and the owner
@@ -106,7 +107,7 @@ export async function queueMissingAltText(): Promise<ActionResult<{ queued: numb
   if (!isAdminish(actorFromSession(session))) return actionError("PERMISSION_DENIED");
 
   const { count } = await prisma.photo.updateMany({
-    where: { ...NOT_DELETED, altReviewedAt: null, altRequestedAt: null, altText: null },
+    where: { ...NOT_DELETED, ...altFilterWhere("missing") },
     data: { altRequestedAt: new Date() },
   });
 

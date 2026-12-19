@@ -324,8 +324,8 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
     prismaMock.photo.count.mockImplementation((async (args?: { where?: Record<string, unknown> }) => {
       const w = args?.where ?? {};
       if (w.deletedAt !== null) return 9;
+      if (w.altRequestedAt) return 1; // queued
       if ('altText' in w && w.altText === null) return 3; // missing
-      if ('altRequestedAt' in w && w.altRequestedAt && w.altText === undefined) return 1; // queued
       if ('altText' in w) return 2; // review
       return total;
     }) as never);
@@ -387,7 +387,7 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
   it('filters the list and total by altFilterWhere for an owner, unscoped', async () => {
     setupAlt('owner', [row('a')]);
     await renderPage(undefined, 'review');
-    const where = { deletedAt: null, altReviewedAt: null, altRequestedAt: null, altText: { not: null } };
+    const where = { deletedAt: null, altReviewedAt: null, altText: { not: null } };
     expect(prismaMock.photo.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
     expect(prismaMock.photo.count).toHaveBeenCalledWith({ where });
   });
@@ -399,13 +399,14 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
       deletedAt: null,
       uploadedById: 'member-1',
       altReviewedAt: null,
+      altText: null,
       altRequestedAt: { not: null },
     };
     expect(prismaMock.photo.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
     expect(prismaMock.photo.count).toHaveBeenCalledWith({ where });
     for (const f of [
-      { altReviewedAt: null, altRequestedAt: null, altText: { not: null } },
-      { altReviewedAt: null, altRequestedAt: null, altText: null },
+      { altReviewedAt: null, altText: { not: null } },
+      { altReviewedAt: null, altText: null, altRequestedAt: null },
     ]) {
       expect(prismaMock.photo.count).toHaveBeenCalledWith({
         where: { deletedAt: null, uploadedById: 'member-1', ...f },

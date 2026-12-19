@@ -18,15 +18,40 @@ describe('altReviewState', () => {
   it('reviewed wins even when requested', () => {
     expect(altReviewState({ altText: 'a', altReviewedAt: T1, altRequestedAt: T2 })).toBe('reviewed');
   });
-  it('queued when requested and not reviewed', () => {
-    expect(altReviewState({ altText: 'a', altReviewedAt: null, altRequestedAt: T1 })).toBe('queued');
+  it('queued when requested with no suggestion yet', () => {
+    expect(altReviewState({ altText: null, altReviewedAt: null, altRequestedAt: T1 })).toBe('queued');
   });
   it('review when a suggestion exists', () => {
     expect(altReviewState({ altText: 'a dog', altReviewedAt: null, altRequestedAt: null })).toBe('review');
   });
-  it('missing when there is no alt text', () => {
+  it('a pending suggestion stays review even after Try again queued a fresh one (WR-B02)', () => {
+    expect(altReviewState({ altText: 'a dog', altReviewedAt: null, altRequestedAt: T1 })).toBe('review');
+  });
+  it('missing when there is no alt text and no request', () => {
     expect(altReviewState({ altText: null, altReviewedAt: null, altRequestedAt: null })).toBe('missing');
-    expect(altReviewState({ altText: '', altReviewedAt: null, altRequestedAt: null })).toBe('missing');
+  });
+});
+
+// A tiny evaluator for the AltWhere subset, so the badge state and the filter
+// where clauses are checked against each other on every combination (IN-B01).
+function matches(where: Record<string, unknown>, row: Record<string, unknown>): boolean {
+  return Object.entries(where).every(([k, cond]) =>
+    cond === null ? row[k] === null : (cond as { not: null }).not === null && row[k] !== null,
+  );
+}
+
+describe('badge state and filter agree', () => {
+  const texts = [null, 'a dog'];
+  const dates = [null, T1];
+  const rows = texts.flatMap((altText) =>
+    dates.flatMap((altReviewedAt) => dates.map((altRequestedAt) => ({ altText, altReviewedAt, altRequestedAt }))),
+  );
+
+  it.each(rows)('row %j is in exactly the filter that matches its state', (row) => {
+    const state = altReviewState(row);
+    for (const f of ['review', 'queued', 'missing'] as const) {
+      expect(matches(altFilterWhere(f), row)).toBe(state === f);
+    }
   });
 });
 
@@ -60,9 +85,9 @@ describe('parseAltFilter', () => {
 
 describe('altFilterWhere', () => {
   it('maps each filter', () => {
-    expect(altFilterWhere('review')).toEqual({ altReviewedAt: null, altRequestedAt: null, altText: { not: null } });
-    expect(altFilterWhere('queued')).toEqual({ altReviewedAt: null, altRequestedAt: { not: null } });
-    expect(altFilterWhere('missing')).toEqual({ altReviewedAt: null, altRequestedAt: null, altText: null });
+    expect(altFilterWhere('review')).toEqual({ altReviewedAt: null, altText: { not: null } });
+    expect(altFilterWhere('queued')).toEqual({ altReviewedAt: null, altText: null, altRequestedAt: { not: null } });
+    expect(altFilterWhere('missing')).toEqual({ altReviewedAt: null, altText: null, altRequestedAt: null });
     expect(altFilterWhere('all')).toEqual({});
   });
 });
@@ -88,7 +113,21 @@ describe('review projection', () => {
       captionSuggestion: 'Dog',
       caption: null,
       state: 'review',
+      requested: false,
       lastAttemptFailed: true,
     });
+  });
+  it('toAltReviewPhoto keeps the request flag separate from the state', () => {
+    const out = toAltReviewPhoto({
+      altText: 'a dog',
+      captionSuggestion: null,
+      caption: null,
+      altReviewedAt: null,
+      altRequestedAt: T2,
+      altAttemptedAt: null,
+      altGeneratedAt: T1,
+    });
+    expect(out.state).toBe('review');
+    expect(out.requested).toBe(true);
   });
 });
