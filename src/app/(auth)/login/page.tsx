@@ -47,6 +47,7 @@ function LoginForm() {
 
   async function handleGoogleSignIn() {
     setAlert(null);
+    setError("");
     setUnverifiedEmail(null);
     try {
       const result = await authClient.signIn.social({

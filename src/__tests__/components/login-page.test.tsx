@@ -153,6 +153,19 @@ describe('LoginPage', () => {
     expect(mocks.signInEmail).not.toHaveBeenCalled();
   });
 
+  it('Google sign-in clears a stale "Sign in failed" (IN-C03)', async () => {
+    mocks.signInEmail.mockResolvedValue({ data: null, error: { status: 401, code: 'INVALID_EMAIL_OR_PASSWORD' } });
+    mocks.signInSocial.mockResolvedValue({ data: null, error: { status: 400, code: 'X' } });
+    render(<LoginPage />);
+    fill('a@example.com', 'secret');
+    submit();
+    expect(await screen.findByText('Sign in failed')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /google/i }));
+    expect(await screen.findByText(AUTH_COPY.googleFailed)).toBeInTheDocument();
+    expect(screen.queryByText('Sign in failed')).toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
   it('?reason=banned renders the banned alert on load', () => {
     mocks.params.value = 'reason=banned';
     render(<LoginPage />);
