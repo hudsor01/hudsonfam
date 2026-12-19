@@ -57,7 +57,14 @@ export type AltRunSummary = {
   skipped: number;
   ms: number;
   readyMs: number | null;
+  /** Set when the vision server did not start (PORT_BUSY, EXITED, ...); no photo was tried. */
+  serverError: string | null;
 };
+
+/** Process exit code: 1 when any photo failed or the vision server did not start. */
+export function altExitCode(summary: AltRunSummary): 0 | 1 {
+  return summary.failed > 0 || summary.serverError !== null ? 1 : 0;
+}
 
 export type AltWorkerArgs = { dryRun: boolean; limit: number; quiet: boolean };
 
@@ -243,6 +250,7 @@ export async function runAltWorker(
     skipped: 0,
     ms: 0,
     readyMs: null,
+    serverError: null,
   };
 
   const now = io.now();
@@ -258,9 +266,9 @@ export async function runAltWorker(
   try {
     server = await io.startServer();
   } catch (err) {
-    io.log(
-      `vision server not started: ${err instanceof AltServerError ? err.code : errorCode(err)}`
-    );
+    summary.serverError = err instanceof AltServerError ? err.code : errorCode(err);
+    summary.ms = io.now().getTime() - startedAt;
+    io.log(`vision server not started: ${summary.serverError}`);
     return summary;
   }
   summary.readyMs = server.readyMs;

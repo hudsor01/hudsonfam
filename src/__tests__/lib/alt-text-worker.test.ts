@@ -13,12 +13,13 @@
  *     log(line): void;
  *     now(): Date;
  *   }
- *   AltRunSummary = { candidates; written; wouldWrite; failed; skipped; ms; readyMs | null }
+ *   AltRunSummary = { candidates; written; wouldWrite; failed; skipped; ms; readyMs | null; serverError | null }
  */
 import { describe, it, expect, vi } from "vitest";
 import {
   ALT_BATCH_LIMIT,
   altCandidateWhere,
+  altExitCode,
   connectionErrorCode,
   isCandidate,
   runAltWorker,
@@ -478,18 +479,29 @@ describe("runAltWorker: server lifecycle", () => {
     expect(stop).toHaveBeenCalledTimes(1);
   });
 
-  it("returns untouched and logs the code when the server cannot start", async () => {
+  it("returns untouched, logs the code and reports the server error when it cannot start", async () => {
+    let t = NOW.getTime();
     const { io, logs } = makeIO([cand()], {
       startServer: vi.fn(async () => {
+        t += 1500;
         throw new AltServerError("PORT_BUSY");
       }),
+      now: () => new Date(t),
     });
     const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
     expect(logs).toContain("vision server not started: PORT_BUSY");
     expect(io.getMedium).not.toHaveBeenCalled();
     expect(io.writeSuggestion).not.toHaveBeenCalled();
     expect(io.markAttempted).not.toHaveBeenCalled();
-    expect(summary).toMatchObject({ written: 0, failed: 0 });
+    expect(summary).toMatchObject({ written: 0, failed: 0, serverError: "PORT_BUSY", ms: 1500 });
+    expect(altExitCode(summary)).toBe(1);
+  });
+
+  it("a run whose server started reports no server error", async () => {
+    const { io } = makeIO([cand()]);
+    const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(summary.serverError).toBeNull();
+    expect(altExitCode(summary)).toBe(0);
   });
 });
 
@@ -512,6 +524,18 @@ describe("runAltWorker: logging", () => {
       expect(line).not.toContain("originals/");
       expect(line).not.toContain("derived/");
     }
+  });
+});
+
+describe("altExitCode", () => {
+  const base = { candidates: 1, written: 1, wouldWrite: 0, failed: 0, skipped: 0, ms: 1, readyMs: 1, serverError: null };
+  it("is 0 for a clean run and an idle run", () => {
+    expect(altExitCode(base)).toBe(0);
+    expect(altExitCode({ ...base, candidates: 0, written: 0, readyMs: null })).toBe(0);
+  });
+  it("is 1 when a photo failed or the server did not start", () => {
+    expect(altExitCode({ ...base, failed: 1 })).toBe(1);
+    expect(altExitCode({ ...base, written: 0, readyMs: null, serverError: "READY_TIMEOUT" })).toBe(1);
   });
 });
 
@@ -551,6 +575,7 @@ describe("altRunReport", () => {
     skipped: 0,
     ms: 7,
     readyMs: null,
+    serverError: null,
   });
 
   it("prints the mode before and the counts after a normal run", () => {

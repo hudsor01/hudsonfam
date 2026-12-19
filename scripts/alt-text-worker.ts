@@ -12,7 +12,8 @@
  * A `--` separator is ignored. Requires DB and R2 env, loaded from the main
  * checkout's .env.local with `--env-file`. The vision server binds
  * 127.0.0.1:8082 and lives only for this run; the general-chat job is never
- * touched. Exits 1 when any photo failed, 0 otherwise.
+ * touched. Exits 1 when any photo failed or the vision server did not start,
+ * 0 otherwise.
  *
  * Writes are guarded updateMany calls (not reviewed, not trashed, queue
  * request unchanged), so a review or re-queue made meanwhile always wins. The
@@ -32,6 +33,7 @@ import { NOT_DELETED } from "../src/lib/soft-delete";
 import { errorCode } from "../src/lib/error-summary";
 import {
   altCandidateWhere,
+  altExitCode,
   altRunReport,
   missingAltEnv,
   parseAltWorkerArgs,
@@ -177,7 +179,7 @@ async function main() {
     const summary = await runAltWorker(io, parsed);
     const after = report.after(summary);
     if (after) console.log(after);
-    process.exitCode = summary.failed > 0 ? 1 : 0;
+    process.exitCode = altExitCode(summary);
   } finally {
     await prisma.$disconnect();
   }
