@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Sparkles } from "lucide-react";
@@ -14,11 +14,13 @@ import {
 import { ACTION_FALLBACK_MESSAGE, actionErrorMessage } from "@/lib/action-result";
 import { ALT_COPY } from "@/lib/alt-text-config";
 import { queueMissingAltText } from "@/lib/photo-alt-actions";
+import { cn } from "@/lib/utils";
 
 /** Owner/admin bulk control: queue every live photo that has no suggestion and no request. */
 export function QueueMissingButton({ count }: { count: number }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [tipOpen, setTipOpen] = useState(false);
 
   function handleClick() {
     startTransition(async () => {
@@ -38,44 +40,41 @@ export function QueueMissingButton({ count }: { count: number }) {
     });
   }
 
-  if (count === 0) {
-    // aria-disabled (not disabled) keeps the trigger focusable for the tooltip.
-    return (
+  // WR-B05: one stable tree in every state. A successful queue always
+  // re-renders with count 0, so swapping element trees would unmount the
+  // focused button and drop focus to <body>. aria-disabled (not disabled)
+  // keeps it focusable while pending and when empty, so focus stays on the
+  // button (49-13) and the empty-state tooltip can still open.
+  const empty = count === 0;
+  const inactive = empty || pending;
+
+  return (
+    <>
       <TooltipProvider>
-        <Tooltip>
+        <Tooltip open={empty && tipOpen} onOpenChange={setTipOpen}>
           <TooltipTrigger asChild>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="gap-2 opacity-50"
-              aria-disabled="true"
-              onClick={(e) => e.preventDefault()}
+              className={cn("gap-2", inactive && "opacity-50 cursor-default")}
+              aria-disabled={inactive ? "true" : undefined}
+              aria-busy={pending}
+              onClick={(e) => {
+                if (inactive) {
+                  e.preventDefault();
+                  return;
+                }
+                handleClick();
+              }}
             >
               <Sparkles className="size-4" aria-hidden="true" />
-              {ALT_COPY.queueMissing}
+              {pending ? ALT_COPY.queuing : ALT_COPY.queueMissing}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{ALT_COPY.queueDisabledTooltip}</TooltipContent>
+          {empty && <TooltipContent>{ALT_COPY.queueDisabledTooltip}</TooltipContent>}
         </Tooltip>
       </TooltipProvider>
-    );
-  }
-
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="gap-2"
-        disabled={pending}
-        aria-busy={pending}
-        onClick={handleClick}
-      >
-        <Sparkles className="size-4" aria-hidden="true" />
-        {pending ? ALT_COPY.queuing : ALT_COPY.queueMissing}
-      </Button>
       <span role="status" className="sr-only">
         {pending ? ALT_COPY.queuingLive : ""}
       </span>

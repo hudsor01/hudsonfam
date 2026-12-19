@@ -40,13 +40,47 @@ describe('QueueMissingButton (QUAL-09, UI-SPEC decision 2)', () => {
     fireEvent.click(btn);
     expect(altActions.queueMissingAltText).toHaveBeenCalledTimes(1);
     const pending = await screen.findByRole('button', { name: 'Queuing...' });
-    expect(pending).toBeDisabled();
+    // aria-disabled, not disabled, so a focused button keeps focus (WR-B05).
+    expect(pending).toHaveAttribute('aria-disabled', 'true');
     expect(pending).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('status')).toHaveTextContent(ALT_COPY.queuingLive);
+    fireEvent.click(pending);
+    expect(altActions.queueMissingAltText).toHaveBeenCalledTimes(1);
     resolve({ ok: true, queued: 4 });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(ALT_COPY.queuedToast(4)));
     expect(router.refresh).toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Queue missing' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Queue missing' })).not.toHaveAttribute('aria-disabled'),
+    );
+  });
+
+  it('keeps focus on the same button through pending and the count-0 refresh (WR-B05)', async () => {
+    let resolve: (v: unknown) => void = () => {};
+    altActions.queueMissingAltText.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { rerender } = render(<QueueMissingButton count={3} />);
+    const btn = screen.getByRole('button', { name: 'Queue missing' });
+    btn.focus();
+    fireEvent.click(btn);
+    await screen.findByRole('button', { name: 'Queuing...' });
+    expect(document.activeElement).toBe(btn);
+    resolve({ ok: true, queued: 3 });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+
+    // router.refresh() re-renders the page with nothing left to queue.
+    rerender(<QueueMissingButton count={0} />);
+    const after = screen.getByRole('button', { name: 'Queue missing' });
+    expect(after).toBe(btn);
+    expect(document.activeElement).toBe(btn);
+    expect(after).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('status')).toBeInTheDocument();
+  });
+
+  it('never shows the empty tooltip while there are photos to queue', async () => {
+    render(<QueueMissingButton count={2} />);
+    const btn = screen.getByRole('button', { name: 'Queue missing' });
+    btn.focus();
+    fireEvent.pointerMove(btn);
+    expect(screen.queryByText(ALT_COPY.queueDisabledTooltip)).toBeNull();
   });
 
   it('toasts the nothing-to-queue copy when queued is 0', async () => {
