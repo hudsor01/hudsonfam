@@ -97,7 +97,7 @@ describe("filterByVisibility", () => {
 
 - [ ] **Step 2: Run test to verify it fails**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bunx vitest run src/__tests__/lib/recipes.test.ts`
+Run: `cd ~/Developer/hudsonfam && bunx vitest run src/__tests__/lib/recipes.test.ts`
 Expected: FAIL — `normalizeFrontmatter`/`filterByVisibility` are not exported (import error or "is not a function").
 
 - [ ] **Step 3: Edit `src/lib/recipes.ts` — types, exports, normalization**
@@ -171,13 +171,13 @@ export function filterByVisibility(
 
 - [ ] **Step 4: Run test to verify it passes**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bunx vitest run src/__tests__/lib/recipes.test.ts`
+Run: `cd ~/Developer/hudsonfam && bunx vitest run src/__tests__/lib/recipes.test.ts`
 Expected: PASS (4 + 2 assertions green).
 
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 git add src/lib/recipes.ts src/__tests__/lib/recipes.test.ts
 git commit -m "feat(recipes): status model + reviewNotes in frontmatter
 
@@ -248,13 +248,13 @@ Change `getAllCategories` first line from `const recipes = await getAllRecipes()
 
 - [ ] **Step 5: Verify types compile**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "recipes\.ts" || echo "no recipes.ts type errors"`
+Run: `cd ~/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "recipes\.ts" || echo "no recipes.ts type errors"`
 Expected: `no recipes.ts type errors`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 git add src/lib/recipes.ts
 git commit -m "feat(recipes): published/draft readers + drafts 404 in prod
 
@@ -431,13 +431,13 @@ export default async function RecipesPage() {
 
 - [ ] **Step 4: Verify typecheck**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "recipe-card|recipe-list|recipes/page" || echo "no listing type errors"`
+Run: `cd ~/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "recipe-card|recipe-list|recipes/page" || echo "no listing type errors"`
 Expected: `no listing type errors`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 git add src/components/public/recipe-card.tsx src/components/public/recipe-list.tsx "src/app/(public)/recipes/page.tsx"
 git commit -m "feat(recipes): published grid + dev-only drafts section
 
@@ -556,13 +556,13 @@ Replace the entire transcription conditional (the `{transcribed ? ( ... ) : ( ..
 
 - [ ] **Step 5: Verify typecheck**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "recipes/\[slug\]" || echo "no detail type errors"`
+Run: `cd ~/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "recipes/\[slug\]" || echo "no detail type errors"`
 Expected: `no detail type errors`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 git add "src/app/(public)/recipes/[slug]/page.tsx"
 git commit -m "feat(recipes): detail page status model + dev review callout
 
@@ -668,7 +668,7 @@ In `package.json` `scripts`, add after the `scaffold:recipe` line:
 - [ ] **Step 3: Smoke-test the script end to end**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 mkdir -p public/images/recipes/_smoke
 bunx tsx -e "require('sharp')({create:{width:3000,height:4000,channels:3,background:{r:200,g:180,b:150}}}).jpeg().toFile('public/images/recipes/_smoke/raw.jpg').then(()=>console.log('made'))" 2>/dev/null || bun -e "import sharp from 'sharp'; await sharp({create:{width:3000,height:4000,channels:3,background:{r:200,g:180,b:150}}}).jpeg().toFile('public/images/recipes/_smoke/raw.jpg'); console.log('made')"
 bun run optimize:scan _smoke 2>&1 || true
@@ -677,7 +677,7 @@ bun run optimize:scan _smoke 2>&1 || true
 Note: `_smoke` fails the slug regex (leading underscore) by design — instead test with a valid slug:
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 mkdir -p public/images/recipes/smoke-test
 bun -e "import sharp from 'sharp'; await sharp({create:{width:3000,height:4000,channels:3,background:{r:200,g:180,b:150}}}).jpeg().toFile('public/images/recipes/smoke-test/raw.jpg'); console.log('made source')"
 bun run optimize:scan smoke-test
@@ -689,13 +689,13 @@ Expected: `made source`, then `[optimize:scan] smoke-test: optimized 1 page(s) -
 - [ ] **Step 4: Clean up the smoke fixture**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam && rm -rf public/images/recipes/smoke-test public/images/recipes/_smoke
+cd ~/Developer/hudsonfam && rm -rf public/images/recipes/smoke-test public/images/recipes/_smoke
 ```
 
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 git add scripts/optimize-scan.ts package.json
 git commit -m "feat(recipes): sharp scan optimizer script
 
@@ -764,7 +764,7 @@ In `package.json` `scripts`, add after the `optimize:scan` line:
 - [ ] **Step 3: Create the inbox folder marker**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 mkdir -p public/images/recipes/_inbox
 printf '' > public/images/recipes/_inbox/.gitkeep
 ```
@@ -797,13 +797,13 @@ _(none — drafts will be listed here by slug until approved)_
 
 - [ ] **Step 5: Verify the status script runs**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bun run recipes:status`
+Run: `cd ~/Developer/hudsonfam && bun run recipes:status`
 Expected: prints counts; `Published: 1` after Task 7 publishes the example (before Task 7 the example still uses `transcribed` and normalizes to `status: draft`, so it may report `Drafts (review): 1` here — that is expected and corrected in Task 7).
 
 - [ ] **Step 6: Commit**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 git add scripts/recipes-status.ts content/recipes/_PROGRESS.md public/images/recipes/_inbox/.gitkeep package.json
 git commit -m "feat(recipes): progress ledger, status script, inbox folder
 
@@ -863,13 +863,13 @@ status: "published"
 
 - [ ] **Step 4: Verify the example is published and template is ignored**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bun run recipes:status`
+Run: `cd ~/Developer/hudsonfam && bun run recipes:status`
 Expected: `Published: 1`, `Drafts (review): 0`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 git add scripts/scaffold-recipe.ts content/recipes/_TEMPLATE.mdx content/recipes/grandma-hudson-buttermilk-biscuits.mdx
 git commit -m "feat(recipes): migrate scaffolder, template, example to status model
 
@@ -929,13 +929,13 @@ Change the final `return` to:
 
 - [ ] **Step 5: Verify typecheck**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "sitemap" || echo "no sitemap type errors"`
+Run: `cd ~/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "sitemap" || echo "no sitemap type errors"`
 Expected: `no sitemap type errors`.
 
 - [ ] **Step 6: Commit**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 git add src/app/sitemap.ts
 git commit -m "feat(recipes): include published recipes in sitemap
 
@@ -950,12 +950,12 @@ git commit -m "feat(recipes): include published recipes in sitemap
 
 - [ ] **Step 1: Unit tests pass**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bunx vitest run src/__tests__/lib/recipes.test.ts`
+Run: `cd ~/Developer/hudsonfam && bunx vitest run src/__tests__/lib/recipes.test.ts`
 Expected: all tests PASS.
 
 - [ ] **Step 2: No new type errors**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "recipe|sitemap" || echo "clean"`
+Run: `cd ~/Developer/hudsonfam && bunx tsc --noEmit 2>&1 | grep -E "recipe|sitemap" || echo "clean"`
 Expected: `clean` (preexisting unrelated errors elsewhere are acceptable; nothing in recipe/sitemap files).
 
 - [ ] **Step 3: Production build excludes drafts**
@@ -963,7 +963,7 @@ Expected: `clean` (preexisting unrelated errors elsewhere are acceptable; nothin
 First add a temporary draft to prove exclusion:
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 mkdir -p public/images/recipes/_verify-draft
 cp content/recipes/grandma-hudson-buttermilk-biscuits.mdx content/recipes/_verify-draft-recipe.mdx
 # make it a draft + unique slug-safe filename
@@ -972,7 +972,7 @@ cp content/recipes/grandma-hudson-buttermilk-biscuits.mdx content/recipes/_verif
 Rename and flip status: copy to `content/recipes/zzz-verify-draft.mdx`, change its frontmatter `status: "published"` → `status: "draft"`, then build:
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 sed 's/status: "published"/status: "draft"/' content/recipes/grandma-hudson-buttermilk-biscuits.mdx > content/recipes/zzz-verify-draft.mdx
 rm -f content/recipes/_verify-draft-recipe.mdx
 bun run build 2>&1 | grep -E "/recipes" || true
@@ -983,7 +983,7 @@ Expected: build succeeds; the route list shows `/recipes/grandma-hudson-buttermi
 - [ ] **Step 4: Dev shows the draft**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 ( bun dev & echo $! > /tmp/recipes-dev.pid ) ; sleep 8
 curl -s -o /dev/null -w "draft in dev: %{http_code}\n" http://localhost:3000/recipes/zzz-verify-draft
 kill "$(cat /tmp/recipes-dev.pid)" 2>/dev/null || true
@@ -994,7 +994,7 @@ Expected: `draft in dev: 200` (the draft renders in dev).
 - [ ] **Step 5: Remove the verification draft**
 
 ```bash
-cd /Users/richard/Developer/hudsonfam
+cd ~/Developer/hudsonfam
 rm -f content/recipes/zzz-verify-draft.mdx
 rm -rf public/images/recipes/_verify-draft
 git status --porcelain
@@ -1004,7 +1004,7 @@ Expected: working tree clean (only the committed feature changes remain).
 
 - [ ] **Step 6: Final confirmation**
 
-Run: `cd /Users/richard/Developer/hudsonfam && bun run recipes:status && git log --oneline -8 | cat`
+Run: `cd ~/Developer/hudsonfam && bun run recipes:status && git log --oneline -8 | cat`
 Expected: `Published: 1`, `Drafts: 0`; the 8 task commits present.
 
 ---
