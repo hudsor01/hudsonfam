@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { updateUserRole, banUser, unbanUser } from "@/lib/dashboard-actions";
 import { actionErrorMessage, ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
+import { TEXT_LIMITS } from "@/lib/schemas";
 import {
   Select,
   SelectContent,
@@ -40,6 +41,11 @@ interface MemberActionsProps {
 export function MemberActions({ userId, userName, currentRole, isBanned, isSelf }: MemberActionsProps) {
   const [loading, setLoading] = useState(false);
   const [banReason, setBanReason] = useState("");
+  // Controlled so the dialog stays open until the server answers (a Radix
+  // Action closes on click otherwise) and a failure shows inside it: the modal
+  // hides the toaster from screen readers while open.
+  const [banOpen, setBanOpen] = useState(false);
+  const [banError, setBanError] = useState<string | null>(null);
 
   const handleRoleChange = async (newRole: string) => {
     setLoading(true);
@@ -59,19 +65,27 @@ export function MemberActions({ userId, userName, currentRole, isBanned, isSelf 
 
   const handleBan = async () => {
     setLoading(true);
+    setBanError(null);
     try {
       const result = await banUser(userId, banReason);
       if (!result.ok) {
-        toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
+        setBanError(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
         return;
       }
-      toast.success("User banned");
+      setBanOpen(false);
       setBanReason("");
+      toast.success("User banned");
     } catch {
-      toast.error(ACTION_FALLBACK_MESSAGE);
+      setBanError(ACTION_FALLBACK_MESSAGE);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleBanOpenChange = (open: boolean) => {
+    if (loading) return; // no closing mid-request
+    setBanOpen(open);
+    if (!open) setBanError(null);
   };
 
   const handleUnban = async () => {
@@ -121,7 +135,7 @@ export function MemberActions({ userId, userName, currentRole, isBanned, isSelf 
           Unban
         </button>
       ) : (
-        <AlertDialog>
+        <AlertDialog open={banOpen} onOpenChange={handleBanOpenChange}>
           <AlertDialogTrigger asChild>
             <button
               aria-label={`Ban ${userName}`}
@@ -144,13 +158,29 @@ export function MemberActions({ userId, userName, currentRole, isBanned, isSelf 
                 id="ban-reason"
                 type="text"
                 value={banReason}
+                maxLength={TEXT_LIMITS.banReason}
                 onChange={(e) => setBanReason(e.target.value)}
                 placeholder="Why is this user being banned?"
               />
             </div>
+            {banError && (
+              <p
+                role="alert"
+                className="bg-destructive/10 border border-destructive/25 text-destructive rounded-md p-3 text-sm"
+              >
+                {banError}
+              </p>
+            )}
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleBan} disabled={loading}>
+              <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
+              {/* aria-disabled, not disabled: the focused button must keep focus. */}
+              <AlertDialogAction
+                aria-disabled={loading || undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (!loading) void handleBan();
+                }}
+              >
                 {loading ? "Banning..." : "Ban User"}
               </AlertDialogAction>
             </AlertDialogFooter>

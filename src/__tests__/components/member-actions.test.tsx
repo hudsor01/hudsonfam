@@ -45,6 +45,7 @@ vi.mock('@/components/ui/select', () => {
 import { MemberActions } from '@/app/(dashboard)/dashboard/members/member-actions';
 import { InviteForm } from '@/app/(dashboard)/dashboard/members/invite-form';
 import { ACTION_FALLBACK_MESSAGE } from '@/lib/action-result';
+import { TEXT_LIMITS } from '@/lib/schemas';
 
 function renderMember(props: Partial<React.ComponentProps<typeof MemberActions>> = {}) {
   return render(
@@ -107,14 +108,13 @@ describe('MemberActions', () => {
     expect(await screen.findByText(/They will be signed out immediately\./)).toBeInTheDocument();
   });
 
-  it('maps a returned OWNER_ACCOUNT_LOCKED code to UI-SPEC copy', async () => {
+  it('maps a returned OWNER_ACCOUNT_LOCKED code to UI-SPEC copy inside the open dialog', async () => {
     actions.banUser.mockResolvedValue({ ok: false, error: 'OWNER_ACCOUNT_LOCKED' });
     renderMember();
     await confirmBan();
 
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("The owner account can't be changed.")
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent("The owner account can't be changed.");
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -123,8 +123,8 @@ describe('MemberActions', () => {
     renderMember();
     await confirmBan();
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
-    expect(toast.error).not.toHaveBeenCalledWith('secret internal detail');
+    expect(await screen.findByRole('alert')).toHaveTextContent(ACTION_FALLBACK_MESSAGE);
+    expect(document.body.textContent).not.toContain('secret internal detail');
   });
 
   it('toasts success when a role change succeeds', async () => {
@@ -158,8 +158,37 @@ describe('MemberActions', () => {
 });
 
 describe('MemberActions ban reason', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   afterEach(() => {
     cleanup();
+  });
+
+  it('caps the reason at the server limit (WR-C06)', async () => {
+    renderMember();
+    fireEvent.click(screen.getByRole('button', { name: 'Ban Jane Hudson' }));
+    const input = await screen.findByLabelText('Reason (optional)');
+    expect(input).toHaveAttribute('maxlength', String(TEXT_LIMITS.banReason));
+  });
+
+  it('keeps the dialog open with "Banning..." until the server answers, then closes (WR-C06)', async () => {
+    let resolve!: (v: { ok: true }) => void;
+    actions.banUser.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderMember();
+    fireEvent.click(screen.getByRole('button', { name: 'Ban Jane Hudson' }));
+    fireEvent.change(await screen.findByLabelText('Reason (optional)'), { target: { value: 'spam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ban User' }));
+
+    const pending = await screen.findByRole('button', { name: 'Banning...' });
+    expect(pending).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    expect(actions.banUser).toHaveBeenCalledWith('target-1', 'spam');
+
+    resolve({ ok: true });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(toast.success).toHaveBeenCalledWith('User banned');
   });
 
   it('labels the ban reason input', async () => {
