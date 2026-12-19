@@ -65,6 +65,8 @@ update() {
   elif printf '%s\n' "$changed" | grep -qx 'prisma/schema.prisma'; then
     if ! DIRECT_DATABASE_URL="$PLACEHOLDER_DB" "$BUN" x prisma generate; then
       rollback "$old"
+      # generated/ is gitignored, so the reset leaves a partial new client: rebuild the old one.
+      DIRECT_DATABASE_URL="$PLACEHOLDER_DB" "$BUN" x prisma generate || true
       log "prisma generate failed, update rolled back"
       return 0
     fi

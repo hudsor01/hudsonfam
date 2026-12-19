@@ -38,13 +38,15 @@ function git(cwd: string, ...args: string[]): string {
   }).trim();
 }
 
-function writeFake(file: string, name: string, failFlag: string) {
+/** Fake binary: records its args; fails while failFlag exists, or once if failOnceFlag exists. */
+function writeFake(file: string, name: string, failFlag: string, failOnceFlag = `${failFlag}-once`) {
   fs.writeFileSync(
     file,
     [
       "#!/bin/sh",
       `echo "${name} $* DB=\${DIRECT_DATABASE_URL:-}" >> "${record}"`,
       `if [ -f "${failFlag}" ]; then exit 1; fi`,
+      `if [ -f "${failOnceFlag}" ]; then rm -f "${failOnceFlag}"; exit 1; fi`,
       "exit 0",
       "",
     ].join("\n"),
@@ -206,5 +208,21 @@ describe("alt-worker-run.sh", () => {
     expect(r.lines[r.lines.length - 1]).toBe(WORKER_LINE());
     // new lockfile install, then a best-effort reinstall of the old one
     expect(installLines(r.lines).length).toBe(2);
+  });
+
+  it("rolls back and regenerates the old client when prisma generate fails", () => {
+    const old = git(clone, "rev-parse", "HEAD");
+    pushToOrigin({ "prisma/schema.prisma": "// s2\n" });
+    fs.writeFileSync(path.join(tmp, "fail-bun-once"), "");
+    const r = run();
+    expect(git(clone, "rev-parse", "HEAD")).toBe(old);
+    expect(fs.readFileSync(path.join(clone, "prisma/schema.prisma"), "utf8")).toBe("// s1\n");
+    expect(r.out).toContain("prisma generate failed, update rolled back");
+    // the failed generate for the new schema, then a rebuild against the old one
+    expect(r.lines).toEqual([
+      `bun x prisma generate DB=${PLACEHOLDER_DB}`,
+      `bun x prisma generate DB=${PLACEHOLDER_DB}`,
+      WORKER_LINE(),
+    ]);
   });
 });
