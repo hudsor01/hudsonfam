@@ -27,6 +27,12 @@ interface LightboxProps {
 const CONTROL_CLASS =
   "size-11 text-overlay-foreground hover:bg-overlay-foreground/10 focus-visible:ring-2 focus-visible:ring-ring";
 
+// WR-B03: the ends use aria-disabled, never `disabled`. A focused button that
+// becomes disabled loses focus to <body>, which stops the arrow keys (the
+// handler sits on the dialog content) and lets Tab leave the focus trap.
+const END_CLASS =
+  "aria-disabled:opacity-50 aria-disabled:cursor-default aria-disabled:hover:bg-transparent";
+
 const MIN_SWIPE_DISTANCE = 50;
 
 export default function Lightbox({
@@ -116,9 +122,9 @@ export default function Lightbox({
           type="button"
           variant="ghost"
           size="icon"
-          className={`absolute left-4 top-1/2 -translate-y-1/2 z-10 ${CONTROL_CLASS}`}
+          className={`absolute left-4 top-1/2 -translate-y-1/2 z-10 ${CONTROL_CLASS} ${END_CLASS}`}
           aria-label="Previous photo"
-          disabled={!hasPrev}
+          aria-disabled={hasPrev ? undefined : true}
           onClick={goPrev}
         >
           <ChevronLeft aria-hidden="true" />
@@ -128,9 +134,9 @@ export default function Lightbox({
           type="button"
           variant="ghost"
           size="icon"
-          className={`absolute right-4 top-1/2 -translate-y-1/2 z-10 ${CONTROL_CLASS}`}
+          className={`absolute right-4 top-1/2 -translate-y-1/2 z-10 ${CONTROL_CLASS} ${END_CLASS}`}
           aria-label="Next photo"
-          disabled={!hasNext}
+          aria-disabled={hasNext ? undefined : true}
           onClick={goNext}
         >
           <ChevronRight aria-hidden="true" />

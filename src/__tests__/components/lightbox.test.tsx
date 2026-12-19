@@ -48,12 +48,14 @@ describe('Lightbox dialog', () => {
 
     press('ArrowRight');
     expect(status()).toBe('3 of 3');
-    expect((next as HTMLButtonElement).disabled).toBe(true);
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    expect((next as HTMLButtonElement).disabled).toBe(false);
 
     press('ArrowLeft');
     press('ArrowLeft');
     expect(status()).toBe('1 of 3');
-    expect((prev as HTMLButtonElement).disabled).toBe(true);
+    expect(prev.getAttribute('aria-disabled')).toBe('true');
+    expect(next.hasAttribute('aria-disabled')).toBe(false);
 
     press('ArrowLeft');
     expect(status()).toBe('1 of 3');
@@ -64,6 +66,22 @@ describe('Lightbox dialog', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Next photo' }));
     expect(within(dialog).getByRole('status').textContent).toBe('3 of 3');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Previous photo' }));
+    expect(within(dialog).getByRole('status').textContent).toBe('2 of 3');
+  });
+
+  it('keeps focus on Next when it reaches the last photo, so the arrow keys still work (WR-B03)', async () => {
+    const { dialog } = await openSecond();
+    const next = within(dialog).getByRole('button', { name: 'Next photo' });
+    next.focus();
+    fireEvent.click(next);
+    expect(within(dialog).getByRole('status').textContent).toBe('3 of 3');
+    expect(document.activeElement).toBe(next);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    fireEvent.click(next);
+    expect(within(dialog).getByRole('status').textContent).toBe('3 of 3');
+
+    press('ArrowLeft');
     expect(within(dialog).getByRole('status').textContent).toBe('2 of 3');
   });
 
