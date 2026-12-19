@@ -259,7 +259,7 @@
 - [x] **Phase 46: Remaining Dependency Targets** - Minor/patch bumps and one plan per major (react-table, vitest, msw, jest-dom, happy-dom, @types/node, eslint 10 / TS 7 conditional), unused deps removed (completed 2026-12-14, PR #36)
 - [x] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + recovery runbook, canonical host, caching, script cleanup (completed 2026-12-18)
 - [x] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Dependabot alerts + daily/PR bun audit gate (Renovate dropped by owner decision 2026-12-18) and final zero-reachable-high audit (completed 2026-12-18)
-- [ ] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync
+- [x] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync (completed 2026-12-19)
 
 ### Phase Details
 
@@ -786,7 +786,7 @@ Plans:
 
 **Wave 14** *(blocked on Wave 13 completion)*
 
-- [ ] 49-23-PLAN.md — Gate 5: LaunchAgent install on owner go
+- [x] 49-23-PLAN.md — Gate 5: LaunchAgent install on owner go
 
 **Owner decisions**: AI alt-text provider decided (D-01 revised: self-hosted Qwen3.6 via mlx-vlm on the owner's Mac); execution gates D-18.
 **UI hint**: yes
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 22/23 | In Progress|  |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 23/23 | Complete   | 2026-12-19 |
