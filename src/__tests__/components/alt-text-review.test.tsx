@@ -417,6 +417,17 @@ describe('AltTextReview dialog', () => {
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('alt-filter-nav')));
   });
 
+  it('ties each field to its helper and error ids as a plain id list (IN-B03)', async () => {
+    renderReview();
+    await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+    expect(altField().getAttribute('aria-describedby')).toBe('alt-text-p1-helper');
+    fireEvent.change(altField(), { target: { value: '' } });
+    fireEvent.blur(altField());
+    await screen.findByText(ALT_COPY.altRequired);
+    expect(altField().getAttribute('aria-describedby')).toBe('alt-text-p1-helper alt-text-p1-error');
+    expect(captionField().getAttribute('aria-describedby')).toBe('alt-caption-p1-helper');
+  });
+
   it('shows the too-long message after blur at 301 characters', async () => {
     renderReview();
     await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));

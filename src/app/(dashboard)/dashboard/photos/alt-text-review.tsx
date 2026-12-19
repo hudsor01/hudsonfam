@@ -42,6 +42,12 @@ const BADGE_MISSING = "bg-destructive/10 text-destructive border border-destruct
 const EDIT_TRIGGER =
   "inline-flex h-6 items-center px-1 -mx-1 rounded text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
+// IN-B03: an id list, not classes; cn() (tailwind-merge) could drop or merge
+// an id that looks like a utility.
+function idList(...ids: Array<string | false | null | undefined>): string {
+  return ids.filter(Boolean).join(" ");
+}
+
 export function AltTextReview({ photoId, photoName, review }: AltTextReviewProps) {
   const [open, setOpen] = useState(false);
   const [queued, setQueued] = useState(false);
@@ -287,7 +293,7 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
                 }}
                 onBlur={field.handleBlur}
                 aria-invalid={error ? true : undefined}
-                aria-describedby={cn(`${altId}-helper`, error && `${altId}-error`)}
+                aria-describedby={idList(`${altId}-helper`, error && `${altId}-error`)}
               />
               <div id={`${altId}-helper`} className="flex justify-between gap-2 text-xs text-muted-foreground">
                 <span>{showRejectHelper ? ALT_COPY.rejectHelper : ""}</span>
@@ -322,7 +328,7 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
                 }}
                 onBlur={field.handleBlur}
                 aria-invalid={error ? true : undefined}
-                aria-describedby={cn(
+                aria-describedby={idList(
                   `${captionId}-helper`,
                   offeredSuggestion && `${captionId}-suggestion`,
                   error && `${captionId}-error`,
