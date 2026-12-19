@@ -200,4 +200,22 @@ describe("parseModelContent", () => {
     const out = parseModelContent('{"alt":"a\\u0000b\\n\\n  c","caption":"x\\ty"}');
     expect(out).toEqual({ alt: "a b c", caption: "x y" });
   });
+
+  it("removes zero-width and bidi formatting characters", () => {
+    const invisible = ["\u061c", "\u200b", "\u200d", "\u200f", "\u202a", "\u202e", "\u2060", "\u2066", "\u2069", "\ufeff"];
+    const alt = `A red${invisible.join("")} barn`;
+    const out = parseModelContent(JSON.stringify({ alt, caption: "\u202eBarn day\u202c" }));
+    expect(out).toEqual({ alt: "A red barn", caption: "Barn day" });
+  });
+
+  it("turns C1 control characters into spaces", () => {
+    expect(parseModelContent(JSON.stringify({ alt: "a\u0085b\u009fc", caption: "c" }))).toEqual({
+      alt: "a b c",
+      caption: "c",
+    });
+  });
+
+  it("returns null when alt is only invisible characters", () => {
+    expect(parseModelContent(JSON.stringify({ alt: "\u200b\u202e\ufeff", caption: "c" }))).toBeNull();
+  });
 });

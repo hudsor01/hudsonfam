@@ -36,9 +36,15 @@ const altResponseShape = z.object({
 
 export const ALT_RESPONSE_JSON_SCHEMA = z.toJSONSchema(altResponseShape);
 
+// Invisible formatting characters: zero-width, bidi marks, embeddings,
+// overrides and isolates, word joiners, BOM. A model reading text in a photo
+// could emit them to make stored alt text display misleadingly.
+const INVISIBLE_FORMAT = /[\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
 function clean(s: string): string {
   return s
-    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(INVISIBLE_FORMAT, "")
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
