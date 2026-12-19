@@ -129,6 +129,29 @@ describe('LoginPage', () => {
     expect(await screen.findByText('Sign in failed')).toBeInTheDocument();
   });
 
+  it('server INVALID_EMAIL is a field error on Email, not "Sign in failed" (WR-C01)', async () => {
+    mocks.signInEmail.mockResolvedValue({ data: null, error: { status: 400, code: 'INVALID_EMAIL' } });
+    render(<LoginPage />);
+    fill('a@example.com', 'secret');
+    submit();
+    const msg = await screen.findByText(AUTH_COPY.invalidEmail);
+    const email = screen.getByLabelText('Email');
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email.getAttribute('aria-describedby')).toContain(msg.id);
+    expect(screen.queryByText('Sign in failed')).toBeNull();
+    await waitFor(() => expect(email).toHaveFocus());
+    fireEvent.change(email, { target: { value: 'b@example.com' } });
+    expect(screen.queryByText(AUTH_COPY.invalidEmail)).toBeNull();
+  });
+
+  it('rejects an address the server would reject before calling it (WR-C01)', async () => {
+    render(<LoginPage />);
+    fill('a@b.c', 'secret');
+    submit();
+    expect(await screen.findByText(AUTH_COPY.invalidEmail)).toBeInTheDocument();
+    expect(mocks.signInEmail).not.toHaveBeenCalled();
+  });
+
   it('?reason=banned renders the banned alert on load', () => {
     mocks.params.value = 'reason=banned';
     render(<LoginPage />);

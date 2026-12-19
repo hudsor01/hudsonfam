@@ -42,6 +42,8 @@ function LoginForm() {
     return null;
   });
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  /** Email error reported by the server; cleared when the email changes. */
+  const [serverEmailError, setServerEmailError] = useState<string | undefined>();
 
   async function handleGoogleSignIn() {
     setAlert(null);
@@ -77,6 +79,7 @@ function LoginForm() {
       setAlert(null);
       setError("");
       setUnverifiedEmail(null);
+      setServerEmailError(undefined);
       let result: Awaited<ReturnType<typeof authClient.signIn.email>>;
       try {
         result = await authClient.signIn.email({ email, password });
@@ -96,6 +99,10 @@ function LoginForm() {
           // Better Auth has already sent a fresh link (D-13).
           setAlert({ message: unverifiedMessage(email), variant: "error" });
           setUnverifiedEmail(email);
+        } else if (code === AUTH_ERROR_CODES.INVALID_EMAIL) {
+          // The address format was the problem, not the credentials.
+          setServerEmailError(AUTH_COPY.invalidEmail);
+          emailRef.current?.focus();
         } else {
           setError("Sign in failed");
         }
@@ -154,9 +161,15 @@ function LoginForm() {
                   autoComplete="email"
                   required
                   value={field.state.value}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onChange={(e) => {
+                    setServerEmailError(undefined);
+                    field.handleChange(e.target.value);
+                  }}
                   onBlur={field.handleBlur}
-                  error={showError ? fieldErrorMessage(field.state.meta.errors) : undefined}
+                  error={
+                    (showError ? fieldErrorMessage(field.state.meta.errors) : undefined) ??
+                    serverEmailError
+                  }
                 />
               </div>
             );

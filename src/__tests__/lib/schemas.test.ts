@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { z } from 'zod';
 import {
-  EMAIL_PATTERN,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   forgotFormSchema,
@@ -133,7 +133,23 @@ describe('auth form schemas (QUAL-05, 49-04)', () => {
   it('exports the constants', () => {
     expect(PASSWORD_MIN_LENGTH).toBe(8);
     expect(PASSWORD_MAX_LENGTH).toBe(128);
-    expect(EMAIL_PATTERN.test('a@b.co')).toBe(true);
+  });
+
+  // WR-C01: Better Auth validates with z.email(); the client must agree exactly.
+  it.each(['a@b.c', 'josé@example.com', 'a..b@example.com', 'a@-x.com'])(
+    'rejects %s, which the server rejects',
+    (email) => {
+      expect(z.email().safeParse(email).success).toBe(false);
+      expect(msgs(loginFormSchema.safeParse({ email, password: 'x' }), 'email')).toEqual([
+        'Enter a valid email address.',
+      ]);
+      expect(msgs(forgotFormSchema.safeParse({ email }), 'email')).toEqual(['Enter a valid email address.']);
+    },
+  );
+
+  it.each(['a@b.co', 'Kid@Example.com', 'first.last+tag@sub.example.org'])('accepts %s', (email) => {
+    expect(loginFormSchema.safeParse({ email, password: 'x' }).success).toBe(true);
+    expect(forgotFormSchema.safeParse({ email }).success).toBe(true);
   });
 
   it('login: empty yields exactly two issues', () => {

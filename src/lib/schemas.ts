@@ -88,14 +88,15 @@ export const memberRoleSchema = z.enum(["member", "admin"]);
 export const PASSWORD_MIN_LENGTH = 8;
 /** Better Auth's default maxPasswordLength (PASSWORD_TOO_LONG above it). */
 export const PASSWORD_MAX_LENGTH = 128;
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // abort: true stops at the first failing check so each field yields one message.
+// z.email() is the validator Better Auth runs on sign-in and password-reset
+// requests, so the client accepts exactly the addresses the server accepts.
 const authEmail = z
   .string()
   .trim()
   .min(1, { error: AUTH_COPY.emailRequired, abort: true })
-  .regex(EMAIL_PATTERN, AUTH_COPY.invalidEmail);
+  .pipe(z.email(AUTH_COPY.invalidEmail));
 
 const newPassword = z
   .string()
