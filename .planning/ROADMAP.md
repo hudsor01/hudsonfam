@@ -778,7 +778,7 @@ Plans:
 
 **Wave 12** *(blocked on Wave 11 completion)*
 
-- [ ] 49-21-PLAN.md — Gate 3: worker clone on owner go
+- [x] 49-21-PLAN.md — Gate 3: worker clone on owner go
 
 **Wave 13** *(blocked on Wave 12 completion)*
 
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 20/23 | In Progress|  |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 21/23 | In Progress|  |
