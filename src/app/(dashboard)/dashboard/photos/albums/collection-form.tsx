@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
 import { collectionFormSchema } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
@@ -131,7 +132,7 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
           return (
             <div className="space-y-1.5">
               <Label htmlFor="description">Description</Label>
-              <textarea
+              <Textarea
                 ref={descriptionRef}
                 id="description"
                 name="description"
@@ -144,10 +145,7 @@ export function CollectionForm({ action, initial, successHref }: CollectionFormP
                 onBlur={field.handleBlur}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? "description-error" : undefined}
-                className={cn(
-                  "w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm text-foreground caret-primary placeholder:text-text-dim focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 resize-y field-sizing-content",
-                  error && "border-destructive"
-                )}
+                className={cn("resize-y", error && "border-destructive")}
                 placeholder="What is this collection about?"
               />
               {error && (

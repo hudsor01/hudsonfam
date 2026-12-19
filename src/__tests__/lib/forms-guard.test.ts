@@ -5,7 +5,8 @@ import path from 'node:path';
 
 // QUAL-05 guardrail: every form is TanStack Form + zod (useZodForm), never
 // the other form library, and text inputs go through the shared Input so each one gets
-// the label and error wiring. The upload file picker is the one raw input: it
+// the label and error wiring (raw <textarea>/<select> are caught too, and each
+// <form> needs its own useZodForm call). The upload file picker is the one raw input: it
 // is a file control, not a text field, and has no validation of its own.
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'src');
@@ -21,28 +22,38 @@ function walk(dir: string, accept: (name: string) => boolean): string[] {
 
 const rel = (full: string) => path.relative(ROOT, full).split(path.sep).join('/');
 
+// `<form` followed by whitespace or `>`: a form element, not `<form.Field>`.
+const FORM_TAG = /<form[\s>]/g;
+const RAW_CONTROL = /<(input|textarea|select)[\s>]/;
+
 const tsxFiles = ['app', 'components']
   .flatMap((d) => walk(path.join(SRC, d), (n) => n.endsWith('.tsx')))
   .map((full) => ({ file: rel(full), text: readFileSync(full, 'utf8') }));
 
 describe('forms guard (QUAL-05)', () => {
   it('finds the known form files', () => {
-    const forms = tsxFiles.filter((f) => f.text.includes('<form'));
+    const forms = tsxFiles.filter((f) => (f.text.match(FORM_TAG) ?? []).length > 0);
     expect(forms.length).toBeGreaterThanOrEqual(6);
   });
 
-  it('every file with a <form> element uses useZodForm', () => {
+  it('every <form> element has its own useZodForm call (no second raw form in a file)', () => {
     const offenders = tsxFiles
-      .filter((f) => f.text.includes('<form') && !f.text.includes('useZodForm('))
-      .map((f) => f.file);
+      .map((f) => ({
+        file: f.file,
+        forms: (f.text.match(FORM_TAG) ?? []).length,
+        zodForms: f.text.split('useZodForm(').length - 1,
+      }))
+      .filter((f) => f.forms > f.zodForms)
+      .map((f) => `${f.file} (${f.forms} forms, ${f.zodForms} useZodForm)`);
     expect(offenders).toEqual([]);
   });
 
-  it('no raw <input> outside components/ui except the upload file picker', () => {
+  it('no raw <input>, <textarea> or <select> outside components/ui except the upload file picker', () => {
     const offenders = tsxFiles
-      .filter((f) => !f.file.startsWith('src/components/ui/') && /<input[\s>]/.test(f.text))
+      .filter((f) => !f.file.startsWith('src/components/ui/') && RAW_CONTROL.test(f.text))
       .filter((f) => {
         if (f.file !== UPLOAD_FORM) return true;
+        if (/<(textarea|select)[\s>]/.test(f.text)) return true;
         const inputs = f.text.match(/<input[\s\S]*?\/>/g) ?? [];
         return inputs.length === 0 || inputs.some((tag) => !/type="file"/.test(tag));
       })
