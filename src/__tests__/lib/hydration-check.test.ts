@@ -148,6 +148,9 @@ describe("runAlert", () => {
   const now = new Date("2026-12-19T07:41:09Z");
   const runUrl = "https://github.example/o/r/actions/runs/42";
 
+  const bot = { login: "github-actions[bot]" };
+
+  // `open` is every open issue across all pages; github.paginate flattens them.
   function fake(open: unknown[] = []) {
     const issues = {
       listForRepo: vi.fn(async () => ({ data: open })),
@@ -155,16 +158,19 @@ describe("runAlert", () => {
       createComment: vi.fn(async () => ({})),
       update: vi.fn(async () => ({})),
     };
-    return { github: { rest: { issues } }, issues };
+    const paginate = vi.fn<(fn: unknown, params: unknown) => Promise<unknown[]>>(async () => open);
+    return { github: { rest: { issues }, paginate }, issues, paginate };
   }
 
   it("opens an issue with the label on first failure", async () => {
-    const { github, issues } = fake();
+    const { github, issues, paginate } = fake();
     await alert.runAlert({ github, context, failed: true, failures: ["a"], now });
-    expect(issues.listForRepo).toHaveBeenCalledWith({
+    expect(alert.ISSUE_CREATOR).toBe("github-actions[bot]");
+    expect(paginate).toHaveBeenCalledWith(issues.listForRepo, {
       owner: "o",
       repo: "r",
       state: "open",
+      creator: "github-actions[bot]",
       per_page: 100,
     });
     expect(issues.create).toHaveBeenCalledWith({
@@ -192,9 +198,9 @@ describe("runAlert", () => {
 
   it("comments on a later failure, ignoring pull requests and other titles", async () => {
     const { github, issues } = fake([
-      { number: 1, title: "Production hydration check failed", pull_request: {} },
-      { number: 2, title: "Something else" },
-      { number: 3, title: "Production hydration check failed" },
+      { number: 1, title: "Production hydration check failed", pull_request: {}, user: bot },
+      { number: 2, title: "Something else", user: bot },
+      { number: 3, title: "Production hydration check failed", user: bot },
     ]);
     await alert.runAlert({ github, context, failed: true, failures: ["a"], now });
     expect(issues.create).not.toHaveBeenCalled();
@@ -208,7 +214,7 @@ describe("runAlert", () => {
 
   it("comments then closes on recovery", async () => {
     const { github, issues } = fake([
-      { number: 3, title: "Production hydration check failed" },
+      { number: 3, title: "Production hydration check failed", user: bot },
     ]);
     await alert.runAlert({ github, context, failed: false, failures: [], now });
     expect(issues.createComment).toHaveBeenCalledWith({
@@ -223,6 +229,25 @@ describe("runAlert", () => {
       issue_number: 3,
       state: "closed",
     });
+  });
+
+  it("finds the alert past the first page of open issues", async () => {
+    const filler = Array.from({ length: 150 }, (_, i) => ({ number: 100 + i, title: `Issue ${i}`, user: bot }));
+    const { github, issues } = fake([...filler, { number: 7, title: "Production hydration check failed", user: bot }]);
+    await alert.runAlert({ github, context, failed: true, failures: ["a"], now });
+    expect(issues.create).not.toHaveBeenCalled();
+    expect(issues.createComment).toHaveBeenCalledWith(expect.objectContaining({ issue_number: 7 }));
+  });
+
+  it("ignores an issue with the alert title opened by someone else", async () => {
+    const { github, issues } = fake([
+      { number: 9, title: "Production hydration check failed", user: { login: "someone" } },
+    ]);
+    await alert.runAlert({ github, context, failed: false, failures: [], now });
+    expect(issues.createComment).not.toHaveBeenCalled();
+    expect(issues.update).not.toHaveBeenCalled();
+    await alert.runAlert({ github, context, failed: true, failures: ["a"], now });
+    expect(issues.create).toHaveBeenCalledTimes(1);
   });
 
   it("does nothing when green with no open issue", async () => {
