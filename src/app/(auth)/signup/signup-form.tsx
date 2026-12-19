@@ -12,7 +12,7 @@ import {
   isRateLimitedError,
   normalizeAuthErrorCode,
 } from "@/lib/auth-errors";
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
 import { PASSWORD_MIN_LENGTH, signupFormSchema } from "@/lib/schemas";
 import { Input } from "@/components/ui/input";
@@ -141,7 +141,7 @@ export function SignupForm({
   });
 
   // Subscribed so errors that already exist surface when a submit is attempted.
-  const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
+  const submissionAttempts = useSelector(form.store, (s) => s.submissionAttempts);
 
   if (refusal) return <InviteRefusal message={refusal} />;
 

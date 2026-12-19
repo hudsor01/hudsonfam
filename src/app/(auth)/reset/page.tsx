@@ -9,7 +9,7 @@ import {
 } from "@/lib/auth-errors";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useStore } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
 import { PASSWORD_MIN_LENGTH, resetFormSchema } from "@/lib/schemas";
 import { Input } from "@/components/ui/input";
@@ -63,7 +63,7 @@ function ResetForm() {
   });
 
   // Subscribed so errors that already exist surface when a submit is attempted.
-  const submissionAttempts = useStore(form.store, (s) => s.submissionAttempts);
+  const submissionAttempts = useSelector(form.store, (s) => s.submissionAttempts);
 
   useEffect(() => {
     if (mounted.current && expired) headingRef.current?.focus();
