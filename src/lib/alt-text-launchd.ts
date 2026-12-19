@@ -2,7 +2,10 @@
 // from code so the interval, label and paths cannot drift from the app config.
 // Pure string building: nothing here touches launchd. 49-23 installs the output
 // after `plutil -lint`. Only absolute paths are accepted and every value is
-// XML-escaped, so a path cannot inject plist keys.
+// XML-escaped, so a path cannot inject plist keys. launchd runs
+// `/bin/sh <workerDir>/scripts/alt-worker-run.sh <bun> <envFile>`: the wrapper
+// fast-forwards the clone to origin/main (Safe Chain install on a lockfile
+// change, fail closed) and then execs the worker. PATH keeps /usr/bin for git.
 
 import { ALT_WORKER_INTERVAL_MINUTES } from "@/lib/alt-text-config";
 
@@ -35,7 +38,12 @@ export function renderAltWorkerPlist(opts: AltWorkerPlistOptions): string {
     if (!p.startsWith("/")) throw new Error("ABSOLUTE_PATH_REQUIRED");
   }
   const path = `${dirOf(opts.bunPath)}:${SYSTEM_PATH}`;
-  const args = [opts.bunPath, `--env-file=${opts.envFile}`, "run", "scripts/alt-text-worker.ts"];
+  const args = [
+    "/bin/sh",
+    `${opts.workerDir}/scripts/alt-worker-run.sh`,
+    opts.bunPath,
+    opts.envFile,
+  ];
 
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,

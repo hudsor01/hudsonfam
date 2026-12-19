@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
 status: executing
-last_updated: "2026-12-18T21:52:55.930Z"
+last_updated: "2026-12-18T22:31:15.506Z"
 last_activity: 2026-12-18
 progress:
   total_phases: 9
   completed_phases: 8
   total_plans: 122
-  completed_plans: 118
+  completed_plans: 119
   percent: 89
 ---
 
@@ -25,7 +25,7 @@ See: `.planning/PROJECT.md` (updated 2026-12-06)
 ## Current Position
 
 Phase: 49 (Accessibility, Alt Text, Monitoring & Docs) — EXECUTING
-Plan: 20 of 23
+Plan: 21 of 23
 Status: Ready to execute
 Last activity: 2026-12-18
 
@@ -163,7 +163,7 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 
 - Public alt-text lag (D-16): worker-written suggestions reach public pages through the public cache life (`cacheLife("hours")`, about an hour). Reviewer actions (accept, edit, reject) invalidate immediately. The dashboard reads directly, so worker output shows there at once.
 - Scheduled workflows (audit.yml and hydration.yml) are disabled by GitHub after 60 days without repository activity in this public repo. Re-enable them from the Actions tab; any push keeps them alive.
-- Alt-text worker (runs on the owner's Mac, never on Vercel): clone `~/Developer/hudsonfam-worker` on `main`. After each merge that touches the worker, update with `git -C ~/Developer/hudsonfam-worker pull --ff-only` and then `bun install --frozen-lockfile` inside the clone (with a placeholder `DIRECT_DATABASE_URL` in the environment, since install runs prisma generate). Logs: `~/Library/Logs/hudsonfam-alt-worker/`. LaunchAgent label `com.thehudsonfam.alt-text-worker`; stop with `launchctl bootout gui/$(id -u)/com.thehudsonfam.alt-text-worker`. Render the plist with `bun run alt:plist -- --worker-dir ... --env-file ...` (the `--` separator is required).
+- Alt-text worker (runs on the owner's Mac, never on Vercel): clone `~/Developer/hudsonfam-worker` on `main`. The clone updates itself at the start of every run (`scripts/alt-worker-run.sh`): fast-forward only to `origin/main`, skipped when the tree is dirty, off `main` or offline; `bun install --frozen-lockfile` runs through Safe Chain (with a placeholder `DIRECT_DATABASE_URL`) only when `bun.lock` or `package.json` changed, and `prisma generate` when the schema changed. It fails closed: a missing Safe Chain or a failed install rolls back to the previous commit and the worker runs on the old code. Manual `git pull` is no longer needed. Logs: `~/Library/Logs/hudsonfam-alt-worker/`. LaunchAgent label `com.thehudsonfam.alt-text-worker`; stop with `launchctl bootout gui/$(id -u)/com.thehudsonfam.alt-text-worker`. Render the plist with `bun run alt:plist -- --worker-dir ... --env-file ...` (the `--` separator is required).
 - Bun auto-loads `.env.local` for every `bun run` script in the repo. Smoke runs that must not touch real data use `env -i PATH="$PATH" HOME="$HOME" bun --no-env-file ...`.
 - The 48-01 "unexplained suite failure" note is resolved (92d7873): a Neon cold start against Vitest's 5 s default; `neon-connection.test.ts` now has a 30 s `LIVE_DB_TIMEOUT_MS`.
 - Worker timing numbers (memory, latency) are added after the rollout plans (49-22, 49-23).
