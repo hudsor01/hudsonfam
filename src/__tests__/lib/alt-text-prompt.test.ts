@@ -21,7 +21,7 @@ describe("alt-text-config", () => {
     expect(ALT_WORKER_INTERVAL_MINUTES).toBe(15);
     expect(GENERIC_ALT).toBe("The Hudson Family photo");
     expect(ALT_TEXT_MAX).toBe(300);
-    expect(ALT_CAPTION_MAX).toBe(200);
+    expect(ALT_CAPTION_MAX).toBe(1000);
   });
 
   it("queuedStatus matches the UI-SPEC copy", () => {
@@ -51,7 +51,7 @@ describe("alt-text-config", () => {
     expect(ALT_COPY.filterQueued(0)).toBe("Queued (0)");
     expect(ALT_COPY.filterMissing(5)).toBe("No alt text (5)");
     expect(ALT_COPY.altTooLong).toBe("Alt text must be 300 characters or fewer");
-    expect(ALT_COPY.captionTooLong).toBe("Caption must be 200 characters or fewer");
+    expect(ALT_COPY.captionTooLong).toBe("Caption must be 1000 characters or fewer");
     expect(ALT_COPY.emptyReview).toEqual({
       heading: "Nothing to review.",
       body: "Every suggestion has been handled.",

@@ -4,7 +4,13 @@ import { AUTH_COPY } from "@/lib/auth-errors";
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
 
 // 255 because the upload form sends the file's base name as the photo title.
-export const TEXT_LIMITS = { title: 255, description: 2000, caption: 1000, banReason: 500 } as const;
+// caption is ALT_CAPTION_MAX: upload and alt-text review share one caption limit.
+export const TEXT_LIMITS = {
+  title: 255,
+  description: 2000,
+  caption: ALT_CAPTION_MAX,
+  banReason: 500,
+} as const;
 
 // ─── Collection ───────────────────────────────────────────────────────────────
 export const collectionFormSchema = z.object({

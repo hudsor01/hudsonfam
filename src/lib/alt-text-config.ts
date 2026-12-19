@@ -11,7 +11,12 @@ export const ALT_WORKER_INTERVAL_MINUTES = 15;
 export const GENERIC_ALT = "The Hudson Family photo";
 
 export const ALT_TEXT_MAX = 300;
-export const ALT_CAPTION_MAX = 200;
+/**
+ * Caption limit for every path that writes `Photo.caption` (upload and alt-text
+ * review). `TEXT_LIMITS.caption` in schemas.ts points here, so a caption accepted
+ * at upload never blocks a later alt-text review.
+ */
+export const ALT_CAPTION_MAX = 1000;
 
 const ARRIVES = `It arrives on the worker's next run, within about ${ALT_WORKER_INTERVAL_MINUTES} minutes, while the Mac is on.`;
 

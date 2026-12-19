@@ -113,7 +113,7 @@ describe('AltTextReview dialog', () => {
     expect(altField().value).toBe('A dog on a beach');
     expect(captionField().value).toBe('Beach day');
     expect(within(dialog).getByText('16/300')).toBeTruthy();
-    expect(within(dialog).getByText('9/200')).toBeTruthy();
+    expect(within(dialog).getByText('9/1000')).toBeTruthy();
     expect(within(dialog).getByText(ALT_COPY.captionHelper)).toBeTruthy();
 
     const labels = within(dialog)
