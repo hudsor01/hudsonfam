@@ -33,6 +33,28 @@ export type ChildHandle = {
   exited: Promise<number | null>;
 };
 
+/** The slice of a Node `ChildProcess` that `childHandle` uses. */
+export type SpawnedChild = {
+  kill(signal: "SIGTERM" | "SIGKILL"): unknown;
+  once(event: "exit" | "error", listener: (arg: unknown) => void): unknown;
+};
+
+/**
+ * Wraps a spawned child. `'error'` (EACCES, ENOEXEC, EMFILE) is handled and
+ * settles `exited` like an exit, because Node may not emit `'exit'` after it.
+ */
+export function childHandle(child: SpawnedChild): ChildHandle {
+  return {
+    kill: (signal) => {
+      child.kill(signal);
+    },
+    exited: new Promise((resolve) => {
+      child.once("exit", (code) => resolve(typeof code === "number" ? code : null));
+      child.once("error", () => resolve(null));
+    }),
+  };
+}
+
 export type ServerDeps = {
   spawn(cmd: string, args: string[], env: Record<string, string>): ChildHandle;
   probePort(host: string, port: number): Promise<boolean>;
@@ -78,7 +100,13 @@ export function vlmPythonPath(home: string): string {
 
 export async function startVisionServer(
   deps: ServerDeps,
-  opts: { python: string; home: string; path: string },
+  opts: {
+    python: string;
+    home: string;
+    path: string;
+    /** Called right after spawn, so a signal during model load can stop the child. */
+    onSpawned?: (stop: () => Promise<void>) => void;
+  },
 ): Promise<VisionServer> {
   if (await deps.probePort(ALT_VLM_HOST, ALT_VLM_PORT)) {
     deps.log("vlm port busy");
@@ -108,11 +136,14 @@ export async function startVisionServer(
       if (!hasExited) {
         deps.log("vlm stop escalated");
         child.kill("SIGKILL");
-        await exitedP;
+        // Bounded: a child whose exit is never reported must not hang the run.
+        await Promise.race([exitedP, deps.sleep(ALT_VLM_STOP_GRACE_MS)]);
+        if (!hasExited) deps.log("vlm exit not observed");
       }
     })();
     return stopping;
   };
+  opts.onSpawned?.(stop);
 
   const startedAt = deps.now();
   for (;;) {

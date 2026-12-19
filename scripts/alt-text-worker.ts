@@ -40,6 +40,7 @@ import {
 } from "../src/lib/alt-text-worker";
 import {
   AltServerError,
+  childHandle,
   startVisionServer,
   vlmPythonPath,
   type ServerDeps,
@@ -68,16 +69,12 @@ function buildServerDeps(): ServerDeps {
       // Model output only; never inherit the parent's stdio.
       const fd = openSync(`${tmpdir()}/hudsonfam-alt-vlm.log`, "a");
       try {
-        const child = spawn(cmd, args, {
-          stdio: ["ignore", fd, fd],
-          env: env as NodeJS.ProcessEnv,
-        });
-        return {
-          kill: (signal) => {
-            child.kill(signal);
-          },
-          exited: new Promise((resolve) => child.once("exit", (code) => resolve(code))),
-        };
+        return childHandle(
+          spawn(cmd, args, {
+            stdio: ["ignore", fd, fd],
+            env: env as NodeJS.ProcessEnv,
+          })
+        );
       } finally {
         closeSync(fd);
       }
@@ -105,6 +102,8 @@ async function main() {
 
   const home = homedir();
   const serverDeps = buildServerDeps();
+  // Set as soon as the child is spawned (not when it is ready), so a signal
+  // during the up-to-5-minute model load still stops the Python server.
   let activeStop: (() => Promise<void>) | null = null;
 
   const onSignal = (code: number) => () => {
@@ -142,8 +141,10 @@ async function main() {
         python: vlmPythonPath(home),
         home,
         path: "/usr/bin:/bin",
+        onSpawned: (stop) => {
+          activeStop = stop;
+        },
       });
-      activeStop = server.stop;
       return server;
     },
     fetch: globalThis.fetch,
