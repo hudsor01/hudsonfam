@@ -115,6 +115,11 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  /* Text-field boundary (WCAG 1.4.11 needs 3:1). --input (#eadfce) is 1.30:1 on
+     card, so form controls draw their edge in muted-foreground instead: 5.12:1
+     on card, 4.75:1 on background, 4.24:1 on muted. Alias only; no token value
+     changes (D-13). */
+  --color-input-border: var(--muted-foreground);
   --color-ring: var(--ring);
 
   /* Custom tokens (no shadcn equivalent) */
