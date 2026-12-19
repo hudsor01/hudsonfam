@@ -715,3 +715,11 @@ describe('UploadForm unmount mid-batch (WR-01)', () => {
     expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
   });
 });
+
+describe('UploadForm accessible names', () => {
+  it('labels the collection select and the file input', () => {
+    renderForm();
+    expect(screen.getByRole('combobox', { name: 'Collection (optional)' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Select Photos')).toHaveAttribute('type', 'file');
+  });
+});

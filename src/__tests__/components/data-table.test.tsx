@@ -153,3 +153,10 @@ describe('dataTableFeatures registry', () => {
     }
   });
 });
+
+describe('DataTable filter accessible name', () => {
+  it('names the filter input', () => {
+    renderTable();
+    expect(screen.getByRole('textbox', { name: 'Filter members' })).toBeInTheDocument();
+  });
+});

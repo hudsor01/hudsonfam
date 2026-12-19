@@ -7,6 +7,7 @@ import { Check, CircleAlert, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -314,15 +315,15 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
     <div className="max-w-2xl space-y-5">
       {/* Collection selector */}
       <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-muted-foreground">
+        <Label htmlFor="upload-collection" className="block text-sm font-medium text-muted-foreground">
           Collection (optional)
-        </label>
+        </Label>
         <Select
           value={selectedCollection}
           onValueChange={setSelectedCollection}
           disabled={busy}
         >
-          <SelectTrigger>
+          <SelectTrigger id="upload-collection">
             <SelectValue placeholder="— None —" />
           </SelectTrigger>
           <SelectContent>
@@ -338,10 +339,11 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
 
       {/* File input */}
       <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-muted-foreground">
+        <Label htmlFor="upload-files" className="block text-sm font-medium text-muted-foreground">
           Select Photos
-        </label>
+        </Label>
         <input
+          id="upload-files"
           ref={fileInputRef}
           type="file"
           multiple

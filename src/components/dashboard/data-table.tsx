@@ -30,6 +30,8 @@ interface DataTableProps<TData extends RowData> {
   data: TData[];
   filterColumn?: string;
   filterPlaceholder?: string;
+  /** Accessible name of the filter input; defaults to the placeholder without its ellipsis. */
+  filterLabel?: string;
   pageSize?: number;
 }
 
@@ -38,6 +40,7 @@ export function DataTable<TData extends RowData>({
   data,
   filterColumn,
   filterPlaceholder = "Filter...",
+  filterLabel,
   pageSize = 10,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -68,6 +71,7 @@ export function DataTable<TData extends RowData>({
         <div className="flex items-center">
           <Input
             placeholder={filterPlaceholder}
+            aria-label={filterLabel ?? filterPlaceholder.replace(/(\.\.\.|…)$/, "").trim()}
             value={
               (table.getColumn(filterColumn)?.getFilterValue() as string) ?? ""
             }
