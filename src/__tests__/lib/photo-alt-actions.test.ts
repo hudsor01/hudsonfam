@@ -136,12 +136,35 @@ describe('retryAltText', () => {
     expect(await retryAltText('p1')).toEqual({ ok: true });
     for (const [arg] of prismaMock.photo.updateMany.mock.calls) {
       expect(arg).toEqual({
-        where: { id: 'p1', deletedAt: null },
-        data: { altRequestedAt: expect.any(Date), altReviewedAt: null },
+        where: { id: 'p1', deletedAt: null, altReviewedAt: null },
+        data: { altRequestedAt: expect.any(Date) },
       });
+      expect(Object.keys(arg.data)).not.toContain('altReviewedAt');
       expect(Object.keys(arg.data)).not.toContain('altText');
       expect(Object.keys(arg.data)).not.toContain('caption');
     }
+  });
+
+  it('refuses to re-queue a reviewed photo, so reviewed alt text stays (IN-B02)', async () => {
+    prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.photo.findUnique.mockResolvedValue({
+      deletedAt: null,
+      altReviewedAt: new Date('2026-12-01T00:00:00Z'),
+    } as never);
+    expect(await retryAltText('p1')).toEqual({ ok: false, error: 'INVALID_INPUT' });
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+    expect(mockUpdateTag).not.toHaveBeenCalled();
+  });
+
+  it('returns NOT_FOUND when the guarded write matched nothing and the photo is gone', async () => {
+    prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.photo.findUnique.mockResolvedValue(null);
+    expect(await retryAltText('p1')).toEqual({ ok: false, error: 'NOT_FOUND' });
+    prismaMock.photo.findUnique.mockResolvedValue({
+      deletedAt: new Date('2026-12-01T00:00:00Z'),
+      altReviewedAt: new Date('2026-12-01T00:00:00Z'),
+    } as never);
+    expect(await retryAltText('p1')).toEqual({ ok: false, error: 'NOT_FOUND' });
   });
 
   it('revalidates only the dashboard, never the public tag', async () => {
