@@ -90,6 +90,22 @@ describe('Lightbox dialog', () => {
     expect(within(dialog).getByRole('status').textContent).toBe('2 of 3');
   });
 
+  it('closes on a backdrop click and returns focus to the opener (IN-B07)', async () => {
+    const { opener, dialog } = await openSecond();
+    fireEvent.click(dialog);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it('stays open when the image, counter or a control is clicked', async () => {
+    const { dialog } = await openSecond();
+    fireEvent.click(within(dialog).getByAltText('Two kids at the lake'));
+    fireEvent.click(within(dialog).getByRole('status'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next photo' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(within(dialog).getByRole('status').textContent).toBe('3 of 3');
+  });
+
   it('closes on Escape and returns focus to the opening thumbnail', async () => {
     const { opener } = await openSecond();
     press('Escape');
