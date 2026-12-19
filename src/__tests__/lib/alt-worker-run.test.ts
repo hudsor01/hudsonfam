@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
@@ -128,11 +129,12 @@ describe("alt-worker-run.sh", () => {
     }
   });
 
-  it("runs the worker without installing when up to date", () => {
+  it("runs the worker without installing or logging when up to date", () => {
     const r = run();
     expect(r.status).toBe(0);
     expect(installLines(r.lines)).toEqual([]);
     expect(r.lines).toEqual([WORKER_LINE()]);
+    expect(r.out).toBe("");
   });
 
   it("fast-forwards and installs through Safe Chain on a bun.lock change", () => {
@@ -187,6 +189,34 @@ describe("alt-worker-run.sh", () => {
     const r = run();
     expect(git(clone, "rev-parse", "HEAD")).toBe(old);
     expect(r.lines).toEqual([WORKER_LINE()]);
+  });
+
+  it("gives up on a stalled fetch and still runs the worker", async () => {
+    // Accepts connections and never answers: a half-open or captive-portal fetch.
+    const sockets: net.Socket[] = [];
+    const server = net.createServer((s) => sockets.push(s));
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as net.AddressInfo;
+    try {
+      const old = git(clone, "rev-parse", "HEAD");
+      git(clone, "remote", "set-url", "origin", `http://127.0.0.1:${port}/origin.git`);
+      const startedAt = Date.now();
+      const r = run({ ALT_FETCH_STALL_SECONDS: "1" });
+      expect(Date.now() - startedAt).toBeLessThan(10_000);
+      expect(r.status).toBe(0);
+      expect(git(clone, "rev-parse", "HEAD")).toBe(old);
+      expect(r.out).toContain("fetch failed, update skipped");
+      expect(r.lines).toEqual([WORKER_LINE()]);
+    } finally {
+      for (const s of sockets) s.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }, 20_000);
+
+  it("bounds the fetch by default", () => {
+    const src = fs.readFileSync(SCRIPT_SRC, "utf8");
+    expect(src).toContain('FETCH_STALL_SECONDS="${ALT_FETCH_STALL_SECONDS:-30}"');
+    expect(src).toMatch(/git -c http\.lowSpeedLimit=1000 -c "http\.lowSpeedTime=\$FETCH_STALL_SECONDS" fetch/);
   });
 
   it("rolls back when Safe Chain is missing", () => {
