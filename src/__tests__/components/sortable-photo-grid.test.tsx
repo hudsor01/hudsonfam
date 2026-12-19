@@ -17,8 +17,8 @@ import { SortablePhotoGrid } from '@/components/dashboard/sortable-photo-grid';
 import { PERMISSION_DENIED_MESSAGE, ACTION_FALLBACK_MESSAGE } from '@/lib/action-result';
 
 const items = [
-  { photoId: 'p1', caption: 'First', layout: 'auto' },
-  { photoId: 'p2', caption: 'Second', layout: 'wide' },
+  { photoId: 'p1', caption: 'First', altText: null, layout: 'auto' },
+  { photoId: 'p2', caption: 'Second', altText: null, layout: 'wide' },
 ];
 
 beforeEach(() => {
@@ -27,6 +27,27 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe('SortablePhotoGrid thumbnail alt (IN-B04)', () => {
+  it('uses the alt text first, then the caption, and never an empty alt', () => {
+    render(
+      <SortablePhotoGrid
+        collectionId="c1"
+        items={[
+          { photoId: 'p1', caption: 'Rex', altText: 'A dog on a porch', layout: 'auto' },
+          { photoId: 'p2', caption: 'Lake day', altText: '', layout: 'auto' },
+          { photoId: 'p3', caption: '', altText: null, layout: 'auto' },
+        ]}
+        readOnly
+      />,
+    );
+    expect(screen.getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual([
+      'A dog on a porch',
+      'Lake day',
+      'Photo',
+    ]);
+  });
 });
 
 describe('SortablePhotoGrid readOnly', () => {
@@ -94,9 +115,9 @@ describe('SortablePhotoGrid editable', () => {
 
 describe('SortablePhotoGrid server re-sync (DATA-01, UI-SPEC Surface 4)', () => {
   const three = [
-    { photoId: 'p1', caption: 'First', layout: 'auto' },
-    { photoId: 'p2', caption: 'Second', layout: 'wide' },
-    { photoId: 'p3', caption: 'Third', layout: 'tall' },
+    { photoId: 'p1', caption: 'First', altText: null, layout: 'auto' },
+    { photoId: 'p2', caption: 'Second', altText: null, layout: 'wide' },
+    { photoId: 'p3', caption: 'Third', altText: null, layout: 'tall' },
   ];
   const altOrder = () => screen.getAllByRole('img').map((img) => img.getAttribute('alt'));
   const handleFor = (alt: string) =>

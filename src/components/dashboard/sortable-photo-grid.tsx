@@ -29,8 +29,16 @@ import { actionErrorMessage, ACTION_FALLBACK_MESSAGE } from "@/lib/action-result
 type PhotoItem = {
   photoId: string;
   caption: string | null;
+  /** The photo's reviewed or suggested alt text (IN-B04). */
+  altText: string | null;
   layout: string;
 };
+
+// IN-B04: alt text first, then the caption; `||` so an empty string never
+// marks a thumbnail decorative.
+function thumbAlt(item: Pick<PhotoItem, "altText" | "caption"> | undefined): string {
+  return item?.altText || item?.caption || "Photo";
+}
 
 interface SortablePhotoGridProps {
   collectionId: string;
@@ -53,7 +61,7 @@ export function SortablePhotoGrid({
   // remount, so keyboard focus on a drag handle and an open layout Select
   // survive. A new array with the same content keeps any optimistic order.
   const serverKey = initialItems
-    .map((i) => `${i.photoId}:${i.layout}:${i.caption ?? ""}`)
+    .map((i) => `${i.photoId}:${i.layout}:${i.caption ?? ""}:${i.altText ?? ""}`)
     .join("|");
   const [prevKey, setPrevKey] = useState(serverKey);
   if (serverKey !== prevKey) {
@@ -134,7 +142,7 @@ export function SortablePhotoGrid({
             <div className="aspect-square w-full overflow-hidden">
               <Image
                 src={`/api/images/${item.photoId}?size=thumbnail`}
-                alt={item.caption ?? "Photo"}
+                alt={thumbAlt(item)}
                 width={400}
                 height={400}
                 className="h-full w-full object-cover"
@@ -182,7 +190,7 @@ export function SortablePhotoGrid({
             <div className="aspect-square w-full overflow-hidden">
               <Image
                 src={`/api/images/${item.photoId}?size=thumbnail`}
-                alt={item.caption ?? "Photo"}
+                alt={thumbAlt(item)}
                 width={400}
                 height={400}
                 className="h-full w-full object-cover"
@@ -221,7 +229,7 @@ export function SortablePhotoGrid({
               <div className="aspect-square w-full overflow-hidden">
                 <Image
                   src={`/api/images/${String(value)}?size=thumbnail`}
-                  alt={item?.caption ?? "Photo"}
+                  alt={thumbAlt(item)}
                   width={400}
                   height={400}
                   className="h-full w-full object-cover"

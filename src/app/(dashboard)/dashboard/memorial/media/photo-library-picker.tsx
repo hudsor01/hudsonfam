@@ -10,6 +10,7 @@ type LibraryPhoto = {
   id: string;
   title: string | null;
   caption: string | null;
+  altText: string | null;
 };
 
 interface PhotoLibraryPickerProps {
@@ -68,7 +69,10 @@ export function PhotoLibraryPicker({
           <div className="aspect-square">
             <Image
               src={`/api/images/${photo.id}?size=thumbnail`}
-              alt={photo.caption ?? photo.title ?? "Photo"}
+              // IN-B04: the photo's alt text first; `||` so an empty string
+              // never marks the thumbnail decorative. The title (an upload
+              // file name) is not an alt.
+              alt={photo.altText || photo.caption || "Photo"}
               width={400}
               height={400}
               className="w-full h-full object-cover"
