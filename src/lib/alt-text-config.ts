@@ -27,9 +27,13 @@ export const ALT_COPY = {
   reviewBadgeLabel: (name: string) => `Review alt text for ${name}`,
   queuedBadgeLabel: (name: string) => `Queued: add alt text for ${name}`,
   missingBadgeLabel: (name: string) => `Add alt text for ${name}`,
+  // WR-B07: reviewed alt text stays correctable from the card.
+  editAlt: "Edit alt text",
+  editAltLabel: (name: string) => `Edit alt text for ${name}`,
 
   titleReview: "Review alt text",
   titleAdd: "Add alt text",
+  titleEdit: "Edit alt text",
   description:
     "Alt text is read aloud to people who can't see the photo. Describe what's visible. Add names only if you want them there.",
   altLabel: "Alt text",

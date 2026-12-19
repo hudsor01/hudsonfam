@@ -38,6 +38,9 @@ const BADGE_REVIEW = "bg-secondary text-secondary-foreground border border-borde
 const BADGE_QUEUED = "bg-card text-muted-foreground border border-dashed border-border";
 // Same recipe as the destructive variant in src/components/ui/badge.tsx.
 const BADGE_MISSING = "bg-destructive/10 text-destructive border border-destructive/25";
+// WR-B07: low-emphasis text control for reviewed photos (not a badge, not accent).
+const EDIT_TRIGGER =
+  "inline-flex h-6 items-center px-1 -mx-1 rounded text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function AltTextReview({ photoId, photoName, review }: AltTextReviewProps) {
   const [open, setOpen] = useState(false);
@@ -45,10 +48,16 @@ export function AltTextReview({ photoId, photoName, review }: AltTextReviewProps
   const [saved, setSaved] = useState(false);
   const badgeRef = useRef<HTMLButtonElement>(null);
 
-  if (review.state === "reviewed") return null;
+  const reviewed = review.state === "reviewed";
 
-  const badge =
-    review.state === "review"
+  const badge = reviewed
+    ? {
+        label: ALT_COPY.editAltLabel(photoName),
+        text: ALT_COPY.editAlt,
+        cls: EDIT_TRIGGER,
+        icon: null,
+      }
+    : review.state === "review"
       ? {
           label: ALT_COPY.reviewBadgeLabel(photoName),
           text: ALT_COPY.reviewBadge,
@@ -81,12 +90,12 @@ export function AltTextReview({ photoId, photoName, review }: AltTextReviewProps
 
   return (
     <>
-      {!saved && (
+      {(reviewed || !saved) && (
         <button
           ref={badgeRef}
           type="button"
           aria-label={badge.label}
-          className={cn(BADGE_BASE, badge.cls)}
+          className={reviewed ? badge.cls : cn(BADGE_BASE, badge.cls)}
           onClick={() => setOpen(true)}
         >
           {badge.icon}
@@ -222,13 +231,21 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
     }
   }
 
-  const showQueued = review.requested || queued;
-  const showFailure = review.lastAttemptFailed && !queued;
+  // Editing reviewed text (WR-B07): no suggestion to reject and no Try again
+  // (retryAltText refuses reviewed photos, IN-B02), so only Cancel and Save.
+  const editing = review.state === "reviewed";
+  const showQueued = !editing && (review.requested || queued);
+  const showFailure = !editing && review.lastAttemptFailed && !queued;
+  const title = editing
+    ? ALT_COPY.titleEdit
+    : review.state === "review"
+      ? ALT_COPY.titleReview
+      : ALT_COPY.titleAdd;
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-4" noValidate>
       <DialogHeader>
-        <DialogTitle>{review.state === "review" ? ALT_COPY.titleReview : ALT_COPY.titleAdd}</DialogTitle>
+        <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{ALT_COPY.description}</DialogDescription>
       </DialogHeader>
 
@@ -352,25 +369,33 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
           const pending = isSubmitting || retrying;
           return (
             <DialogFooter className="gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={pending} onClick={handleReject}>
-                {ALT_COPY.reject}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="gap-2"
-                disabled={pending}
-                onClick={handleRetry}
-              >
-                <RotateCcw className="size-4" aria-hidden="true" />
-                {retrying ? ALT_COPY.queuing : ALT_COPY.tryAgain}
-              </Button>
+              {!editing && (
+                <>
+                  <Button type="button" variant="outline" size="sm" disabled={pending} onClick={handleReject}>
+                    {ALT_COPY.reject}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="gap-2"
+                    disabled={pending}
+                    onClick={handleRetry}
+                  >
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    {retrying ? ALT_COPY.queuing : ALT_COPY.tryAgain}
+                  </Button>
+                </>
+              )}
               <Button type="button" variant="ghost" size="sm" onClick={onClose}>
                 {ALT_COPY.cancel}
               </Button>
               <Button type="submit" size="sm" disabled={pending}>
-                {isSubmitting ? ALT_COPY.saving : edited ? ALT_COPY.saveChanges : ALT_COPY.accept}
+                {isSubmitting
+                  ? ALT_COPY.saving
+                  : edited || editing
+                    ? ALT_COPY.saveChanges
+                    : ALT_COPY.accept}
               </Button>
             </DialogFooter>
           );

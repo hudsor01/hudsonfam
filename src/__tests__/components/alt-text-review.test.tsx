@@ -91,11 +91,59 @@ describe('AltTextReview badge', () => {
     expect(badge.className).toContain('bg-destructive/10');
   });
 
-  it('renders nothing for a reviewed photo', () => {
-    const { container } = render(
-      <AltTextReview photoId="p1" photoName="Beach day" review={review({ state: 'reviewed' })} />,
+  it('renders a low-emphasis Edit alt text control for a reviewed photo (WR-B07)', () => {
+    renderReview({ state: 'reviewed', captionSuggestion: null });
+    const edit = screen.getByRole('button', { name: ALT_COPY.editAltLabel('Beach day') });
+    expect(edit.textContent).toBe(ALT_COPY.editAlt);
+    expect(edit.className).toContain('text-muted-foreground');
+    expect(edit.className).toContain('h-6');
+    expect(edit.className).not.toContain('bg-secondary');
+    expect(edit.className).not.toContain('text-destructive');
+    expect(screen.queryByRole('button', { name: ALT_COPY.reviewBadgeLabel('Beach day') })).toBeNull();
+  });
+});
+
+describe('editing reviewed alt text (WR-B07)', () => {
+  const reviewedPhoto = {
+    state: 'reviewed' as const,
+    altText: 'A brown dog asleep on a porch',
+    caption: 'Rex on a Sunday',
+    captionSuggestion: null,
+    lastAttemptFailed: true,
+  };
+
+  it('opens the same dialog prefilled with the reviewed values, without Reject or Try again', async () => {
+    renderReview(reviewedPhoto);
+    const dialog = await openDialog(ALT_COPY.editAltLabel('Beach day'));
+    expect(within(dialog).getByRole('heading', { name: ALT_COPY.titleEdit })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(altField()));
+    expect(altField().value).toBe('A brown dog asleep on a porch');
+    expect(captionField().value).toBe('Rex on a Sunday');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).getByRole('status').textContent).toBe('');
+    const labels = within(dialog)
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+      .filter((t) => t !== 'Close');
+    expect(labels).toEqual([ALT_COPY.cancel, ALT_COPY.saveChanges]);
+  });
+
+  it('saves the corrected text and returns focus to the Edit control', async () => {
+    renderReview(reviewedPhoto);
+    const name = ALT_COPY.editAltLabel('Beach day');
+    await openDialog(name);
+    fireEvent.change(altField(), { target: { value: 'A brown dog asleep on a red porch' } });
+    fireEvent.click(screen.getByRole('button', { name: ALT_COPY.saveChanges }));
+    await waitFor(() =>
+      expect(altActions.reviewAltText).toHaveBeenCalledWith({
+        photoId: 'p1',
+        altText: 'A brown dog asleep on a red porch',
+        caption: 'Rex on a Sunday',
+      }),
     );
-    expect(container.innerHTML).toBe('');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name })));
+    expect(altActions.retryAltText).not.toHaveBeenCalled();
   });
 });
 
