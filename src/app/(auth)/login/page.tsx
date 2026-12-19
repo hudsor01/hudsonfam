@@ -200,7 +200,8 @@ function LoginForm() {
             );
           }}
         </form.Field>
-        {error && <p className="text-destructive text-xs">{error}</p>}
+        {/* role="alert" (AuthAlert) so the failure is announced; focus stays on submit. */}
+        {error && <AuthAlert message={error} />}
         <form.Subscribe selector={(s) => [s.canSubmit, s.isSubmitting] as const}>
           {([, isSubmitting]) => (
             <button type="submit" disabled={isSubmitting} className="w-full bg-primary text-primary-foreground rounded-lg py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50">

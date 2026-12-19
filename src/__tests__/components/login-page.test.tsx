@@ -126,7 +126,8 @@ describe('LoginPage', () => {
     render(<LoginPage />);
     fill('a@example.com', 'secret');
     submit();
-    expect(await screen.findByText('Sign in failed')).toBeInTheDocument();
+    // WR-C02: announced through the shared alert, not a bare paragraph.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign in failed');
   });
 
   it('server INVALID_EMAIL is a field error on Email, not "Sign in failed" (WR-C01)', async () => {

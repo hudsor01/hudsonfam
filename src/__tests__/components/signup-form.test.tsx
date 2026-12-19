@@ -132,7 +132,8 @@ describe('SignupForm', () => {
     const { container } = render(<SignupForm {...props} />);
     fill('Jane Hudson', 'password123');
     submit();
-    expect(await screen.findByText('Sign up failed')).toBeInTheDocument();
+    // WR-C02: announced through the shared alert, not a bare paragraph.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign up failed');
     expect(container.textContent).not.toContain(RAW);
   });
 
