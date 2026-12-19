@@ -217,9 +217,11 @@ describe('altTextReviewSchema (QUAL-09)', () => {
     expect(altTextReviewSchema.safeParse({ ...ok, photoId: '' }).success).toBe(false);
   });
 
-  it('the form schema has no photoId and keeps the caption as typed', () => {
+  it('the form schema has no photoId, trims the caption and keeps an empty one as ""', () => {
     const r = altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: '' });
     expect(r.success).toBe(true);
     if (r.success) expect(r.data.caption).toBe('');
+    const t = altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: '  Rex  ' });
+    expect(t.success && t.data.caption).toBe('Rex');
   });
 });

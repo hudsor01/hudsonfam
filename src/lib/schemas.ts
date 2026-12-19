@@ -32,7 +32,7 @@ const altTextField = z
   .max(ALT_TEXT_MAX, ALT_COPY.altTooLong);
 const altCaptionField = z.string().trim().max(ALT_CAPTION_MAX, ALT_COPY.captionTooLong);
 
-/** Dialog form: no photo id, caption kept as typed. */
+/** Dialog form: no photo id; caption trimmed but not mapped to null (empty stays ""). */
 export const altTextReviewFormSchema = z.object({
   altText: altTextField,
   caption: altCaptionField,
