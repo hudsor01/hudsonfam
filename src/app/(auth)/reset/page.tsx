@@ -11,7 +11,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useStore } from "@tanstack/react-form";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
-import { resetFormSchema } from "@/lib/schemas";
+import { PASSWORD_MIN_LENGTH, resetFormSchema } from "@/lib/schemas";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthAlert } from "../auth-alert";
@@ -111,16 +111,21 @@ function ResetForm() {
                   placeholder="New password"
                   autoComplete="new-password"
                   required
-                  minLength={8}
+                  minLength={PASSWORD_MIN_LENGTH}
                   value={field.state.value}
                   onChange={(e) => {
                     setServerPasswordError(undefined);
                     field.handleChange(e.target.value);
                   }}
                   onBlur={field.handleBlur}
+                  aria-describedby={error ? undefined : "reset-password-hint"}
                   error={error}
                 />
-                {!error && <p className="text-xs text-text-dim">At least 8 characters.</p>}
+                {!error && (
+                  <p id="reset-password-hint" className="text-xs text-muted-foreground">
+                    At least {PASSWORD_MIN_LENGTH} characters.
+                  </p>
+                )}
               </div>
             );
           }}

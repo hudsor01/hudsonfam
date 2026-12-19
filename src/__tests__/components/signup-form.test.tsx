@@ -71,6 +71,21 @@ describe('SignupForm', () => {
     expect(authMocks.signUpEmail).not.toHaveBeenCalled();
   });
 
+  it('states the password rule up front and ties it to the input (WR-C07)', async () => {
+    render(<SignupForm {...props} />);
+    const password = screen.getByLabelText('Password');
+    const hint = screen.getByText('At least 8 characters.');
+    expect(hint).toHaveAttribute('id', 'signup-password-hint');
+    expect(hint).toHaveClass('text-muted-foreground');
+    expect(password).toHaveAttribute('aria-describedby', 'signup-password-hint');
+
+    fill('Jane Hudson', 'short');
+    submit();
+    const msg = await screen.findByText(AUTH_COPY.passwordTooShort);
+    expect(password).toHaveAttribute('aria-describedby', msg.id);
+    expect(screen.queryByText('At least 8 characters.')).toBeNull();
+  });
+
   it('a short password shows only the too-short error', async () => {
     render(<SignupForm {...props} />);
     fill('Jane Hudson', 'short');

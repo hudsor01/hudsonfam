@@ -14,7 +14,7 @@ import {
 } from "@/lib/auth-errors";
 import { useStore } from "@tanstack/react-form";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
-import { signupFormSchema } from "@/lib/schemas";
+import { PASSWORD_MIN_LENGTH, signupFormSchema } from "@/lib/schemas";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthAlert } from "../auth-alert";
@@ -211,6 +211,7 @@ export function SignupForm({
               field.state.meta.errors.length > 0 &&
               (field.state.meta.isBlurred || submissionAttempts > 0);
             const clientError = showError ? fieldErrorMessage(field.state.meta.errors) : undefined;
+            const passwordError = clientError ?? serverPasswordError;
             return (
               <div className="space-y-2">
                 <Label htmlFor="signup-password">Password</Label>
@@ -228,8 +229,14 @@ export function SignupForm({
                     field.handleChange(e.target.value);
                   }}
                   onBlur={field.handleBlur}
-                  error={clientError ?? serverPasswordError}
+                  aria-describedby={passwordError ? undefined : "signup-password-hint"}
+                  error={passwordError}
                 />
+                {!passwordError && (
+                  <p id="signup-password-hint" className="text-xs text-muted-foreground">
+                    At least {PASSWORD_MIN_LENGTH} characters.
+                  </p>
+                )}
               </div>
             );
           }}
