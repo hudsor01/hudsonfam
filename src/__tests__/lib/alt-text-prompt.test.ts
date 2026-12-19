@@ -12,6 +12,8 @@ import {
   ALT_TEXT_USER_TEXT,
   ALT_TEXT_RETRY_NUDGE,
   ALT_RESPONSE_JSON_SCHEMA,
+  ALT_REPLY_MAX,
+  CAPTION_REPLY_MAX,
   buildChatRequest,
   parseModelContent,
 } from "@/lib/alt-text-prompt";
@@ -177,6 +179,13 @@ describe("parseModelContent", () => {
 
   it("returns null for an empty alt after trimming", () => {
     expect(parseModelContent('{"alt":"   ","caption":"c"}')).toBeNull();
+  });
+
+  it("caps replies at or under the review form limits", () => {
+    expect(ALT_REPLY_MAX).toBe(250);
+    expect(CAPTION_REPLY_MAX).toBe(200);
+    expect(ALT_REPLY_MAX).toBeLessThanOrEqual(ALT_TEXT_MAX);
+    expect(CAPTION_REPLY_MAX).toBeLessThanOrEqual(ALT_CAPTION_MAX);
   });
 
   it("returns null when alt exceeds 250 or caption exceeds 200", () => {
