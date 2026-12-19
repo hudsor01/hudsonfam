@@ -27,6 +27,8 @@ import { Label } from "@/components/ui/label";
 
 interface MemberActionsProps {
   userId: string;
+  /** Name (or email) for per-row accessible names on the role select and Ban/Unban. */
+  userName: string;
   currentRole: string;
   isBanned: boolean;
   isSelf: boolean;
@@ -35,7 +37,7 @@ interface MemberActionsProps {
 
 // D-19: expected failures arrive as result codes mapped to UI-SPEC copy;
 // thrown errors show fixed fallbacks (production redacts their messages).
-export function MemberActions({ userId, currentRole, isBanned, isSelf }: MemberActionsProps) {
+export function MemberActions({ userId, userName, currentRole, isBanned, isSelf }: MemberActionsProps) {
   const [loading, setLoading] = useState(false);
   const [banReason, setBanReason] = useState("");
 
@@ -100,7 +102,7 @@ export function MemberActions({ userId, currentRole, isBanned, isSelf }: MemberA
         onValueChange={handleRoleChange}
         disabled={loading}
       >
-        <SelectTrigger className="w-[100px] h-7 text-xs">
+        <SelectTrigger aria-label={`Role for ${userName}`} className="w-[100px] h-7 text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -111,6 +113,7 @@ export function MemberActions({ userId, currentRole, isBanned, isSelf }: MemberA
 
       {isBanned ? (
         <button
+          aria-label={`Unban ${userName}`}
           onClick={handleUnban}
           disabled={loading}
           className="text-xs text-success hover:text-success/80 transition-colors disabled:opacity-50"
@@ -121,6 +124,7 @@ export function MemberActions({ userId, currentRole, isBanned, isSelf }: MemberA
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <button
+              aria-label={`Ban ${userName}`}
               disabled={loading}
               className="text-xs text-destructive hover:text-destructive/80 transition-colors disabled:opacity-50"
             >

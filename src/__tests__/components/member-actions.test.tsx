@@ -24,7 +24,11 @@ vi.mock('@/components/ui/select', () => {
     Select: ({ children, onValueChange }: { children: ReactNode; onValueChange: (v: string) => void }) => (
       <Ctx.Provider value={onValueChange}>{children}</Ctx.Provider>
     ),
-    SelectTrigger: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    SelectTrigger: ({ children, 'aria-label': label }: { children: ReactNode; 'aria-label'?: string }) => (
+      <div role="combobox" aria-controls="roles" aria-expanded={false} aria-label={label}>
+        {children}
+      </div>
+    ),
     SelectValue: () => null,
     SelectContent: ({ children }: { children: ReactNode }) => <div role="listbox">{children}</div>,
     SelectItem: function SelectItem({ value, children }: { value: string; children: ReactNode }) {
@@ -44,12 +48,19 @@ import { ACTION_FALLBACK_MESSAGE } from '@/lib/action-result';
 
 function renderMember(props: Partial<React.ComponentProps<typeof MemberActions>> = {}) {
   return render(
-    <MemberActions userId="target-1" currentRole="member" isBanned={false} isSelf={false} {...props} />
+    <MemberActions
+      userId="target-1"
+      userName="Jane Hudson"
+      currentRole="member"
+      isBanned={false}
+      isSelf={false}
+      {...props}
+    />
   );
 }
 
 async function confirmBan() {
-  fireEvent.click(screen.getByRole('button', { name: 'Ban' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ban Jane Hudson' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Ban User' }));
 }
 
@@ -76,12 +87,23 @@ describe('MemberActions', () => {
     renderMember();
     const values = screen.getAllByRole('option').map((o) => o.getAttribute('data-value'));
     expect(values).toEqual(['member', 'admin']);
-    expect(screen.getByRole('button', { name: 'Ban' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ban Jane Hudson' })).toBeInTheDocument();
+  });
+
+  it('names the role select and Ban/Unban after the member (WR-C05)', () => {
+    renderMember();
+    expect(screen.getByRole('combobox', { name: 'Role for Jane Hudson' })).toBeInTheDocument();
+    const ban = screen.getByRole('button', { name: 'Ban Jane Hudson' });
+    expect(ban).toHaveTextContent('Ban');
+    cleanup();
+    renderMember({ isBanned: true, userName: 'kid@example.com' });
+    expect(screen.getByRole('combobox', { name: 'Role for kid@example.com' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unban kid@example.com' })).toHaveTextContent('Unban');
   });
 
   it('tells the owner the user will be signed out immediately', async () => {
     renderMember();
-    fireEvent.click(screen.getByRole('button', { name: 'Ban' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ban Jane Hudson' }));
     expect(await screen.findByText(/They will be signed out immediately\./)).toBeInTheDocument();
   });
 
@@ -128,7 +150,7 @@ describe('MemberActions', () => {
   it('uses the unban fallback for an unknown code', async () => {
     actions.unbanUser.mockResolvedValue({ ok: false, error: 'SOMETHING_ELSE' });
     renderMember({ isBanned: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Unban' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unban Jane Hudson' }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(ACTION_FALLBACK_MESSAGE));
     expect(toast.success).not.toHaveBeenCalled();
@@ -142,7 +164,7 @@ describe('MemberActions ban reason', () => {
 
   it('labels the ban reason input', async () => {
     renderMember();
-    fireEvent.click(screen.getByRole('button', { name: 'Ban' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ban Jane Hudson' }));
     const input = await screen.findByLabelText('Reason (optional)');
     expect(input).toHaveAttribute('id', 'ban-reason');
     expect(input).toHaveAttribute('placeholder', 'Why is this user being banned?');

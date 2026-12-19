@@ -141,6 +141,7 @@ export const memberColumns: ColumnDef<DataTableFeatures, MemberRow>[] = [
       <div className="flex justify-end">
         <MemberActions
           userId={row.original.id}
+          userName={row.original.name?.trim() || row.original.email}
           currentRole={row.original.role}
           isBanned={row.original.banned}
           isSelf={row.original.isSelf}
