@@ -27,6 +27,11 @@ async function openSecond() {
 }
 
 describe('Lightbox dialog', () => {
+  it('renders no dialog until a thumbnail is activated', () => {
+    render(<AlbumPhotoGrid photos={photos} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('opens as a named dialog with description, status counter and focus on Close', async () => {
     const { dialog } = await openSecond();
 

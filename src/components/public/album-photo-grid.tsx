@@ -12,7 +12,10 @@ interface AlbumPhotoGridProps {
 }
 
 export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  // WR-B04: open and index are separate, so closing keeps the current photo
+  // in the dialog for its exit animation instead of flashing photo 1.
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   // One dialog serves every thumbnail, so remember the opener and hand focus
   // back to it on close (UI-SPEC Surface 3).
   const openerRef = useRef<HTMLButtonElement | null>(null);
@@ -28,6 +31,7 @@ export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
             onClick={(e) => {
               openerRef.current = e.currentTarget;
               setLightboxIndex(index);
+              setLightboxOpen(true);
             }}
             className="perspective-midrange max-sm:snap-center max-sm:shrink-0 max-sm:w-[80vw] group relative aspect-square overflow-hidden rounded-lg bg-background border border-border hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
           >
@@ -46,12 +50,10 @@ export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
 
       <Lightbox
         photos={photos}
-        index={lightboxIndex ?? 0}
+        index={lightboxIndex}
         onIndexChange={setLightboxIndex}
-        open={lightboxIndex !== null}
-        onOpenChange={(open) => {
-          if (!open) setLightboxIndex(null);
-        }}
+        open={lightboxOpen}
+        onOpenChange={setLightboxOpen}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
           openerRef.current?.focus();
