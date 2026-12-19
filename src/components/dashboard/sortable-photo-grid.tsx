@@ -25,6 +25,7 @@ import {
   removePhotoFromCollection,
 } from "@/lib/collection-actions";
 import { actionErrorMessage, ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
+import { photoLabel } from "@/lib/utils";
 
 type PhotoItem = {
   photoId: string;
@@ -163,62 +164,67 @@ export function SortablePhotoGrid({
       orientation="mixed"
     >
       <SortableContent className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-        {items.map((item) => (
-          <SortableItem
-            key={item.photoId}
-            value={item.photoId}
-            className="group relative flex flex-col overflow-hidden rounded-lg border border-border bg-card"
-          >
-            {/* Drag handle */}
-            <SortableItemHandle className="absolute left-1 top-1 z-10 flex size-6 items-center justify-center rounded bg-background/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100">
-              <GripVertical className="size-3.5 text-muted-foreground" />
-              <span className="sr-only">Drag to reorder</span>
-            </SortableItemHandle>
-
-            {/* Remove button */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="absolute right-1 top-1 z-10 size-6 rounded bg-background/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
-              onClick={() => handleRemove(item.photoId)}
-              aria-label="Remove photo"
+        {items.map((item, index) => {
+          // IN-B05: each control names its photo, so the list is not N
+          // identical "Remove photo" buttons.
+          const label = photoLabel([item.altText, item.caption], index + 1);
+          return (
+            <SortableItem
+              key={item.photoId}
+              value={item.photoId}
+              className="group relative flex flex-col overflow-hidden rounded-lg border border-border bg-card"
             >
-              <X className="size-3.5" />
-            </Button>
+              {/* Drag handle */}
+              <SortableItemHandle className="absolute left-1 top-1 z-10 flex size-6 items-center justify-center rounded bg-background/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100">
+                <GripVertical className="size-3.5 text-muted-foreground" />
+                <span className="sr-only">{`Drag ${label} to reorder`}</span>
+              </SortableItemHandle>
 
-            {/* Photo thumbnail */}
-            <div className="aspect-square w-full overflow-hidden">
-              <Image
-                src={`/api/images/${item.photoId}?size=thumbnail`}
-                alt={thumbAlt(item)}
-                width={400}
-                height={400}
-                className="h-full w-full object-cover"
-                draggable={false}
-                unoptimized
-              />
-            </div>
-
-            {/* Layout selector */}
-            <div className="p-1.5">
-              <Select
-                value={item.layout}
-                onValueChange={(v) => handleLayoutChange(item.photoId, v)}
+              {/* Remove button */}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="absolute right-1 top-1 z-10 size-6 rounded bg-background/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                onClick={() => handleRemove(item.photoId)}
+                aria-label={`Remove ${label}`}
               >
-                <SelectTrigger className="h-7 w-full text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LAYOUT_OPTIONS.map((opt) => (
-                    <SelectItem key={opt} value={opt} className="text-xs">
-                      {opt.charAt(0).toUpperCase() + opt.slice(1)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </SortableItem>
-        ))}
+                <X className="size-3.5" />
+              </Button>
+
+              {/* Photo thumbnail */}
+              <div className="aspect-square w-full overflow-hidden">
+                <Image
+                  src={`/api/images/${item.photoId}?size=thumbnail`}
+                  alt={thumbAlt(item)}
+                  width={400}
+                  height={400}
+                  className="h-full w-full object-cover"
+                  draggable={false}
+                  unoptimized
+                />
+              </div>
+
+              {/* Layout selector */}
+              <div className="p-1.5">
+                <Select
+                  value={item.layout}
+                  onValueChange={(v) => handleLayoutChange(item.photoId, v)}
+                >
+                  <SelectTrigger className="h-7 w-full text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LAYOUT_OPTIONS.map((opt) => (
+                      <SelectItem key={opt} value={opt} className="text-xs">
+                        {opt.charAt(0).toUpperCase() + opt.slice(1)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </SortableItem>
+          );
+        })}
       </SortableContent>
 
       <SortableOverlay>

@@ -67,6 +67,7 @@ import '../mocks/prisma';
 import { prismaMock } from '../mocks/prisma';
 
 import PhotosPage from '@/app/(dashboard)/dashboard/photos/page';
+import { DASHBOARD_PAGE_SIZE } from '@/lib/pagination';
 
 function photos(n: number) {
   return Array.from({ length: n }, (_, i) => ({
@@ -479,10 +480,21 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
     expect(badges[0]).toHaveAttribute('data-photo-name', 'Mine');
   });
 
-  it('lets an admin review any photo, naming untitled ones "photo"', async () => {
-    setupAlt('admin', [row('x', { uploadedById: 'someone-else', title: null })]);
+  it('lets an admin review any photo, naming untitled ones by alt text or position (IN-B05)', async () => {
+    setupAlt('admin', [
+      row('x', { uploadedById: 'someone-else', title: null }),
+      row('y', { uploadedById: 'someone-else', title: '', altText: 'A dog on a porch' }),
+      row('z', { uploadedById: 'someone-else', title: null }),
+    ]);
     await renderPage();
-    expect(screen.getByTestId('alt-review')).toHaveAttribute('data-photo-name', 'photo');
+    const names = screen.getAllByTestId('alt-review').map((b) => b.getAttribute('data-photo-name'));
+    expect(names).toEqual(['photo 1', 'A dog on a porch', 'photo 3']);
+  });
+
+  it('counts the untitled position across pages (IN-B05)', async () => {
+    setupAlt('admin', [row('x', { uploadedById: 'someone-else', title: null })], 100);
+    await renderPage('2');
+    expect(screen.getByTestId('alt-review')).toHaveAttribute('data-photo-name', `photo ${DASHBOARD_PAGE_SIZE + 1}`);
   });
 
   it.each([

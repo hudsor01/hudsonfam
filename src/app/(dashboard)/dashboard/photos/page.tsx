@@ -23,7 +23,7 @@ import {
   parsePageParam,
   totalPagesFor,
 } from "@/lib/pagination";
-import { plural } from "@/lib/utils";
+import { photoLabel, plural } from "@/lib/utils";
 import {
   actorFromSession,
   canAddPhotoToCollection,
@@ -224,61 +224,68 @@ export default async function PhotosPage({
         </Card>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-          {photos.map((photo) => (
-            <div
-              key={photo.id}
-              className="group relative bg-card border border-border rounded-lg overflow-hidden"
-            >
-              <div className="aspect-square overflow-hidden">
-                <Image
-                  src={`/api/images/${photo.id}?size=thumbnail`}
-                  alt={photo.altText || photo.title || "Photo"}
-                  width={400}
-                  height={300}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                  unoptimized
-                />
-              </div>
-              <div className="p-2">
-                <p className="text-xs text-muted-foreground truncate">
-                  {photo.collections
-                    .map((c) => albumMap.get(c.collectionId))
-                    .find(Boolean) ?? "All Photos"}
-                </p>
-                {canEditPhoto(actor, photo) && (
-                  <div className="mt-1">
-                    <AltTextReview
-                      photoId={photo.id}
-                      photoName={photo.title || "photo"}
-                      review={toAltReviewPhoto(photo)}
-                    />
-                  </div>
-                )}
-              </div>
+          {photos.map((photo, i) => {
+            // IN-B05: untitled photos are told apart by alt text or position.
+            const photoName = photoLabel(
+              [photo.title, photo.altText],
+              (page - 1) * DASHBOARD_PAGE_SIZE + i + 1,
+            );
+            return (
               <div
-                data-slot="photo-actions"
-                className="absolute top-1 right-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100"
+                key={photo.id}
+                className="group relative bg-card border border-border rounded-lg overflow-hidden"
               >
-                <PhotoActions
-                  photoId={photo.id}
-                  photoName={photo.title || "photo"}
-                  role={actor.role}
-                  isPhotoOwner={photo.uploadedById === actor.id}
-                  collections={collections
-                    .filter((c) => canAddPhotoToCollection(actor, c, photo))
-                    .map(({ id, title, kind }) => ({ id, title, kind }))}
-                  memberCollectionIds={photo.collections.map((c) => c.collectionId)}
-                  {...(canDelete && {
-                    deleteAction: async () => {
-                      "use server";
-                      return deletePhoto(photo.id);
-                    },
-                  })}
-                />
+                <div className="aspect-square overflow-hidden">
+                  <Image
+                    src={`/api/images/${photo.id}?size=thumbnail`}
+                    alt={photo.altText || photo.title || "Photo"}
+                    width={400}
+                    height={300}
+                    className="w-full h-full object-cover"
+                    loading="lazy"
+                    unoptimized
+                  />
+                </div>
+                <div className="p-2">
+                  <p className="text-xs text-muted-foreground truncate">
+                    {photo.collections
+                      .map((c) => albumMap.get(c.collectionId))
+                      .find(Boolean) ?? "All Photos"}
+                  </p>
+                  {canEditPhoto(actor, photo) && (
+                    <div className="mt-1">
+                      <AltTextReview
+                        photoId={photo.id}
+                        photoName={photoName}
+                        review={toAltReviewPhoto(photo)}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div
+                  data-slot="photo-actions"
+                  className="absolute top-1 right-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100"
+                >
+                  <PhotoActions
+                    photoId={photo.id}
+                    photoName={photoName}
+                    role={actor.role}
+                    isPhotoOwner={photo.uploadedById === actor.id}
+                    collections={collections
+                      .filter((c) => canAddPhotoToCollection(actor, c, photo))
+                      .map(({ id, title, kind }) => ({ id, title, kind }))}
+                    memberCollectionIds={photo.collections.map((c) => c.collectionId)}
+                    {...(canDelete && {
+                      deleteAction: async () => {
+                        "use server";
+                        return deletePhoto(photo.id);
+                      },
+                    })}
+                  />
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
