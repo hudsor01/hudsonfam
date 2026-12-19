@@ -123,10 +123,80 @@ describe('AltTextReview dialog', () => {
     expect(labels).toEqual([ALT_COPY.reject, ALT_COPY.tryAgain, ALT_COPY.cancel, ALT_COPY.accept]);
   });
 
-  it('falls back to the saved caption when there is no suggestion', async () => {
+  it('shows the saved caption when there is no suggestion', async () => {
     renderReview({ captionSuggestion: null, caption: 'Saved caption' });
-    await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+    const dialog = await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
     expect(captionField().value).toBe('Saved caption');
+    expect(within(dialog).queryByText(ALT_COPY.captionSuggestionLabel)).toBeNull();
+  });
+
+  describe('an owner-written caption (CR-B01)', () => {
+    const owned = { caption: "Mom's 60th", captionSuggestion: 'A warm moment' };
+
+    it('shows the existing caption and offers the suggestion separately', async () => {
+      renderReview(owned);
+      const dialog = await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      expect(captionField().value).toBe("Mom's 60th");
+      expect(within(dialog).getByText(ALT_COPY.captionSuggestionLabel)).toBeTruthy();
+      expect(within(dialog).getByText('A warm moment')).toBeTruthy();
+      const describedBy = captionField().getAttribute('aria-describedby') ?? '';
+      expect(describedBy.split(' ')).toContain('alt-caption-p1-suggestion');
+    });
+
+    it('Accept keeps the existing caption', async () => {
+      renderReview(owned);
+      await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      fireEvent.click(screen.getByRole('button', { name: ALT_COPY.accept }));
+      await waitFor(() =>
+        expect(altActions.reviewAltText).toHaveBeenCalledWith({
+          photoId: 'p1',
+          altText: 'A dog on a beach',
+          caption: "Mom's 60th",
+        }),
+      );
+    });
+
+    it('Reject clears the alt text but keeps the existing caption', async () => {
+      renderReview(owned);
+      await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      fireEvent.click(screen.getByRole('button', { name: ALT_COPY.reject }));
+      expect(altField().value).toBe('');
+      expect(captionField().value).toBe("Mom's 60th");
+
+      fireEvent.change(altField(), { target: { value: 'A cake with candles' } });
+      fireEvent.click(screen.getByRole('button', { name: ALT_COPY.saveChanges }));
+      await waitFor(() =>
+        expect(altActions.reviewAltText).toHaveBeenCalledWith({
+          photoId: 'p1',
+          altText: 'A cake with candles',
+          caption: "Mom's 60th",
+        }),
+      );
+    });
+
+    it('Use suggestion puts the suggestion in the field only when asked', async () => {
+      renderReview(owned);
+      await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      const use = screen.getByRole('button', { name: ALT_COPY.useSuggestion }) as HTMLButtonElement;
+      fireEvent.click(use);
+      expect(captionField().value).toBe('A warm moment');
+      expect(document.activeElement).toBe(captionField());
+      expect(use.disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: ALT_COPY.saveChanges }));
+      await waitFor(() =>
+        expect(altActions.reviewAltText).toHaveBeenCalledWith({
+          photoId: 'p1',
+          altText: 'A dog on a beach',
+          caption: 'A warm moment',
+        }),
+      );
+    });
+
+    it('offers nothing when the suggestion equals the caption', async () => {
+      renderReview({ caption: 'Beach day', captionSuggestion: 'Beach day' });
+      const dialog = await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
+      expect(within(dialog).queryByRole('button', { name: ALT_COPY.useSuggestion })).toBeNull();
+    });
   });
 
   it('accepts the shown values, toasts, refreshes and closes', async () => {
@@ -159,7 +229,7 @@ describe('AltTextReview dialog', () => {
     );
   });
 
-  it('Reject clears both fields, focuses Alt text, saves nothing, then requires alt text', async () => {
+  it('Reject clears the AI alt text and caption, focuses Alt text, saves nothing, then requires alt text', async () => {
     renderReview();
     await openDialog(ALT_COPY.reviewBadgeLabel('Beach day'));
     fireEvent.click(screen.getByRole('button', { name: ALT_COPY.reject }));

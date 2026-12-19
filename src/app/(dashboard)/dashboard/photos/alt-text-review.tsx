@@ -136,10 +136,20 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
   const altId = `alt-text-${photoId}`;
   const captionId = `alt-caption-${photoId}`;
 
+  // CR-B01: `caption` is the owner's field. When one exists it is what the
+  // field shows and what an untouched save keeps; the AI caption is offered
+  // beside it ("Use suggestion") and prefills the field only when there is no
+  // caption yet.
+  const savedCaption = review.caption ?? "";
+  const offeredSuggestion =
+    savedCaption && review.captionSuggestion && review.captionSuggestion !== savedCaption
+      ? review.captionSuggestion
+      : null;
+
   const form = useZodForm({
     defaultValues: {
       altText: review.altText ?? "",
-      caption: review.captionSuggestion ?? review.caption ?? "",
+      caption: savedCaption || (review.captionSuggestion ?? ""),
     },
     schema: altTextReviewFormSchema,
     onSubmit: async ({ value }) => {
@@ -179,12 +189,21 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
     await form.handleSubmit();
   }
 
+  // Reject discards the AI values only: the alt text, and the caption field
+  // when it held the AI caption. An owner-written caption stays (CR-B01).
   function handleReject() {
     form.setFieldValue("altText", "");
-    form.setFieldValue("caption", "");
+    form.setFieldValue("caption", savedCaption);
     setEdited(true);
     setRejected(true);
     altRef.current?.focus();
+  }
+
+  function handleUseSuggestion() {
+    if (!offeredSuggestion) return;
+    form.setFieldValue("caption", offeredSuggestion);
+    setEdited(true);
+    captionRef.current?.focus();
   }
 
   async function handleRetry() {
@@ -286,7 +305,11 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
                 }}
                 onBlur={field.handleBlur}
                 aria-invalid={error ? true : undefined}
-                aria-describedby={cn(`${captionId}-helper`, error && `${captionId}-error`)}
+                aria-describedby={cn(
+                  `${captionId}-helper`,
+                  offeredSuggestion && `${captionId}-suggestion`,
+                  error && `${captionId}-error`,
+                )}
               />
               <div id={`${captionId}-helper`} className="flex justify-between gap-2 text-xs text-muted-foreground">
                 <span>{ALT_COPY.captionHelper}</span>
@@ -296,6 +319,24 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
                 <p id={`${captionId}-error`} className="text-xs text-destructive mt-1">
                   {error}
                 </p>
+              )}
+              {offeredSuggestion && (
+                <div className="flex items-start justify-between gap-3 rounded-md border border-border bg-card p-3">
+                  <div id={`${captionId}-suggestion`} className="min-w-0 space-y-1">
+                    <p className="text-xs text-muted-foreground">{ALT_COPY.captionSuggestionLabel}</p>
+                    <p className="text-sm text-foreground break-words">{offeredSuggestion}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    disabled={field.state.value === offeredSuggestion}
+                    onClick={handleUseSuggestion}
+                  >
+                    {ALT_COPY.useSuggestion}
+                  </Button>
+                </div>
               )}
             </div>
           );

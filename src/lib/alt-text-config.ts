@@ -35,6 +35,10 @@ export const ALT_COPY = {
   altLabel: "Alt text",
   captionLabel: "Caption (optional)",
   captionHelper: "Only shown in the dashboard.",
+  // CR-B01: an existing caption is never replaced silently; the AI caption is
+  // offered next to it instead.
+  captionSuggestionLabel: "Suggested caption",
+  useSuggestion: "Use suggestion",
   rejectHelper: "Write your own alt text. It can't be empty.",
 
   accept: "Accept",
