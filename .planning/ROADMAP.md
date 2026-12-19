@@ -782,7 +782,7 @@ Plans:
 
 **Wave 13** *(blocked on Wave 12 completion)*
 
-- [ ] 49-22-PLAN.md — Gate 4: first live backfill with measurements
+- [x] 49-22-PLAN.md — Gate 4: first live backfill with measurements
 
 **Wave 14** *(blocked on Wave 13 completion)*
 
@@ -803,4 +803,4 @@ Plans:
 | 46. Remaining Dependency Targets | 9/9 | Complete    | 2026-12-14 |
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
-| 49. Accessibility, Alt Text, Monitoring & Docs | 21/23 | In Progress|  |
+| 49. Accessibility, Alt Text, Monitoring & Docs | 22/23 | In Progress|  |
