@@ -1,9 +1,10 @@
 name: Hydration check
 
 # QUAL-10 / SEED-007: external check that production hydrates. Loads the site in
-# headless Chromium and asserts the Next.js client runtime started (it took over
-# window.__next_f and set window.next.version), no
-# script[type="text/rocketscript"], and a title containing "The Hudson Family".
+# headless Chromium and asserts a 2xx response, that the Next.js client runtime
+# started (it took over window.__next_f and set window.next.version), that React
+# reported no hydration error, no script[type="text/rocketscript"], and a title
+# containing "The Hudson Family".
 # Runs daily at 07:41 UTC (off the top of the hour and away from Audit at 06:17)
 # and on demand.
 # Alert: one issue is opened on the first failure, commented on by later

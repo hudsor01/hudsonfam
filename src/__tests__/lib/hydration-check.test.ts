@@ -12,6 +12,7 @@ import {
   HYDRATION_URL,
   SETTLE_MS,
   evaluate,
+  isHydrationError,
 } from "../../../scripts/hydration-check.mjs";
 
 const require = createRequire(import.meta.url);
@@ -21,8 +22,10 @@ const alert = require("../../../scripts/hydration-alert.cjs");
 // inline RSC chunks (next/dist/client/app-index.js: `length = 0`), so a
 // hydrated page has an EMPTY array whose push the runtime has replaced.
 const good = {
+  status: 200,
   runtimeAttached: true,
   nextVersion: "16.5.1",
+  hydrationErrors: 0,
   rocketScripts: 0,
   title: "The Hudson Family",
 };
@@ -53,19 +56,62 @@ describe("evaluate", () => {
     );
   });
 
-  it("reports all three in order", () => {
+  it("flags a non-2xx or missing response, even when the error page renders the layout", () => {
+    for (const status of [500, 503, 404, 301, null]) {
+      expect(evaluate({ ...good, status })).toEqual(["page response was not 2xx"]);
+    }
+    expect(evaluate({ ...good, status: 204 })).toEqual([]);
+  });
+
+  it("flags a hydration error even when the runtime started", () => {
+    expect(evaluate({ ...good, hydrationErrors: 1 })).toEqual([
+      "React reported a hydration error",
+    ]);
+  });
+
+  it("reports all five in order", () => {
     expect(
       evaluate({
+        status: 502,
         runtimeAttached: false,
         nextVersion: null,
+        hydrationErrors: 2,
         rocketScripts: 1,
         title: "x",
       }),
     ).toEqual([
+      "page response was not 2xx",
       "Next.js client runtime did not start",
+      "React reported a hydration error",
       'script[type="text/rocketscript"] found',
       'document.title missing "The Hudson Family"',
     ]);
+  });
+
+  it("recognizes React hydration errors, minified or not", () => {
+    expect(
+      isHydrationError(
+        "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message",
+      ),
+    ).toBe(true);
+    expect(isHydrationError("Minified React error #423; visit https://react.dev/errors/423")).toBe(true);
+    expect(
+      isHydrationError("Hydration failed because the server rendered HTML didn't match the client."),
+    ).toBe(true);
+    expect(isHydrationError("Minified React error #4180")).toBe(false);
+    expect(isHydrationError("Minified React error #185")).toBe(false);
+    expect(isHydrationError("Failed to load resource: 404")).toBe(false);
+    expect(isHydrationError(undefined)).toBe(false);
+  });
+
+  it("main() checks the response status and listens for page errors before loading", () => {
+    const src = fs.readFileSync("scripts/hydration-check.mjs", "utf8");
+    const main = src.slice(src.indexOf("async function main"));
+    expect(main).toMatch(/const response = await page\.goto\(/);
+    expect(main).toContain("status: response ? response.status() : null");
+    expect(main.indexOf('page.on("pageerror"')).toBeGreaterThan(-1);
+    expect(main.indexOf('page.on("pageerror"')).toBeLessThan(main.indexOf("page.goto("));
+    expect(main.indexOf('page.on("console"')).toBeLessThan(main.indexOf("page.goto("));
   });
 
   it("exposes the fixed constants", () => {
