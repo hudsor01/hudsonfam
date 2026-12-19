@@ -17,6 +17,7 @@ import {
   ALT_VLM_BASE_URL,
   ALT_VLM_MODEL,
   AltServerError,
+  type VisionServer,
 } from "@/lib/alt-text-server";
 import { REGEN_REQUIRED_ENV, missingRegenEnv } from "@/lib/thumbnail-regen";
 
@@ -36,7 +37,7 @@ export type AltCandidate = {
 export type AltWorkerIO = {
   listCandidates(limit: number, now: Date): Promise<AltCandidate[]>;
   getMedium(id: string): Promise<Buffer>;
-  startServer(): Promise<{ readyMs: number; stop(): Promise<void> }>;
+  startServer(): Promise<VisionServer>;
   fetch: typeof fetch;
   writeSuggestion(
     id: string,
@@ -148,6 +149,36 @@ export function orderCandidates(list: AltCandidate[]): AltCandidate[] {
   return [...queued, ...rest];
 }
 
+/**
+ * Network failure codes (Node, undici, Bun fetch). One of these means the
+ * vision server or R2 is unreachable, not that this photo is bad.
+ */
+const CONNECTION_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "ENETDOWN",
+  "EPIPE",
+  "UND_ERR_SOCKET",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "ConnectionRefused",
+  "ConnectionClosed",
+  "FailedToOpenSocket",
+]);
+
+/** The connection code on the error or its cause, or null for a per-photo failure. */
+export function connectionErrorCode(err: unknown): string | null {
+  for (let e: unknown = err, depth = 0; e && typeof e === "object" && depth < 3; depth++) {
+    const code = errorCode(e);
+    if (CONNECTION_CODES.has(code)) return code;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return null;
+}
+
 function coded(code: string): Error {
   return Object.assign(new Error(code), { code });
 }
@@ -223,7 +254,7 @@ export async function runAltWorker(
   summary.candidates = batch.length;
   if (batch.length === 0) return summary;
 
-  let server: { readyMs: number; stop(): Promise<void> };
+  let server: VisionServer;
   try {
     server = await io.startServer();
   } catch (err) {
@@ -258,6 +289,14 @@ export async function runAltWorker(
         if (wrote) summary.written++;
         else summary.skipped++;
       } catch (err) {
+        // Infrastructure down: stop without marking, so queued requests and the
+        // never-generated rows keep their place for the next run.
+        const lost = !server.isAlive() ? "EXITED" : connectionErrorCode(err);
+        if (lost) {
+          summary.failed += total - idx;
+          io.log(`run stopped at photo ${i}/${total}: ${lost}`);
+          break;
+        }
         summary.failed++;
         io.log(`photo ${i}/${total} failed: ${errorCode(err)}`);
         if (opts.dryRun) continue;

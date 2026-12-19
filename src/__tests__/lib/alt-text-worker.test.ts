@@ -6,7 +6,7 @@
  *   AltWorkerIO = {
  *     listCandidates(limit, now): Promise<AltCandidate[]>;
  *     getMedium(id): Promise<Buffer>;
- *     startServer(): Promise<{ readyMs; stop(): Promise<void> }>;
+ *     startServer(): Promise<{ readyMs; stop(): Promise<void>; isAlive(): boolean }>;
  *     fetch: typeof fetch;
  *     writeSuggestion(id, { altText, captionSuggestion, at }, { requestedAt }): Promise<boolean>;
  *     markAttempted(id, at, { requestedAt }): Promise<void>;
@@ -19,6 +19,7 @@ import { describe, it, expect, vi } from "vitest";
 import {
   ALT_BATCH_LIMIT,
   altCandidateWhere,
+  connectionErrorCode,
   isCandidate,
   runAltWorker,
   missingAltEnv,
@@ -63,7 +64,7 @@ function makeIO(candidates: AltCandidate[], overrides: Partial<AltWorkerIO> = {}
   const io: AltWorkerIO = {
     listCandidates: vi.fn(async () => candidates),
     getMedium: vi.fn(async () => Buffer.from("medium-bytes")),
-    startServer: vi.fn(async () => ({ readyMs: 1234, stop })),
+    startServer: vi.fn(async () => ({ readyMs: 1234, stop, isAlive: () => true })),
     fetch: vi.fn(async (url: unknown, init?: RequestInit) => {
       calls.push({ url: String(url), body: String(init?.body) });
       return goodReply();
@@ -352,6 +353,66 @@ describe("runAltWorker: writes", () => {
   });
 });
 
+describe("runAltWorker: infrastructure failures", () => {
+  const three = () => [
+    cand({ id: "a" }),
+    cand({ id: "b", altRequestedAt: hoursAgo(1), altGeneratedAt: hoursAgo(9) }),
+    cand({ id: "c" }),
+  ];
+
+  it("stops the batch without marking when the vision server has exited", async () => {
+    let alive = true;
+    let n = 0;
+    const fetchFn = vi.fn(async () => {
+      if (++n === 1) return goodReply();
+      throw Object.assign(new Error("connect 127.0.0.1"), { code: "ConnectionRefused" });
+    }) as unknown as typeof fetch;
+    const { io, logs, stop } = makeIO(three(), {
+      fetch: fetchFn,
+      startServer: vi.fn(async () => ({ readyMs: 1, stop, isAlive: () => alive })),
+      writeSuggestion: vi.fn(async () => {
+        alive = false; // the model process dies after the first photo
+        return true;
+      }),
+    });
+    const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(io.markAttempted).not.toHaveBeenCalled();
+    expect(io.getMedium).toHaveBeenCalledTimes(2);
+    expect(summary).toMatchObject({ written: 1, failed: 2 });
+    expect(logs).toContain("run stopped at photo 2/3: EXITED");
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops without marking when R2 is unreachable", async () => {
+    const getMedium = vi.fn(async () => {
+      throw Object.assign(new Error("getaddrinfo ENOTFOUND r2.example"), { code: "ENOTFOUND" });
+    });
+    const { io, logs } = makeIO(three(), { getMedium });
+    const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(getMedium).toHaveBeenCalledTimes(1);
+    expect(io.markAttempted).not.toHaveBeenCalled();
+    expect(summary.failed).toBe(3);
+    expect(logs).toContain("run stopped at photo 1/3: ENOTFOUND");
+  });
+
+  it("reads the code from an undici-style cause", async () => {
+    const fetchFn = vi.fn(async () => {
+      throw new TypeError("fetch failed", { cause: Object.assign(new Error("x"), { code: "ECONNRESET" }) });
+    }) as unknown as typeof fetch;
+    const { io, logs } = makeIO(three(), { fetch: fetchFn });
+    await runAltWorker(io, { dryRun: false, limit: 25 });
+    expect(io.markAttempted).not.toHaveBeenCalled();
+    expect(logs).toContain("run stopped at photo 1/3: ECONNRESET");
+  });
+
+  it("connectionErrorCode ignores per-photo failures", () => {
+    expect(connectionErrorCode(Object.assign(new Error("x"), { code: "NoSuchKey" }))).toBeNull();
+    expect(connectionErrorCode(Object.assign(new Error("x"), { name: "TimeoutError" }))).toBeNull();
+    expect(connectionErrorCode(new Error("UNPARSABLE"))).toBeNull();
+    expect(connectionErrorCode(null)).toBeNull();
+  });
+});
+
 describe("runAltWorker: dry run", () => {
   it("generates and logs lengths but writes nothing", async () => {
     const { io, logs } = makeIO([cand()]);
@@ -384,7 +445,7 @@ describe("runAltWorker: server lifecycle", () => {
       }),
       startServer: vi.fn(async () => {
         events.push("start");
-        return { readyMs: 5, stop };
+        return { readyMs: 5, stop, isAlive: () => true };
       }),
       fetch: vi.fn(async () => {
         events.push("fetch");

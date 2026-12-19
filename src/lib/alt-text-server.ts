@@ -42,6 +42,13 @@ export type ServerDeps = {
   log(line: string): void;
 };
 
+/** A ready server. `isAlive` turns false once the child has exited. */
+export type VisionServer = {
+  readyMs: number;
+  stop(): Promise<void>;
+  isAlive(): boolean;
+};
+
 export function vlmServerArgs(): string[] {
   return [
     "-m",
@@ -72,7 +79,7 @@ export function vlmPythonPath(home: string): string {
 export async function startVisionServer(
   deps: ServerDeps,
   opts: { python: string; home: string; path: string },
-): Promise<{ readyMs: number; stop(): Promise<void> }> {
+): Promise<VisionServer> {
   if (await deps.probePort(ALT_VLM_HOST, ALT_VLM_PORT)) {
     deps.log("vlm port busy");
     throw new AltServerError("PORT_BUSY");
@@ -126,7 +133,7 @@ export async function startVisionServer(
       if (body.model_ready === true) {
         const readyMs = deps.now() - startedAt;
         deps.log(`vlm ready ${readyMs}ms`);
-        return { readyMs, stop };
+        return { readyMs, stop, isAlive: () => !hasExited };
       }
     } catch {
       // Not listening yet or a transient error: keep polling.

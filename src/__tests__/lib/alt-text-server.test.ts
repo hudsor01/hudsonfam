@@ -182,6 +182,16 @@ describe("startVisionServer", () => {
     });
   });
 
+  it("isAlive() is true while the child runs and false once it exits", async () => {
+    const { deps, events } = makeDeps();
+    const handle = await startVisionServer(deps, start);
+    expect(handle.isAlive()).toBe(true);
+    events.exit(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(handle.isAlive()).toBe(false);
+  });
+
   it("stop() sends SIGTERM only when the child exits within the grace period", async () => {
     const { deps, events } = makeDeps({ exitOnTerm: true });
     const handle = await startVisionServer(deps, start);
