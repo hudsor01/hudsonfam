@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AuthAlert, type AuthAlertState } from "../auth-alert";
+import { AuthAlert, AuthAlerts, type AuthAlertState } from "../auth-alert";
 import { GoogleButton } from "../google-button";
 import { ResendVerification } from "../resend-verification";
 
@@ -121,7 +121,7 @@ function LoginForm() {
       <h1 className="text-xl font-serif text-foreground mb-1">Sign In</h1>
       <p className="text-sm text-muted-foreground mb-6">Welcome back to The Hudsons</p>
 
-      {alert && <AuthAlert message={alert.message} variant={alert.variant} />}
+      <AuthAlerts alert={alert} />
       {unverifiedEmail && (
         <div className="mb-4">
           <ResendVerification email={unverifiedEmail} onAlert={setAlert} />

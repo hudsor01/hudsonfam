@@ -275,7 +275,9 @@ describe('InviteForm', () => {
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Invite sent to kid@example.com.');
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Invite sent to kid@example.com.'),
+    );
     const link = screen.getByText('https://thehudsonfam.com/signup?token=abc');
     // WR-C04: the fallback link is readable text, not accent (2.08:1 on linen).
     expect(link).toHaveClass('text-foreground', 'font-mono');
@@ -298,6 +300,20 @@ describe('InviteForm', () => {
     expect(icon).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('announces through a status region that exists before the result (WR-C08)', async () => {
+    actions.createInvite.mockResolvedValue({ ok: true, token: 'abc', inviteUrl: null, emailed: true });
+    render(<InviteForm />);
+    const region = screen.getByRole('status');
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region).toBeEmptyDOMElement();
+    typeEmail('kid@example.com');
+    const button = screen.getByRole('button', { name: 'Create Invite' });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(region).toHaveTextContent('Invite sent to kid@example.com.'));
+    expect(screen.getByRole('status')).toBe(region);
+  });
+
   it('shows the address lower-cased, as stored and emailed', async () => {
     actions.createInvite.mockResolvedValue({ ok: true, token: 'abc', inviteUrl: null, emailed: true });
     render(<InviteForm />);
@@ -305,7 +321,9 @@ describe('InviteForm', () => {
     const button = screen.getByRole('button', { name: 'Create Invite' });
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
-    expect(await screen.findByRole('status')).toHaveTextContent('Invite sent to kid@example.com.');
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Invite sent to kid@example.com.'),
+    );
   });
 
   it('a refused clipboard says so instead of failing silently (D-31 fallback)', async () => {
@@ -334,8 +352,10 @@ describe('InviteForm', () => {
     await waitFor(() => expect(button).toBeEnabled());
     fireEvent.click(button);
 
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      "Invite created, but the email didn't send. Copy the link below and share it.",
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        "Invite created, but the email didn't send. Copy the link below and share it.",
+      ),
     );
     expect(screen.getByText(/\/signup\?token=abc/)).toBeInTheDocument();
   });

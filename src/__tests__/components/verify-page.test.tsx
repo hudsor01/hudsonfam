@@ -61,7 +61,9 @@ describe('VerifyPage', () => {
 
   it('enables resend after 60 s and announces it politely only then', () => {
     const { container } = renderVerify();
-    const live = container.querySelector('[aria-live="polite"]');
+    // The resend control's own sr-only region (the page's status region is separate).
+    const live = container.querySelector('.sr-only[aria-live="polite"]');
+    expect(live).not.toBeNull();
     expect(live).toHaveTextContent('');
     elapse(30_000);
     expect(live).toHaveTextContent('');
@@ -74,10 +76,15 @@ describe('VerifyPage', () => {
   it('resend success calls the client, shows the status and restarts the cooldown', async () => {
     renderVerify();
     elapse(60_000);
+    // WR-C08: the polite region exists, empty, before the result arrives.
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
     fireEvent.click(screen.getByRole('button', { name: 'Resend verification email' }));
     expect(screen.getByRole('button', { name: 'Sending...' })).toBeDisabled();
 
-    expect(await screen.findByRole('status')).toHaveTextContent(AUTH_COPY.resent);
+    expect(await screen.findByText(AUTH_COPY.resent)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region).toHaveTextContent(AUTH_COPY.resent);
     expect(authMocks.sendVerificationEmail).toHaveBeenCalledWith({
       email: 'kid@example.com',
       callbackURL: '/dashboard',
