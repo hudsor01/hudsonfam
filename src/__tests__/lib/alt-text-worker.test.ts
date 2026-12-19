@@ -4,7 +4,7 @@
  *
  *   AltCandidate = { id; altRequestedAt; altAttemptedAt; altGeneratedAt; altReviewedAt }  (Dates | null)
  *   AltWorkerIO = {
- *     listCandidates(limit): Promise<AltCandidate[]>;
+ *     listCandidates(limit, now): Promise<AltCandidate[]>;
  *     getMedium(id): Promise<Buffer>;
  *     startServer(): Promise<{ readyMs; stop(): Promise<void> }>;
  *     fetch: typeof fetch;
@@ -18,6 +18,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   ALT_BATCH_LIMIT,
+  altCandidateWhere,
   isCandidate,
   runAltWorker,
   missingAltEnv,
@@ -118,6 +119,56 @@ describe("isCandidate", () => {
   });
 });
 
+// Evaluates the small Prisma where subset altCandidateWhere uses, so the query
+// and isCandidate can be checked against the same fixtures.
+type Where = Record<string, unknown>;
+function matches(row: Record<string, Date | string | null>, where: Where): boolean {
+  return Object.entries(where).every(([key, cond]) => {
+    if (key === "OR") return (cond as Where[]).some((w) => matches(row, w));
+    const value = row[key] ?? null;
+    if (cond === null) return value === null;
+    const c = cond as { not?: null; lte?: Date };
+    if ("not" in c) return value !== null;
+    if (c.lte) return value instanceof Date && value.getTime() <= c.lte.getTime();
+    throw new Error(`unhandled condition on ${key}`);
+  });
+}
+
+describe("altCandidateWhere", () => {
+  const fixtures: Record<string, AltCandidate> = {
+    never: cand(),
+    queuedNever: cand({ altRequestedAt: hoursAgo(1) }),
+    queuedAfterAttempt: cand({ altRequestedAt: hoursAgo(1), altAttemptedAt: hoursAgo(2), altGeneratedAt: hoursAgo(5) }),
+    cooling: cand({ altAttemptedAt: hoursAgo(5.9) }),
+    cooledExactly: cand({ altAttemptedAt: hoursAgo(6) }),
+    cooledLong: cand({ altAttemptedAt: hoursAgo(30) }),
+    generated: cand({ altGeneratedAt: hoursAgo(10), altAttemptedAt: hoursAgo(10) }),
+    reviewed: cand({ altReviewedAt: hoursAgo(1), altRequestedAt: hoursAgo(1) }),
+  };
+
+  it("excludes trashed and reviewed photos", () => {
+    const where = altCandidateWhere(NOW);
+    expect(where.deletedAt).toBeNull();
+    expect(where.altReviewedAt).toBeNull();
+  });
+
+  it("agrees with isCandidate, cooldown included", () => {
+    const where = altCandidateWhere(NOW);
+    for (const [name, c] of Object.entries(fixtures)) {
+      expect({ name, match: matches({ ...c, deletedAt: null }, where) }).toEqual({
+        name,
+        match: isCandidate(c, NOW),
+      });
+    }
+  });
+
+  it("keeps cooled-down failures out of the query, so they cannot fill the window", () => {
+    const where = altCandidateWhere(NOW);
+    const cooling = Array.from({ length: 100 }, () => cand({ altAttemptedAt: hoursAgo(1) }));
+    expect(cooling.filter((c) => matches({ ...c, deletedAt: null }, where))).toEqual([]);
+  });
+});
+
 describe("runAltWorker: idle", () => {
   it("never starts the server nor logs with zero candidates", async () => {
     const { io, logs } = makeIO([]);
@@ -127,11 +178,11 @@ describe("runAltWorker: idle", () => {
     expect(summary).toMatchObject({ candidates: 0, written: 0, failed: 0, wouldWrite: 0 });
   });
 
-  it("treats candidates that fail isCandidate as none", async () => {
+  it("treats candidates that fail isCandidate as none and logs the mismatch", async () => {
     const { io, logs } = makeIO([cand({ altReviewedAt: hoursAgo(1) })]);
     const summary = await runAltWorker(io, { dryRun: false, limit: 25 });
     expect(io.startServer).not.toHaveBeenCalled();
-    expect(logs).toEqual([]);
+    expect(logs).toEqual(["candidate filter dropped 1 of 1 listed"]);
     expect(summary.candidates).toBe(0);
   });
 });
@@ -151,7 +202,7 @@ describe("runAltWorker: ordering and limit", () => {
       }),
     });
     await runAltWorker(io, { dryRun: false, limit: 25 });
-    expect(io.listCandidates).toHaveBeenCalledWith(25);
+    expect(io.listCandidates).toHaveBeenCalledWith(25, NOW);
     expect(order).toEqual(["q-old", "q-new", "never"]);
   });
 

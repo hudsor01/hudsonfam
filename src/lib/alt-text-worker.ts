@@ -3,12 +3,14 @@
  *
  * The pure half: decisions and orchestration over injected IO. The script
  * `scripts/alt-text-worker.ts` (49-11) supplies Prisma, R2, spawn and fetch.
- * Candidate selection is also expressed as a Prisma where in the script, and
- * `isCandidate` is the single definition the script post-filters with, so the
- * 6-hour failure rule lives in one place.
+ * Candidate selection lives here twice, side by side: `altCandidateWhere` is the
+ * Prisma where the script queries with (so `take` counts only real candidates,
+ * cooled-down failures included in the filter), and `isCandidate` is the same
+ * rule in JS, kept as a safety post-filter. Change them together.
  */
 
 import { errorCode } from "@/lib/error-summary";
+import { NOT_DELETED } from "@/lib/soft-delete";
 import { buildChatRequest, parseModelContent } from "@/lib/alt-text-prompt";
 import {
   ALT_REQUEST_TIMEOUT_MS,
@@ -32,7 +34,7 @@ export type AltCandidate = {
 };
 
 export type AltWorkerIO = {
-  listCandidates(limit: number): Promise<AltCandidate[]>;
+  listCandidates(limit: number, now: Date): Promise<AltCandidate[]>;
   getMedium(id: string): Promise<Buffer>;
   startServer(): Promise<{ readyMs: number; stop(): Promise<void> }>;
   fetch: typeof fetch;
@@ -106,6 +108,27 @@ const HOUR_MS = 3_600_000;
 function isQueued(c: AltCandidate): boolean {
   if (!c.altRequestedAt) return false;
   return !c.altAttemptedAt || c.altAttemptedAt.getTime() < c.altRequestedAt.getTime();
+}
+
+/**
+ * The candidate rule as a Prisma `where` for `photo.findMany`: not trashed, not
+ * reviewed, and either queued or never generated and outside the failure
+ * cooldown. The cooldown is in the query so a window full of recent failures
+ * can never hide newer photos.
+ */
+export function altCandidateWhere(now: Date) {
+  const cutoff = new Date(now.getTime() - ALT_FAILURE_COOLDOWN_HOURS * HOUR_MS);
+  return {
+    ...NOT_DELETED,
+    altReviewedAt: null,
+    OR: [
+      { altRequestedAt: { not: null } },
+      {
+        altGeneratedAt: null,
+        OR: [{ altAttemptedAt: null }, { altAttemptedAt: { lte: cutoff } }],
+      },
+    ],
+  };
 }
 
 export function isCandidate(c: AltCandidate, now: Date): boolean {
@@ -191,11 +214,12 @@ export async function runAltWorker(
     readyMs: null,
   };
 
-  const listed = await io.listCandidates(opts.limit);
-  const batch = orderCandidates(listed.filter((c) => isCandidate(c, io.now()))).slice(
-    0,
-    opts.limit
-  );
+  const now = io.now();
+  const listed = await io.listCandidates(opts.limit, now);
+  const batch = orderCandidates(listed.filter((c) => isCandidate(c, now))).slice(0, opts.limit);
+  // The query already applies the rule, so a drop means the two disagree.
+  const dropped = listed.length - batch.length;
+  if (dropped > 0) io.log(`candidate filter dropped ${dropped} of ${listed.length} listed`);
   summary.candidates = batch.length;
   if (batch.length === 0) return summary;
 

@@ -31,6 +31,7 @@ import { getS3Client, resolveImageKey } from "../src/lib/images";
 import { NOT_DELETED } from "../src/lib/soft-delete";
 import { errorCode } from "../src/lib/error-summary";
 import {
+  altCandidateWhere,
   altRunReport,
   missingAltEnv,
   parseAltWorkerArgs,
@@ -114,14 +115,9 @@ async function main() {
   process.on("SIGTERM", onSignal(143));
 
   const io: AltWorkerIO = {
-    listCandidates(limit) {
-      // Over-fetch: the pure candidate rule drops cooled-down photos afterwards.
+    listCandidates(limit, now) {
       return prisma.photo.findMany({
-        where: {
-          ...NOT_DELETED,
-          altReviewedAt: null,
-          OR: [{ altRequestedAt: { not: null } }, { altGeneratedAt: null }],
-        },
+        where: altCandidateWhere(now),
         select: {
           id: true,
           altRequestedAt: true,
@@ -130,7 +126,7 @@ async function main() {
           altReviewedAt: true,
         },
         orderBy: [{ altRequestedAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
-        take: limit * 4,
+        take: limit,
       });
     },
     async getMedium(id) {
