@@ -32,13 +32,13 @@ describe("renderAltWorkerPlist", () => {
     expect(top.get("Label")?.textContent).toBe(ALT_WORKER_LABEL);
   });
 
-  it("builds ProgramArguments with the env file", () => {
+  it("runs the self-updating wrapper with bun and the env file", () => {
     const args = Array.from(top.get("ProgramArguments")!.children).map((e) => e.textContent);
     expect(args).toEqual([
+      "/bin/sh",
+      `${OPTS.workerDir}/scripts/alt-worker-run.sh`,
       OPTS.bunPath,
-      `--env-file=${OPTS.envFile}`,
-      "run",
-      "scripts/alt-text-worker.ts",
+      OPTS.envFile,
     ]);
   });
 
