@@ -5,7 +5,9 @@
  * stores them for owner review. Runs on the owner's Mac from the dedicated
  * `main` clone (49-21), every 15 minutes through launchd (49-23).
  *
- * Usage: bun run alt:generate [--dry-run] [--limit N]
+ * Usage: bun run alt:generate [--dry-run] [--limit N] [--quiet]
+ *
+ * --quiet (used by the launchd schedule) prints nothing when there is no work.
  *
  * A `--` separator is ignored. Requires DB and R2 env, loaded from the main
  * checkout's .env.local with `--env-file`. The vision server binds
@@ -29,8 +31,9 @@ import { getS3Client, resolveImageKey } from "../src/lib/images";
 import { NOT_DELETED } from "../src/lib/soft-delete";
 import { errorCode } from "../src/lib/error-summary";
 import {
-  ALT_BATCH_LIMIT,
+  altRunReport,
   missingAltEnv,
+  parseAltWorkerArgs,
   runAltWorker,
   type AltWorkerIO,
 } from "../src/lib/alt-text-worker";
@@ -41,27 +44,7 @@ import {
   type ServerDeps,
 } from "../src/lib/alt-text-server";
 
-const USAGE = "Usage: bun run alt:generate [--dry-run] [--limit N]";
-
-function parseArgs(argv: string[]): { dryRun: boolean; limit: number } | null {
-  let dryRun = false;
-  let limit = ALT_BATCH_LIMIT;
-  const args = argv.filter((a) => a !== "--");
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (a === "--dry-run") {
-      dryRun = true;
-    } else if (a === "--limit") {
-      const raw = args[++i];
-      if (raw === undefined || !/^\d+$/.test(raw)) return null;
-      limit = Number(raw);
-      if (limit < 1 || limit > ALT_BATCH_LIMIT) return null;
-    } else {
-      return null;
-    }
-  }
-  return { dryRun, limit };
-}
+const USAGE = "Usage: bun run alt:generate [--dry-run] [--limit N] [--quiet]";
 
 function probePort(host: string, port: number): Promise<boolean> {
   return new Promise((resolve) => {
@@ -107,7 +90,7 @@ function buildServerDeps(): ServerDeps {
 }
 
 async function main() {
-  const parsed = parseArgs(process.argv.slice(2));
+  const parsed = parseAltWorkerArgs(process.argv.slice(2));
   if (!parsed) {
     console.error(USAGE);
     process.exit(1);
@@ -191,12 +174,12 @@ async function main() {
     now: () => new Date(),
   };
 
-  console.log(parsed.dryRun ? "Mode: dry run (no writes)" : "Mode: write suggestions");
+  const report = altRunReport(parsed);
+  if (report.before) console.log(report.before);
   try {
     const summary = await runAltWorker(io, parsed);
-    console.log(
-      `candidates=${summary.candidates} written=${summary.written} wouldWrite=${summary.wouldWrite} failed=${summary.failed} skipped=${summary.skipped} ms=${summary.ms}`
-    );
+    const after = report.after(summary);
+    if (after) console.log(after);
     process.exitCode = summary.failed > 0 ? 1 : 0;
   } finally {
     await prisma.$disconnect();

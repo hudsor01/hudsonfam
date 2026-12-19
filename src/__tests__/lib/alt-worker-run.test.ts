@@ -83,7 +83,7 @@ function run(extraEnv: Record<string, string> = {}) {
   return { status: res.status, out: `${res.stdout}${res.stderr}`, lines };
 }
 
-const WORKER_LINE = () => `bun --env-file=${envFile} run scripts/alt-text-worker.ts DB=`;
+const WORKER_LINE = () => `bun --env-file=${envFile} run scripts/alt-text-worker.ts --quiet DB=`;
 const installLines = (lines: string[]) => lines.filter((l) => l.includes("install"));
 
 beforeEach(() => {

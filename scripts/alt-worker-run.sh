@@ -1,6 +1,7 @@
 #!/bin/sh
 # QUAL-09 (D-15): launchd entry point for the alt-text worker.
 # Usage: alt-worker-run.sh <bun-path> <env-file>   (cwd = the worker clone)
+# The worker runs with --quiet: an idle run (no photos to process) logs nothing.
 #
 # Before each run the clone fast-forwards to origin/main so it never runs
 # unmerged code. Dependencies are reinstalled only when bun.lock or
@@ -74,4 +75,4 @@ update() {
 
 update
 
-exec "$BUN" --env-file="$ENV_FILE" run scripts/alt-text-worker.ts
+exec "$BUN" --env-file="$ENV_FILE" run scripts/alt-text-worker.ts --quiet

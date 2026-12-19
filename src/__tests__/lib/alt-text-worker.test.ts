@@ -17,9 +17,12 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import {
+  ALT_BATCH_LIMIT,
   isCandidate,
   runAltWorker,
   missingAltEnv,
+  parseAltWorkerArgs,
+  altRunReport,
   type AltCandidate,
   type AltWorkerIO,
 } from "@/lib/alt-text-worker";
@@ -404,5 +407,51 @@ describe("missingAltEnv", () => {
   it("matches the regen env check", () => {
     expect(missingAltEnv({})).toEqual(missingRegenEnv({}));
     expect(missingAltEnv({}).length).toBeGreaterThan(0);
+  });
+});
+
+describe("parseAltWorkerArgs", () => {
+  it("defaults to a loud write run at the batch limit", () => {
+    expect(parseAltWorkerArgs([])).toEqual({ dryRun: false, limit: ALT_BATCH_LIMIT, quiet: false });
+  });
+
+  it("reads --dry-run, --limit, --quiet and ignores a -- separator", () => {
+    expect(parseAltWorkerArgs(["--", "--dry-run", "--limit", "3", "--quiet"])).toEqual({
+      dryRun: true,
+      limit: 3,
+      quiet: true,
+    });
+  });
+
+  it("rejects unknown flags and bad limits", () => {
+    for (const argv of [["--verbose"], ["--limit"], ["--limit", "0"], ["--limit", "x"], ["--limit", String(ALT_BATCH_LIMIT + 1)]]) {
+      expect(parseAltWorkerArgs(argv)).toBeNull();
+    }
+  });
+});
+
+describe("altRunReport", () => {
+  const summary = (candidates: number) => ({
+    candidates,
+    written: candidates,
+    wouldWrite: 0,
+    failed: 0,
+    skipped: 0,
+    ms: 7,
+    readyMs: null,
+  });
+
+  it("prints the mode before and the counts after a normal run", () => {
+    const r = altRunReport({ dryRun: true, quiet: false });
+    expect(r.before).toBe("Mode: dry run (no writes)");
+    expect(r.after(summary(0))).toBe("candidates=0 written=0 wouldWrite=0 failed=0 skipped=0 ms=7");
+    expect(altRunReport({ dryRun: false, quiet: false }).before).toBe("Mode: write suggestions");
+  });
+
+  it("a quiet idle run prints nothing; a quiet run with work prints its counts", () => {
+    const r = altRunReport({ dryRun: false, quiet: true });
+    expect(r.before).toBeNull();
+    expect(r.after(summary(0))).toBeNull();
+    expect(r.after(summary(2))).toBe("candidates=2 written=2 wouldWrite=0 failed=0 skipped=0 ms=7");
   });
 });

@@ -56,6 +56,48 @@ export type AltRunSummary = {
   readyMs: number | null;
 };
 
+export type AltWorkerArgs = { dryRun: boolean; limit: number; quiet: boolean };
+
+/** CLI flags: --dry-run, --limit N (1..ALT_BATCH_LIMIT), --quiet; a `--` separator is ignored. Null means usage error. */
+export function parseAltWorkerArgs(argv: string[]): AltWorkerArgs | null {
+  const parsed: AltWorkerArgs = { dryRun: false, limit: ALT_BATCH_LIMIT, quiet: false };
+  const args = argv.filter((a) => a !== "--");
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--dry-run") {
+      parsed.dryRun = true;
+    } else if (a === "--quiet") {
+      parsed.quiet = true;
+    } else if (a === "--limit") {
+      const raw = args[++i];
+      if (raw === undefined || !/^\d+$/.test(raw)) return null;
+      parsed.limit = Number(raw);
+      if (parsed.limit < 1 || parsed.limit > ALT_BATCH_LIMIT) return null;
+    } else {
+      return null;
+    }
+  }
+  return parsed;
+}
+
+/**
+ * The CLI's own lines around a run. `--quiet` (the launchd schedule, every 15
+ * minutes) prints nothing when there was nothing to do, so the log only grows
+ * when photos were processed.
+ */
+export function altRunReport(opts: { dryRun: boolean; quiet: boolean }): {
+  before: string | null;
+  after(summary: AltRunSummary): string | null;
+} {
+  return {
+    before: opts.quiet ? null : opts.dryRun ? "Mode: dry run (no writes)" : "Mode: write suggestions",
+    after(summary) {
+      if (opts.quiet && summary.candidates === 0) return null;
+      return `candidates=${summary.candidates} written=${summary.written} wouldWrite=${summary.wouldWrite} failed=${summary.failed} skipped=${summary.skipped} ms=${summary.ms}`;
+    },
+  };
+}
+
 type ParsedAlt = NonNullable<ReturnType<typeof parseModelContent>>;
 
 const HOUR_MS = 3_600_000;
