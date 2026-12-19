@@ -33,7 +33,7 @@ let envFile: string;
 function git(cwd: string, ...args: string[]): string {
   return execFileSync("git", args, {
     cwd,
-    env: { PATH: process.env.PATH ?? "", HOME: tmp, ...GIT_ENV },
+    env: { PATH: process.env.PATH ?? "", HOME: tmp, NODE_ENV: "test", ...GIT_ENV },
     encoding: "utf8",
   }).trim();
 }
@@ -72,6 +72,7 @@ function run(extraEnv: Record<string, string> = {}) {
     env: {
       PATH: process.env.PATH ?? "",
       HOME: tmp,
+      NODE_ENV: "test",
       ALT_SAFE_CHAIN: fakeSafeChain,
       ...GIT_ENV,
       ...extraEnv,
