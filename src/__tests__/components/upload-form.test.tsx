@@ -260,6 +260,25 @@ describe('UploadForm sequential prepare and upload', () => {
     expect(body.has('collectionId')).toBe(false);
   });
 
+  it('cuts a 300-char filename title to 255 and still uploads', async () => {
+    fetchMock.mockImplementation(async () => created('p1'));
+    renderForm();
+    pick([jpeg('a'.repeat(300) + '.jpg')]);
+    clickUpload();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect((fetchMock.mock.calls[0][1].body as FormData).get('title')).toBe('a'.repeat(255));
+  });
+
+  it('does not split a surrogate pair at the title boundary', async () => {
+    fetchMock.mockImplementation(async () => created('p1'));
+    renderForm();
+    pick([jpeg('a'.repeat(254) + '\u{1F600}' + '.jpg')]);
+    clickUpload();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const title = (fetchMock.mock.calls[0][1].body as FormData).get('title') as string;
+    expect(title).toBe('a'.repeat(254));
+  });
+
   it('omits takenAt when the file has no date', async () => {
     fetchMock.mockImplementation(async () => created('p1'));
     renderForm();

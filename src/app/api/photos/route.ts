@@ -98,11 +98,13 @@ export async function POST(request: NextRequest) {
   // Role defaults to member; owner/admin/member may all upload without a collection
   const actor = actorFromSession(session);
 
-  // Header-only Content-Length precheck: a cheap DoS guard that intentionally
-  // precedes the collection 404/403/409 checks, so an oversized body is refused
-  // before formData() buffers it. It is the only exception to the 41 D-19 order
-  // (401 -> 403 -> 404/403 -> 409 -> body validation); every check that reads
-  // the body, including the file.size check, runs after the collection checks.
+  // Header-only Content-Length precheck: a cheap DoS guard ahead of the 41 D-19
+  // order (401 -> 403 -> 404/403 -> 409 -> body validation), so an oversized
+  // body is refused before formData() buffers it. request.formData(), the file
+  // presence check and the zod text-field parse (AUTHZ-07, so a File or
+  // over-long value never reaches Prisma) also run before the collection
+  // checks; the checks that need the file bytes (file.size, magic-byte sniff,
+  // decode) run after them.
   const contentLength = Number(request.headers.get("content-length"));
   if (
     Number.isFinite(contentLength) &&

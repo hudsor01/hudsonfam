@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { TEXT_LIMITS } from "@/lib/schemas";
 import { UPLOAD_BURST_WINDOW_MS, UPLOAD_COPY } from "@/lib/upload-constants";
 import {
   PrepareError,
@@ -71,6 +72,16 @@ function plural(n: number): string {
 
 function baseName(name: string): string {
   return name.replace(/\.[^/.]+$/, "");
+}
+
+// Title sent to the server: the base name cut to TEXT_LIMITS.title UTF-16 code
+// units (what zod .max() counts), never leaving a lone high surrogate behind.
+function photoTitle(name: string): string {
+  const base = baseName(name);
+  if (base.length <= TEXT_LIMITS.title) return base;
+  const cut = base.slice(0, TEXT_LIMITS.title);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
 export function UploadForm({ collections }: { collections: Collection[] }) {
@@ -223,7 +234,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
           body.append("collectionId", selectedCollection);
         }
         body.append("published", "true");
-        body.append("title", baseName(entry.file.name));
+        body.append("title", photoTitle(entry.file.name));
         if (prepared.takenAt) body.append("takenAt", prepared.takenAt);
       } catch (err) {
         if (cancelledRef.current) return;
