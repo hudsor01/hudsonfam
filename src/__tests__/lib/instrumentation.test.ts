@@ -5,7 +5,10 @@ import { REQUIRED_SERVER_ENV } from "@/lib/env";
 
 function stubRequired(present: boolean) {
   for (const name of REQUIRED_SERVER_ENV) {
-    vi.stubEnv(name, present ? (name === "R2_ENDPOINT" ? "https://example.invalid" : "x") : "");
+    let value = "x";
+    if (name === "R2_ENDPOINT") value = "https://example.invalid";
+    if (name === "BETTER_AUTH_SECRET") value = "placeholder-secret-0123456789abcdefghij";
+    vi.stubEnv(name, present ? value : "");
   }
 }
 
