@@ -44,7 +44,9 @@ To run the app on that branch instead of restoring in place, set `DATABASE_URL` 
   neon branches restore <production-branch> ^self@<timestamp> --preserve-under-name <production-branch>_before_restore_<yyyymmdd>
   ```
 
-The pre-restore state is kept under the preserve name; delete it once you are sure. After either path, make one album change in the dashboard so the public photo cache refreshes. Photos uploaded after the restore point leave unused objects in the photo bucket; they are harmless.
+The pre-restore state is kept under the preserve name; delete it once you are sure. After either path, make one album change in the dashboard so the public photo cache refreshes. Photos uploaded after the restore point leave files in the photo bucket with no database row; the daily orphan sweep deletes them (see Trash purge cron), so follow the warning below before restoring.
+
+**Before restoring to an earlier point:** disable the purge cron in Vercel (Project, Settings, Cron Jobs) first. Files of photos uploaded after the restore point have no row once the restore completes, and the next sweep would delete them. Save any files you want to keep, then re-enable the cron.
 
 The reverse case needs a clean-up. A photo purged after the restore point comes back as a database row, but its image files are gone for good, so it shows as a placeholder tile (on the public site too, if it was published). After the restore, remove each such photo: Move to Trash, then Delete permanently in the Trash. Deleting a photo whose files are already missing is safe.
 
@@ -59,3 +61,15 @@ The daily purge (`/api/cron/purge-trash`, 06:17 UTC, `vercel.json`) only runs wh
 Until it is set, the route rejects every call and nothing is purged; trashed photos simply stay in the Trash.
 
 To rotate it, set the new value in Vercel Production and redeploy.
+
+### Orphan sweep
+
+After purging the Trash, the same daily run sweeps photo-bucket files that have no database row. It only looks under `originals/` and `derived/`, only deletes files older than 48 hours, never touches files of photos still in the Trash, and removes at most 1000 files per run. It skips the run entirely if the photo table looks empty or most files look orphaned. Logs show counts only.
+
+Dry run (counts only, never deletes; run from the main checkout, which has `.env.local`):
+
+```sh
+bun run scripts/sweep-orphans.ts
+```
+
+If you restore the database to an earlier point, disable the cron (Project, Settings, Cron Jobs) before the restore and re-enable it after you have saved any files of photos uploaded after the restore point.
