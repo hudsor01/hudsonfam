@@ -63,16 +63,6 @@ export function altFilterWhere(filter: AltFilter): AltWhere {
   }
 }
 
-export const ALT_REVIEW_SELECT = {
-  altText: true,
-  captionSuggestion: true,
-  caption: true,
-  altReviewedAt: true,
-  altRequestedAt: true,
-  altAttemptedAt: true,
-  altGeneratedAt: true,
-} as const;
-
 export type AltReviewRow = StateInput &
   AttemptInput & { captionSuggestion: string | null; caption: string | null };
 

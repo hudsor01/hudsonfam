@@ -287,7 +287,11 @@ describe('inviteFinalizeAfter', () => {
     await expect(
       inviteFinalizeAfter({ id: 'u1', email: 'kid@example.com' }, { getCookie: () => 'tok' }),
     ).resolves.toBeUndefined();
-    expect(spy).toHaveBeenCalledWith('[auth] invite finalize failed', expect.any(Error));
+    expect(spy).toHaveBeenCalledWith(
+      '[auth] invite finalize failed',
+      expect.objectContaining({ name: expect.any(String), message: expect.any(String) }),
+    );
+    expect(spy.mock.calls[0][1]).not.toBeInstanceOf(Error);
     spy.mockRestore();
   });
 
