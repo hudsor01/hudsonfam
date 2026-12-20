@@ -40,6 +40,7 @@ describe('ACTION_ERROR_CODES', () => {
         'DESCRIPTION_TOO_LONG',
         'SLUG_TAKEN',
         'SLUG_RESERVED',
+        'CONCURRENT_CHANGE',
       ].sort(),
     );
   });
@@ -78,6 +79,12 @@ describe('copy constants', () => {
     const copy = actionErrorMessage('TOO_MANY_TO_REORDER', FALLBACK);
     expect(copy).toContain(PHOTO_ID_LIST_MAX.toLocaleString('en-US'));
     expect(copy).not.toContain('Refresh');
+  });
+
+  it('CONCURRENT_CHANGE copy says nothing was saved and to try again', () => {
+    const copy = actionErrorMessage('CONCURRENT_CHANGE', FALLBACK);
+    expect(copy).toContain("didn't go through");
+    expect(copy).toContain('Try again');
   });
 
   it('every code has a copy entry', () => {

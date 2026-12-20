@@ -22,7 +22,7 @@ import {
   collectionInputSchema,
   collectionUpdateSchema,
 } from "@/lib/schemas";
-import { prismaErrorCode } from "@/lib/prisma-errors";
+import { prismaErrorCode, isTransactionConflict } from "@/lib/prisma-errors";
 import { NOT_DELETED } from "@/lib/soft-delete";
 import { nextSortOrder, mergeOrder } from "@/lib/sort-order";
 import { slugify, isReservedSlug, pickSlug } from "@/lib/slug";
@@ -129,11 +129,24 @@ export async function addPhotoToCollection(
 
   try {
     await prisma.$transaction(async (tx) => {
-      // DATA-01: lock the Collection row first so concurrent adds and reorders
-      // on this collection serialise, then take max(sortOrder)+1 over ALL
-      // members (trashed included) so neither a removal nor a later restore can
-      // produce a duplicate position.
-      await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
+      // DATA-01 / 50 WR-01: every Collection row this transaction writes, or
+      // whose memberships it deletes, is locked up front in one statement,
+      // sorted by id, before the Photo row. Remove and reorder lock their
+      // Collection row first too, so no two of these actions can wait on each
+      // other in opposite orders (deadlock). For an album target that is the
+      // target plus every other album holding the photo as a member or cover.
+      // Then max(sortOrder)+1 runs over ALL members (trashed included) so
+      // neither a removal nor a later restore can produce a duplicate position.
+      if (target.kind === "album") {
+        await tx.$queryRaw`
+          SELECT 1 FROM "Collection"
+          WHERE "id" = ${collectionId}
+             OR ("kind" = 'album' AND ("coverPhotoId" = ${photoId}
+                 OR "id" IN (SELECT "collectionId" FROM "CollectionPhoto" WHERE "photoId" = ${photoId})))
+          ORDER BY "id" FOR UPDATE`;
+      } else {
+        await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
+      }
       // D-06: publish first so the Photo row lock is taken early; a concurrent
       // Move to Trash either commits first (count 0, rollback) or waits.
       const published = await tx.photo.updateMany({
@@ -169,6 +182,8 @@ export async function addPhotoToCollection(
     });
   } catch (err) {
     if (err instanceof PhotoUnavailableError) return actionError("NOT_FOUND");
+    // 50 WR-01: a deadlock or write conflict rolled back; nothing was written.
+    if (isTransactionConflict(err)) return actionError("CONCURRENT_CHANGE");
     const code = prismaErrorCode(err);
     // P2002: already a member. P2003/P2025: the photo or collection vanished.
     if (code === "P2002") return actionError("INVALID_INPUT");
@@ -180,7 +195,8 @@ export async function addPhotoToCollection(
 }
 
 // WR-02/D-01: removing the photo clears this album's cover when the cover is
-// that photo, in the same transaction as the delete.
+// that photo, in the same transaction as the delete. 50 WR-01: the Collection
+// row is locked first, the same protocol as add and reorder.
 export async function removePhotoFromCollection(
   collectionId: string,
   photoId: string
@@ -197,6 +213,7 @@ export async function removePhotoFromCollection(
 
   try {
     await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
       await tx.collectionPhoto.delete({
         where: { collectionId_photoId: { collectionId, photoId } },
       });
@@ -206,6 +223,7 @@ export async function removePhotoFromCollection(
       });
     });
   } catch (err) {
+    if (isTransactionConflict(err)) return actionError("CONCURRENT_CHANGE");
     if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
     throw err;
   }
@@ -271,6 +289,7 @@ export async function reorderCollectionPhoto(
       return true;
     });
   } catch (err) {
+    if (isTransactionConflict(err)) return actionError("CONCURRENT_CHANGE");
     if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
     throw err;
   }

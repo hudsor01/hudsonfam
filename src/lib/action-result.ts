@@ -21,6 +21,7 @@ export const ACTION_ERROR_CODES = {
   DESCRIPTION_TOO_LONG: "DESCRIPTION_TOO_LONG",
   SLUG_TAKEN: "SLUG_TAKEN",
   SLUG_RESERVED: "SLUG_RESERVED",
+  CONCURRENT_CHANGE: "CONCURRENT_CHANGE",
 } as const;
 
 export type ActionErrorCode = keyof typeof ACTION_ERROR_CODES;
@@ -66,6 +67,9 @@ export const ACTION_ERROR_COPY: Partial<Record<ActionErrorCode, string>> = {
   SELF_ACCOUNT_LOCKED: "You can't change your own account.",
   TITLE_REQUIRED: "Title is required",
   COVER_NOT_IN_COLLECTION: "Cover photo must be in this collection",
+  // 50 WR-01: the database rolled the change back because another change to the same photos was saving at that moment.
+  CONCURRENT_CHANGE:
+    "Another change to these photos was saving at the same moment, so this one didn't go through. Try again.",
 };
 
 /** Map a returned code to UI-SPEC copy; unknown or uncopied codes yield `fallback` (never the raw code). */

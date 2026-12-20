@@ -110,11 +110,15 @@ function rawSql(call = 0): string {
 
 // DATA-01: the Collection row lock is the first statement of the transaction,
 // bound as a parameter, and runs before the sortOrder read or member re-read.
-function expectCollectionLockBefore(read: { mock: { invocationCallOrder: number[] } }, id: string) {
+function expectCollectionLockBefore(
+  read: { mock: { invocationCallOrder: number[] } },
+  id: string,
+  params: unknown[] = [id],
+) {
   expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1);
   expect(rawSql()).toContain('FOR UPDATE');
   expect(rawSql()).toContain('"Collection"');
-  expect(prismaMock.$queryRaw.mock.calls[0].slice(1)).toEqual([id]);
+  expect(prismaMock.$queryRaw.mock.calls[0].slice(1)).toEqual(params);
   expect(prismaMock.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
     read.mock.invocationCallOrder[0]
   );
@@ -203,7 +207,8 @@ describe('addPhotoToCollection', () => {
 
     await addPhotoToCollection('col1', 'p1');
 
-    expectCollectionLockBefore(prismaMock.collectionPhoto.aggregate, 'col1');
+    // Album target: the target plus every album holding p1 as cover or member.
+    expectCollectionLockBefore(prismaMock.collectionPhoto.aggregate, 'col1', ['col1', 'p1', 'p1']);
     // The read and the write happen inside the same transaction.
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
     expect(prismaMock.$transaction.mock.calls[0][0]).toBeTypeOf('function');
@@ -301,6 +306,41 @@ describe('addPhotoToCollection', () => {
     });
     expect(prismaMock.photo.update).not.toHaveBeenCalled();
     expect(mockRevalidatePath).toHaveBeenCalledWith('/photos');
+  });
+
+  // 50 WR-01: every Collection row the add writes (other albums' covers) or
+  // whose memberships it deletes (exclusivity) is locked in ONE statement,
+  // sorted by id, before the Photo row, so add, remove and reorder never wait
+  // on each other in opposite orders.
+  it('locks the target and every album holding the photo as cover or member, sorted by id, before the Photo row', async () => {
+    prismaMock.collectionPhoto.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.collectionPhoto.create.mockResolvedValue({});
+
+    await addPhotoToCollection('col1', 'p1');
+
+    const sql = rawSql().replace(/\s+/g, ' ');
+    expect(sql).toContain('FROM "Collection" WHERE "id" = ?');
+    expect(sql).toContain(`"kind" = 'album'`);
+    expect(sql).toContain('"coverPhotoId" = ?');
+    expect(sql).toContain('"id" IN (SELECT "collectionId" FROM "CollectionPhoto" WHERE "photoId" = ?)');
+    expect(sql).toMatch(/ORDER BY "id" FOR UPDATE\s*$/);
+    expect(prismaMock.$queryRaw.mock.calls[0].slice(1)).toEqual(['col1', 'p1', 'p1']);
+    const lock = prismaMock.$queryRaw.mock.invocationCallOrder[0];
+    // One lock statement only: no Collection row is locked later in the transaction.
+    expect(prismaMock.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(lock).toBeLessThan(prismaMock.photo.updateMany.mock.invocationCallOrder[0]);
+    expect(lock).toBeLessThan(prismaMock.collection.updateMany.mock.invocationCallOrder[0]);
+    expect(lock).toBeLessThan(prismaMock.collectionPhoto.deleteMany.mock.invocationCallOrder[0]);
+  });
+
+  it('a surface target locks only its own Collection row', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue(memorialSurface);
+    prismaMock.collectionPhoto.create.mockResolvedValue({});
+
+    expect(await addPhotoToCollection('mem1', 'p1')).toEqual({ ok: true });
+
+    expect(rawSql()).not.toContain('coverPhotoId');
+    expect(prismaMock.$queryRaw.mock.calls[0].slice(1)).toEqual(['mem1']);
   });
 
   it('publishes inside the transaction after the lock and before the membership is created', async () => {
@@ -488,6 +528,18 @@ describe('removePhotoFromCollection', () => {
     expect(prismaMock.collectionPhoto.delete).toHaveBeenCalledWith({
       where: { collectionId_photoId: { collectionId: 'col1', photoId: 'p1' } },
     });
+  });
+
+  // 50 WR-01: the same lock protocol as add and reorder.
+  it('locks the Collection row (FOR UPDATE, bound id) before deleting the membership', async () => {
+    prismaMock.collectionPhoto.delete.mockResolvedValue({});
+
+    expect(await removePhotoFromCollection('col1', 'p1')).toEqual({ ok: true });
+
+    expectCollectionLockBefore(prismaMock.collectionPhoto.delete, 'col1');
+    expect(prismaMock.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      prismaMock.collection.updateMany.mock.invocationCallOrder[0]
+    );
   });
 
   it('deletes the membership and clears that album cover in one transaction', async () => {
@@ -1528,6 +1580,43 @@ describe('AUTHZ-07 typed Prisma errors', () => {
     prismaMock.collectionPhoto.count.mockResolvedValue(1);
     prismaMock.$transaction.mockRejectedValue(prismaErr('P2025'));
     expect(await reorderCollectionPhoto('c1', ['p1'])).toEqual(NOT_FOUND);
+  });
+
+  // 50 WR-01: Postgres broke a deadlock or write conflict; the transaction rolled back.
+  const deadlockFromRaw = () =>
+    Object.assign(new Error('Raw query failed'), {
+      code: 'P2010',
+      meta: { driverAdapterError: { cause: { kind: 'TransactionWriteConflict', originalCode: '40P01' } } },
+    });
+  const CONCURRENT_CHANGE = { ok: false, error: 'CONCURRENT_CHANGE' };
+
+  it('addPhotoToCollection: P2034 -> CONCURRENT_CHANGE', async () => {
+    prismaMock.collectionPhoto.deleteMany.mockRejectedValue(prismaErr('P2034'));
+    expect(await addPhotoToCollection('c1', 'p1')).toEqual(CONCURRENT_CHANGE);
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('addPhotoToCollection: a deadlock on the lock statement (P2010 / 40P01) -> CONCURRENT_CHANGE', async () => {
+    prismaMock.$queryRaw.mockRejectedValue(deadlockFromRaw());
+    expect(await addPhotoToCollection('c1', 'p1')).toEqual(CONCURRENT_CHANGE);
+    expect(prismaMock.collectionPhoto.create).not.toHaveBeenCalled();
+  });
+
+  it('removePhotoFromCollection: P2034 -> CONCURRENT_CHANGE', async () => {
+    prismaMock.collectionPhoto.delete.mockRejectedValue(prismaErr('P2034'));
+    expect(await removePhotoFromCollection('c1', 'p1')).toEqual(CONCURRENT_CHANGE);
+  });
+
+  it('removePhotoFromCollection: a deadlock on the lock statement -> CONCURRENT_CHANGE', async () => {
+    prismaMock.$queryRaw.mockRejectedValue(deadlockFromRaw());
+    expect(await removePhotoFromCollection('c1', 'p1')).toEqual(CONCURRENT_CHANGE);
+    expect(prismaMock.collectionPhoto.delete).not.toHaveBeenCalled();
+  });
+
+  it('reorderCollectionPhoto: P2034 -> CONCURRENT_CHANGE', async () => {
+    prismaMock.collectionPhoto.count.mockResolvedValue(1);
+    prismaMock.$transaction.mockRejectedValue(prismaErr('P2034'));
+    expect(await reorderCollectionPhoto('c1', ['p1'])).toEqual(CONCURRENT_CHANGE);
   });
 
   it('setPhotoLayout: P2025 -> NOT_FOUND', async () => {
