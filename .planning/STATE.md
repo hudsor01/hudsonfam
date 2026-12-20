@@ -41,7 +41,7 @@ Last activity: 2026-12-20
 Plan and execute Phase 50 (tech debt from `.planning/v7.0-MILESTONE-AUDIT.md`, status tech_debt, 61/61 requirements), then complete-milestone (archive and tag). Earlier Phase 46 branch notes are history: that phase shipped as part of v7.0.
 
 - Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
-- Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-up PR for the oauth-proxy errorURL re-check (07443bf) and review fixes (5ad681f) pending merge to main.
+- Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-ups 07443bf (oauth-proxy errorURL re-check) and 5ad681f (review fixes) are in main (reachable from the main ref, checked 2026-12-20).
 - Dependabot on main: happy-dom (high) and vitest (moderate) are resolved by Phase 46 (happy-dom 21.0.4, vitest and @vitest/mocker 5.1.2 on the phase branch; `bun audit` no longer lists them). The alerts close when the Phase 46 PR merges to main
 
 v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45 Account/email -> 46 Remaining deps -> 47 Data integrity -> 48 Tests/CI/automation -> 49 A11y/alt text/monitoring/docs
