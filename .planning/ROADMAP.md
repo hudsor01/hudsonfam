@@ -813,7 +813,7 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 50-01-PLAN.md — Album cover cleared when membership ends, membership-checked public cover, publish inside the membership transaction (D-01..D-03, D-06)
+- [x] 50-01-PLAN.md — Album cover cleared when membership ends, membership-checked public cover, publish inside the membership transaction (D-01..D-03, D-06)
 - [ ] 50-02-PLAN.md — Menu slugs validated per element with shared bounds; bounded MenuProvider and full-menu toast (D-04, D-05)
 - [ ] 50-03-PLAN.md — R2 orphan sweep core and R2/Prisma adapter with age, prefix, id, row and wrong-database guards (D-07)
 - [ ] 50-04-PLAN.md — Lint fails on warnings; placeholder keeps its own CSP under next start/dev (D-10, D-11)
@@ -849,4 +849,4 @@ D-21 (SECURITY.md for phases 41, 42, 44) runs through the orchestrator's gsd-sec
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 23/23 | Complete    | 2026-12-20 |
-| 50. v7.0 Audit Tech Debt Cleanup | 0/11 | Planned | - |
+| 50. v7.0 Audit Tech Debt Cleanup | 1/11 | In Progress|  |
