@@ -11,6 +11,9 @@ import { NextRequest } from 'next/server';
 const mockPurgeExpiredTrash = vi.fn();
 const mockRevalidateTag = vi.fn();
 const mockUpdateTag = vi.fn();
+const mockSweepOrphans = vi.fn();
+const SWEEP_IO = { sentinel: 'sweep-io' };
+const mockCreateR2SweepIO = vi.fn(() => SWEEP_IO);
 
 // DATA-08: spy on cache invalidation (the real revalidateTag needs a request store).
 vi.mock('next/cache', async (importOriginal) => ({
@@ -21,6 +24,11 @@ vi.mock('next/cache', async (importOriginal) => ({
 
 vi.mock('@/lib/trash', () => ({
   purgeExpiredTrash: (...args: unknown[]) => mockPurgeExpiredTrash(...args),
+}));
+
+vi.mock('@/lib/r2-sweep', () => ({
+  sweepOrphans: (...args: unknown[]) => mockSweepOrphans(...args),
+  createR2SweepIO: () => mockCreateR2SweepIO(),
 }));
 
 import * as route from '@/app/api/cron/purge-trash/route';
@@ -41,13 +49,34 @@ async function expectUnauthorized(res: Response) {
   expect(await res.json()).toEqual({ error: 'Unauthorized' });
   expect(mockPurgeExpiredTrash).not.toHaveBeenCalled();
   expect(mockRevalidateTag).not.toHaveBeenCalled();
+  expect(mockSweepOrphans).not.toHaveBeenCalled();
+  expect(mockCreateR2SweepIO).not.toHaveBeenCalled();
 }
+
+const SWEEP_RESULT = {
+  dryRun: false,
+  scanned: 40,
+  unparsed: 0,
+  young: 1,
+  live: 36,
+  referenced: 0,
+  candidates: 3,
+  deleted: 3,
+  failed: 0,
+  errorCodes: [],
+  complete: true,
+  aborted: null,
+  byPrefix: { 'originals/': 1 },
+  byAge: { old: 3 },
+};
+const SWEEP_SUMMARY = { scanned: 40, candidates: 3, deleted: 3, failed: 0, complete: true, aborted: null };
 
 const ORIGINAL = process.env.CRON_SECRET;
 
 beforeEach(() => {
   vi.clearAllMocks();
   mockPurgeExpiredTrash.mockResolvedValue({ purged: 3, failed: 1, remaining: 0 });
+  mockSweepOrphans.mockResolvedValue(SWEEP_RESULT);
   vi.spyOn(console, 'info').mockImplementation(() => {});
 });
 
@@ -102,7 +131,7 @@ describe('GET /api/cron/purge-trash with CRON_SECRET set', () => {
     const res = await call(`Bearer ${TEST_SECRET}`);
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toContain('no-store');
-    expect(await res.json()).toEqual({ purged: 3, failed: 1, remaining: 0 });
+    expect(await res.json()).toEqual({ purged: 3, failed: 1, remaining: 0, sweep: SWEEP_SUMMARY });
     expect(mockPurgeExpiredTrash).toHaveBeenCalledTimes(1);
     // The cutoff is computed server-side; nothing from the request is passed in.
     expect(mockPurgeExpiredTrash).toHaveBeenCalledWith();
@@ -134,8 +163,60 @@ describe('GET /api/cron/purge-trash with CRON_SECRET set', () => {
   it('logs the counts and never the secret or the header', async () => {
     const info = vi.mocked(console.info);
     await call(`Bearer ${TEST_SECRET}`);
-    expect(info).toHaveBeenCalledWith('purge-trash', { purged: 3, failed: 1, remaining: 0 });
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info).toHaveBeenCalledWith('purge-trash', {
+      purged: 3,
+      failed: 1,
+      remaining: 0,
+      sweep: SWEEP_SUMMARY,
+    });
     expect(JSON.stringify(info.mock.calls)).not.toContain(TEST_SECRET);
+  });
+
+  it('runs the sweep once, after the purge, with the R2 adapter and no options', async () => {
+    await call(`Bearer ${TEST_SECRET}`);
+    expect(mockSweepOrphans).toHaveBeenCalledTimes(1);
+    expect(mockSweepOrphans).toHaveBeenCalledWith(SWEEP_IO);
+    expect(mockPurgeExpiredTrash.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSweepOrphans.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('runs the sweep even when nothing was purged', async () => {
+    mockPurgeExpiredTrash.mockResolvedValue({ purged: 0, failed: 0, remaining: 0 });
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    expect(mockSweepOrphans).toHaveBeenCalledTimes(1);
+    expect((await res.json()).sweep).toEqual(SWEEP_SUMMARY);
+  });
+
+  it('keeps the purge counts, returns sweep null and logs only a code when the sweep fails', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockSweepOrphans.mockRejectedValue(
+      Object.assign(new Error('secret-detail originals/zz/abc.webp'), { name: 'S3ServiceException' }),
+    );
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toContain('no-store');
+    expect(await res.json()).toEqual({ purged: 3, failed: 1, remaining: 0, sweep: null });
+    expect(err).toHaveBeenCalledTimes(1);
+    expect(err).toHaveBeenCalledWith('purge-trash: orphan sweep failed', { code: 'S3ServiceException' });
+    expect(JSON.stringify(err.mock.calls)).not.toContain('originals/');
+    expect(JSON.stringify(err.mock.calls)).not.toContain('secret-detail');
+    expect(mockRevalidateTag).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts no R2 key in any log or in the response, even if the sweep result carried keys', async () => {
+    const KEY = 'originals/unassigned/leak-me.webp';
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockSweepOrphans.mockResolvedValue({ ...SWEEP_RESULT, keys: [KEY], byPrefix: { [KEY]: 1 } });
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    const body = JSON.stringify(await res.json());
+    const logs = JSON.stringify([
+      ...vi.mocked(console.info).mock.calls,
+      ...vi.mocked(console.error).mock.calls,
+    ]);
+    expect(body).not.toContain('leak-me');
+    expect(logs).not.toContain('leak-me');
   });
 });
 
