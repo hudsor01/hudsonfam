@@ -98,7 +98,8 @@ export async function getPublicUncollectedPhotos(): Promise<PublicPhoto[]> {
 /**
  * Public album cards. Lists EVERY album (D-15), including those with no
  * visible photos. Counts and covers consider published, non-trashed photos
- * only; a trashed or unpublished cover falls back to the first visible photo.
+ * only. WR-02/D-02: the cover is used only when it is published, not trashed
+ * and still a member of THIS album; otherwise the first visible photo.
  */
 export async function getPublicAlbumCards(): Promise<PublicAlbumCard[]> {
   "use cache: remote";
@@ -113,7 +114,19 @@ export async function getPublicAlbumCards(): Promise<PublicAlbumCard[]> {
       title: true,
       description: true,
       date: true,
-      coverPhoto: { select: { id: true, published: true, deletedAt: true } },
+      coverPhoto: {
+        select: {
+          id: true,
+          published: true,
+          deletedAt: true,
+          // A nested where cannot reference the parent album id, so the cover's
+          // album memberships are selected and compared in the map below.
+          collections: {
+            where: { collection: { is: { kind: COLLECTION_KIND.ALBUM } } },
+            select: { collectionId: true },
+          },
+        },
+      },
       photos: {
         where: PUBLISHED_PHOTO,
         orderBy: [...BY_SORT_ORDER],
@@ -133,7 +146,9 @@ export async function getPublicAlbumCards(): Promise<PublicAlbumCard[]> {
     description: a.description,
     date: a.date,
     coverPhotoId:
-      a.coverPhoto?.published && a.coverPhoto.deletedAt === null
+      a.coverPhoto?.published &&
+      a.coverPhoto.deletedAt === null &&
+      a.coverPhoto.collections.some((m) => m.collectionId === a.id)
         ? a.coverPhoto.id
         : (a.photos[0]?.photo.id ?? null),
     photoCount: a._count.photos,
