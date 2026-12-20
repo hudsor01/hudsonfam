@@ -32,6 +32,8 @@ export const ALLOWLIST: Record<string, string> = {
     'Browser-side upload helper; `photo: {` is the upload response object, no database access.',
   'src/lib/permissions.ts':
     'Types only: `photo: { uploadedById }` is a parameter shape for the permission helpers, no query.',
+  'src/lib/r2-sweep.ts':
+    'Orphan sweep: trashed Photo rows must count as existing so their R2 objects are kept (Phase 50 D-07).',
   'src/lib/upload-limits.ts':
     'Upload-rate counts include trashed uploads by design (moving a photo to Trash must not refund the daily quota).',
 };
