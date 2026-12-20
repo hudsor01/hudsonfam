@@ -69,7 +69,15 @@ const SWEEP_RESULT = {
   byPrefix: { 'originals/': 1 },
   byAge: { old: 3 },
 };
-const SWEEP_SUMMARY = { scanned: 40, candidates: 3, deleted: 3, failed: 0, complete: true, aborted: null };
+const SWEEP_SUMMARY = {
+  dryRun: false,
+  scanned: 40,
+  candidates: 3,
+  deleted: 3,
+  failed: 0,
+  complete: true,
+  aborted: null,
+};
 
 const ORIGINAL = process.env.CRON_SECRET;
 
@@ -78,9 +86,12 @@ beforeEach(() => {
   mockPurgeExpiredTrash.mockResolvedValue({ purged: 3, failed: 1, remaining: 0 });
   mockSweepOrphans.mockResolvedValue(SWEEP_RESULT);
   vi.spyOn(console, 'info').mockImplementation(() => {});
+  // Default: the production deployment (real deletes). WR-02 tests override it.
+  vi.stubEnv('VERCEL_ENV', 'production');
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   if (ORIGINAL === undefined) delete process.env.CRON_SECRET;
   else process.env.CRON_SECRET = ORIGINAL;
   vi.restoreAllMocks();
@@ -173,13 +184,29 @@ describe('GET /api/cron/purge-trash with CRON_SECRET set', () => {
     expect(JSON.stringify(info.mock.calls)).not.toContain(TEST_SECRET);
   });
 
-  it('runs the sweep once, after the purge, with the R2 adapter and no options', async () => {
+  it('runs the sweep once, after the purge, with the R2 adapter; production deletes for real', async () => {
     await call(`Bearer ${TEST_SECRET}`);
     expect(mockSweepOrphans).toHaveBeenCalledTimes(1);
-    expect(mockSweepOrphans).toHaveBeenCalledWith(SWEEP_IO);
+    expect(mockSweepOrphans).toHaveBeenCalledWith(SWEEP_IO, { dryRun: false });
     expect(mockPurgeExpiredTrash.mock.invocationCallOrder[0]).toBeLessThan(
       mockSweepOrphans.mock.invocationCallOrder[0],
     );
+  });
+
+  // 50 WR-02: a non-production deployment (or next dev / next start) may pair a
+  // branch database with the production bucket, so it only ever counts.
+  it.each([
+    ['preview', 'preview'],
+    ['development', 'development'],
+    ['unset (next dev / next start)', undefined],
+    ['an unexpected value', 'Production'],
+  ])('VERCEL_ENV %s runs the sweep as a dry run and reports it', async (_label, value) => {
+    vi.stubEnv('VERCEL_ENV', value);
+    mockSweepOrphans.mockResolvedValue({ ...SWEEP_RESULT, dryRun: true, deleted: 0 });
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    expect(res.status).toBe(200);
+    expect(mockSweepOrphans).toHaveBeenCalledWith(SWEEP_IO, { dryRun: true });
+    expect((await res.json()).sweep).toEqual({ ...SWEEP_SUMMARY, dryRun: true, deleted: 0 });
   });
 
   it('runs the sweep even when nothing was purged', async () => {

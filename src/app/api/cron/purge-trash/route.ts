@@ -28,9 +28,13 @@ function sha256(value: string): Buffer {
  * deletes only objects that parse as photo keys, are older than 48 h, and have
  * no Photo row (trashed rows included) by id or key; it is bounded per run and
  * aborts with zero deletions on a database error, an empty Photo table or an
- * implausible orphan ratio (wrong database). The route passes no options. A
- * sweep failure never fails the purge: the purge counts are still returned with
- * `sweep: null` and only a sanitized error code is logged.
+ * implausible orphan ratio (wrong database). 50 WR-02: real deletes happen only
+ * when VERCEL_ENV is "production". Anywhere else (preview, `next dev`,
+ * `next start`) the same sweep runs with dryRun: true and the response reports
+ * `dryRun: true`, so a non-production database paired with the production
+ * bucket can never delete objects. A sweep failure never fails the purge: the
+ * purge counts are still returned with `sweep: null` and only a sanitized error
+ * code is logged.
  *
  * The cutoff and batch size are server-side; no query parameter is read. The
  * response is counts only (no R2 keys) and never cached. Reading request headers keeps this
@@ -55,6 +59,7 @@ export async function GET(request: NextRequest) {
 
   // D-07: the sweep deletes R2 objects only (no rows, no public cache change).
   let sweep: {
+    dryRun: boolean;
     scanned: number;
     candidates: number;
     deleted: number;
@@ -63,8 +68,11 @@ export async function GET(request: NextRequest) {
     aborted: SweepResult["aborted"];
   } | null = null;
   try {
-    const r = await sweepOrphans(createR2SweepIO());
+    // 50 WR-02: only the production deployment deletes; everything else counts.
+    const live = process.env.VERCEL_ENV === "production";
+    const r = await sweepOrphans(createR2SweepIO(), { dryRun: !live });
     sweep = {
+      dryRun: r.dryRun,
       scanned: r.scanned,
       candidates: r.candidates,
       deleted: r.deleted,
