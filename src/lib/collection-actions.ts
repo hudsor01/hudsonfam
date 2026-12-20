@@ -83,6 +83,15 @@ function reorderWrites(members: MemberPosition[], supplied: string[]): MemberPos
     .filter(({ photoId, sortOrder }) => before.get(photoId) !== sortOrder);
 }
 
+// DATA-01/D-06: thrown inside the membership transaction when the guarded
+// publish matches no live photo, so the whole transaction rolls back. Not
+// exported: this is a "use server" module.
+class PhotoUnavailableError extends Error {}
+
+// DATA-01/D-06: the publish runs inside the membership transaction, guarded on
+// deletedAt null, so a membership never exists without its publish and a
+// trashed photo is never published. WR-02/D-01: a membership that ends in this
+// action clears any album cover pointing at the photo in the same transaction.
 export async function addPhotoToCollection(
   collectionId: string,
   photoId: string
@@ -124,11 +133,23 @@ export async function addPhotoToCollection(
       // members (trashed included) so neither a removal nor a later restore can
       // produce a duplicate position.
       await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
+      // D-06: publish first so the Photo row lock is taken early; a concurrent
+      // Move to Trash either commits first (count 0, rollback) or waits.
+      const published = await tx.photo.updateMany({
+        where: { id: photoId, deletedAt: null },
+        data: { published: true },
+      });
+      if (published.count !== 1) throw new PhotoUnavailableError();
       const { _max } = await tx.collectionPhoto.aggregate({
         where: { collectionId },
         _max: { sortOrder: true },
       });
       if (target.kind === "album") {
+        // D-01: the photo leaves its other albums, so none may keep it as cover.
+        await tx.collection.updateMany({
+          where: { kind: "album", id: { not: collectionId }, coverPhotoId: photoId },
+          data: { coverPhotoId: null },
+        });
         // COLL-01 album exclusivity: a photo's "home" is at most ONE album-kind
         // collection. Atomically remove the photo from every OTHER album-kind
         // collection, then create the new membership. Surface memberships
@@ -145,9 +166,8 @@ export async function addPhotoToCollection(
         data: { collectionId, photoId, sortOrder: nextSortOrder(_max.sortOrder) },
       });
     });
-
-    await prisma.photo.update({ where: { id: photoId }, data: { published: true } });
   } catch (err) {
+    if (err instanceof PhotoUnavailableError) return actionError("NOT_FOUND");
     const code = prismaErrorCode(err);
     // P2002: already a member. P2003/P2025: the photo or collection vanished.
     if (code === "P2002") return actionError("INVALID_INPUT");
@@ -158,6 +178,8 @@ export async function addPhotoToCollection(
   return actionOk();
 }
 
+// WR-02/D-01: removing the photo clears this album's cover when the cover is
+// that photo, in the same transaction as the delete.
 export async function removePhotoFromCollection(
   collectionId: string,
   photoId: string
@@ -173,8 +195,14 @@ export async function removePhotoFromCollection(
   if (!canMutateCollection(actor, collection)) return actionError("PERMISSION_DENIED");
 
   try {
-    await prisma.collectionPhoto.delete({
-      where: { collectionId_photoId: { collectionId, photoId } },
+    await prisma.$transaction(async (tx) => {
+      await tx.collectionPhoto.delete({
+        where: { collectionId_photoId: { collectionId, photoId } },
+      });
+      await tx.collection.updateMany({
+        where: { id: collectionId, coverPhotoId: photoId },
+        data: { coverPhotoId: null },
+      });
     });
   } catch (err) {
     if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");

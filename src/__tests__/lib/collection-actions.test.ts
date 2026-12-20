@@ -82,6 +82,14 @@ const featuredSurface = { kind: 'surface', slug: 'featured', createdById: null }
 const NOT_FOUND = { ok: false, error: 'NOT_FOUND' };
 const INVALID_INPUT = { ok: false, error: 'INVALID_INPUT' };
 
+// D-06/D-01: the publish and the cover clearing run inside the transaction, so
+// every test gets a passthrough transaction and a live photo by default.
+beforeEach(() => {
+  passthroughTransaction();
+  prismaMock.photo.updateMany.mockResolvedValue({ count: 1 });
+  prismaMock.collection.updateMany.mockResolvedValue({ count: 0 });
+});
+
 function useTransactionPassthrough() {
   passthroughTransaction();
 }
@@ -207,10 +215,11 @@ describe('addPhotoToCollection', () => {
 
     await addPhotoToCollection('col1', 'p1');
 
-    expect(prismaMock.photo.update).toHaveBeenCalledWith({
-      where: { id: 'p1' },
+    expect(prismaMock.photo.updateMany).toHaveBeenCalledWith({
+      where: { id: 'p1', deletedAt: null },
       data: { published: true },
     });
+    expect(prismaMock.photo.update).not.toHaveBeenCalled();
   });
 
   it('revalidates surfaces', async () => {
@@ -285,11 +294,64 @@ describe('addPhotoToCollection', () => {
       data: { collectionId: 'mem1', photoId: 'p1', sortOrder: 3 },
     });
     // Surface add still publishes + revalidates.
-    expect(prismaMock.photo.update).toHaveBeenCalledWith({
-      where: { id: 'p1' },
+    expect(prismaMock.photo.updateMany).toHaveBeenCalledWith({
+      where: { id: 'p1', deletedAt: null },
       data: { published: true },
     });
+    expect(prismaMock.photo.update).not.toHaveBeenCalled();
     expect(mockRevalidatePath).toHaveBeenCalledWith('/photos');
+  });
+
+  it('publishes inside the transaction after the lock and before the membership is created', async () => {
+    prismaMock.collectionPhoto.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.collectionPhoto.create.mockResolvedValue({});
+
+    await addPhotoToCollection('col1', 'p1');
+
+    const publish = prismaMock.photo.updateMany.mock.invocationCallOrder[0];
+    expect(prismaMock.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(publish);
+    expect(publish).toBeLessThan(prismaMock.collectionPhoto.create.mock.invocationCallOrder[0]);
+  });
+
+  it('rolls back with NOT_FOUND when the guarded publish matches no live photo (count 0)', async () => {
+    prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
+
+    expect(await addPhotoToCollection('col1', 'p1')).toEqual(NOT_FOUND);
+
+    expect(prismaMock.collectionPhoto.create).not.toHaveBeenCalled();
+    expect(prismaMock.collectionPhoto.deleteMany).not.toHaveBeenCalled();
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('clears the cover of every OTHER album that uses the photo, before the exclusivity deleteMany', async () => {
+    prismaMock.collectionPhoto.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.collectionPhoto.create.mockResolvedValue({});
+
+    await addPhotoToCollection('col1', 'p1');
+
+    expect(prismaMock.collection.updateMany).toHaveBeenCalledWith({
+      where: { kind: 'album', id: { not: 'col1' }, coverPhotoId: 'p1' },
+      data: { coverPhotoId: null },
+    });
+    expect(prismaMock.collection.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      prismaMock.collectionPhoto.deleteMany.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('does not clear any cover when the target is a surface', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue({
+      id: 'mem1',
+      kind: 'surface',
+      slug: 'memorial',
+      createdById: null,
+    });
+    prismaMock.collectionPhoto.create.mockResolvedValue({});
+
+    expect(await addPhotoToCollection('mem1', 'p1')).toEqual({ ok: true });
+
+    expect(prismaMock.photo.updateMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.collection.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.collectionPhoto.deleteMany).not.toHaveBeenCalled();
   });
 
   it('maps a failed lock or sortOrder read like any other transaction error', async () => {
@@ -425,6 +487,28 @@ describe('removePhotoFromCollection', () => {
     expect(prismaMock.collectionPhoto.delete).toHaveBeenCalledWith({
       where: { collectionId_photoId: { collectionId: 'col1', photoId: 'p1' } },
     });
+  });
+
+  it('deletes the membership and clears that album cover in one transaction', async () => {
+    prismaMock.collectionPhoto.delete.mockResolvedValue({});
+
+    expect(await removePhotoFromCollection('col1', 'p1')).toEqual({ ok: true });
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(prismaMock.collection.updateMany).toHaveBeenCalledWith({
+      where: { id: 'col1', coverPhotoId: 'p1' },
+      data: { coverPhotoId: null },
+    });
+    expect(prismaMock.collectionPhoto.delete.mock.invocationCallOrder[0]).toBeLessThan(
+      prismaMock.collection.updateMany.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('returns NOT_FOUND and leaves the cover alone when the membership is gone (P2025)', async () => {
+    prismaMock.collectionPhoto.delete.mockRejectedValue(prismaErr('P2025'));
+
+    expect(await removePhotoFromCollection('col1', 'p1')).toEqual(NOT_FOUND);
+    expect(prismaMock.collection.updateMany).not.toHaveBeenCalled();
   });
 
   it('does NOT call photo.update', async () => {
@@ -1408,7 +1492,7 @@ describe('AUTHZ-07 typed Prisma errors', () => {
 
   it.each(['P2003', 'P2025'])('addPhotoToCollection: %s -> NOT_FOUND', async (code) => {
     prismaMock.collectionPhoto.create.mockResolvedValue({});
-    prismaMock.photo.update.mockRejectedValue(prismaErr(code));
+    prismaMock.photo.updateMany.mockRejectedValue(prismaErr(code));
     expect(await addPhotoToCollection('c1', 'p1')).toEqual(NOT_FOUND);
   });
 
