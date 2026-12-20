@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: milestone_complete
+status: planning
 last_updated: "2026-12-20T17:18:31.219Z"
 last_activity: 2026-12-20
 progress:
-  total_phases: 9
+  total_phases: 10
   completed_phases: 9
   total_plans: 122
   completed_plans: 122
-  percent: 100
-stopped_at: Milestone complete (Phase 49 was final phase)
+  percent: 90
+stopped_at: Phase 50 added from the v7.0 milestone audit
 ---
 
 # State
@@ -21,13 +21,13 @@ stopped_at: Milestone complete (Phase 49 was final phase)
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Milestone complete
+**Current focus:** Phase 50 — v7.0 Audit Tech Debt Cleanup
 
 ## Current Position
 
-Phase: 49
-Plan: 23 of 23
-Status: Milestone complete
+Phase: 50 (v7.0 Audit Tech Debt Cleanup)
+Plan: Not planned yet
+Status: Ready to plan
 Last activity: 2026-12-20
 
 ## What's Done
@@ -39,13 +39,19 @@ Last activity: 2026-12-20
 
 ## What's Next
 
-Close v7.0: milestone audit, then complete-milestone (archive and tag). Earlier Phase 46 branch notes are history: that phase shipped as part of v7.0.
+Plan and execute Phase 50 (tech debt from `.planning/v7.0-MILESTONE-AUDIT.md`, status tech_debt, 61/61 requirements), then complete-milestone (archive and tag). Earlier Phase 46 branch notes are history: that phase shipped as part of v7.0.
 
 - Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
 - Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-up PR for the oauth-proxy errorURL re-check (07443bf) and review fixes (5ad681f) pending merge to main.
 - Dependabot on main: happy-dom (high) and vitest (moderate) are resolved by Phase 46 (happy-dom 21.0.4, vitest and @vitest/mocker 5.1.2 on the phase branch; `bun audit` no longer lists them). The alerts close when the Phase 46 PR merges to main
 
 v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45 Account/email -> 46 Remaining deps -> 47 Data integrity -> 48 Tests/CI/automation -> 49 A11y/alt text/monitoring/docs
+
+## Accumulated Context
+
+### Roadmap Evolution
+
+- Phase 50 added 2026-12-20: v7.0 Audit Tech Debt Cleanup (owner chose cleanup before close-out)
 
 ## Deferred Items
 
