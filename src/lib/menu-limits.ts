@@ -9,6 +9,9 @@ export const MENU_RAW_MAX = 5000;
 
 export const MENU_FULL_MESSAGE = `Your menu holds up to ${MENU_MAX_ITEMS} recipes. Remove one to add another.`;
 
+// 50 IN-07: shown once when a saved menu over the cap is trimmed on load.
+export const MENU_TRIMMED_MESSAGE = `Your menu holds up to ${MENU_MAX_ITEMS} recipes, so only the first ${MENU_MAX_ITEMS} were kept.`;
+
 export function isMenuSlug(value: unknown): value is string {
   return (
     typeof value === "string" &&

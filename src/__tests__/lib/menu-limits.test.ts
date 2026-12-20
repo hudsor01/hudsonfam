@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   MENU_FULL_MESSAGE,
+  MENU_TRIMMED_MESSAGE,
   MENU_MAX_ITEMS,
   MENU_SLUG_MAX,
   isMenuSlug,
@@ -35,5 +36,9 @@ describe('sanitizeMenuSlugs', () => {
 
   it('full message mentions the cap', () => {
     expect(MENU_FULL_MESSAGE).toContain(String(MENU_MAX_ITEMS));
+  });
+
+  it('trimmed message mentions the cap', () => {
+    expect(MENU_TRIMMED_MESSAGE).toContain(String(MENU_MAX_ITEMS));
   });
 });

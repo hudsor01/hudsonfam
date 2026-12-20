@@ -2,12 +2,12 @@ import { useEffect } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, act, cleanup, fireEvent } from '@testing-library/react';
 
-const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 
 import { MenuProvider, useMenu, type MenuItem } from '@/components/public/menu-provider';
 import { AddToMenuButton } from '@/components/public/add-to-menu-button';
-import { MENU_FULL_MESSAGE, MENU_MAX_ITEMS, MENU_SLUG_MAX } from '@/lib/menu-limits';
+import { MENU_FULL_MESSAGE, MENU_MAX_ITEMS, MENU_SLUG_MAX, MENU_TRIMMED_MESSAGE } from '@/lib/menu-limits';
 
 const KEY = 'hudson-menu';
 
@@ -41,6 +41,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   toast.error.mockReset();
+  toast.warning.mockReset();
 });
 
 describe('MenuProvider bounds (D-05)', () => {
@@ -58,6 +59,37 @@ describe('MenuProvider bounds (D-05)', () => {
     expect(new Set(holder.ctx.items.map((i) => i.slug)).size).toBe(MENU_MAX_ITEMS);
     expect(holder.ctx.items[0].slug).toBe('s0');
     expect(holder.ctx.isFull).toBe(true);
+  });
+
+  // 50 IN-07: trimming a saved menu tells the user, once.
+  it('tells the user once when a saved menu over the cap is trimmed, and saves the trimmed list', async () => {
+    seed(Array.from({ length: MENU_MAX_ITEMS + 5 }, (_, i) => item(`s${i}`)));
+    renderProvider();
+    await act(async () => {});
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith(MENU_TRIMMED_MESSAGE, { id: 'menu-trimmed' });
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '[]')).toHaveLength(MENU_MAX_ITEMS);
+
+    // The next load finds exactly the cap: no second notice.
+    cleanup();
+    toast.warning.mockReset();
+    renderProvider();
+    await act(async () => {});
+    expect(holder.ctx.count).toBe(MENU_MAX_ITEMS);
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('does not notify for a menu at the cap or one that only lost duplicates and invalid entries', async () => {
+    seed([
+      ...Array.from({ length: MENU_MAX_ITEMS }, (_, i) => item(`s${i}`)),
+      item('s0'),
+      item('x'.repeat(MENU_SLUG_MAX + 1)),
+      { slug: 5 },
+    ]);
+    renderProvider();
+    await act(async () => {});
+    expect(holder.ctx.count).toBe(MENU_MAX_ITEMS);
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('refuses add() when full and leaves storage unchanged', async () => {

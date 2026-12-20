@@ -8,7 +8,8 @@ import {
   useCallback,
   useMemo,
 } from "react";
-import { MENU_MAX_ITEMS, isMenuSlug } from "@/lib/menu-limits";
+import { toast } from "sonner";
+import { MENU_MAX_ITEMS, MENU_TRIMMED_MESSAGE, isMenuSlug } from "@/lib/menu-limits";
 
 export interface MenuItem {
   slug: string;
@@ -28,12 +29,18 @@ interface MenuContextValue {
 
 const STORAGE_KEY = "hudson-menu";
 
-function loadFromStorage(): MenuItem[] {
+// One toast id, so a double-run effect (React Strict Mode) still shows one toast.
+const TRIMMED_TOAST_ID = "menu-trimmed";
+
+const EMPTY_LOAD = { items: [] as MenuItem[], trimmed: false };
+
+/** Stored items, sanitized; `trimmed` when valid items past the cap were dropped. */
+function loadFromStorage(): { items: MenuItem[]; trimmed: boolean } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) return EMPTY_LOAD;
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return EMPTY_LOAD;
     // Validate shape: each entry must have string slug, title, category
     const valid = parsed.filter(
       (item): item is MenuItem =>
@@ -49,13 +56,14 @@ function loadFromStorage(): MenuItem[] {
     const unique: MenuItem[] = [];
     for (const item of valid) {
       if (seen.has(item.slug)) continue;
+      // A distinct valid item past the cap: the saved menu is being trimmed.
+      if (unique.length >= MENU_MAX_ITEMS) return { items: unique, trimmed: true };
       seen.add(item.slug);
       unique.push(item);
-      if (unique.length >= MENU_MAX_ITEMS) break;
     }
-    return unique;
+    return { items: unique, trimmed: false };
   } catch {
-    return [];
+    return EMPTY_LOAD;
   }
 }
 
@@ -72,10 +80,13 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   // rule is overly broad here — this is the only valid approach for SSR-safe
   // localStorage hydration (same pattern as recipe-checklist.tsx in plan 31-02).
   useEffect(() => {
+    const loaded = loadFromStorage();
     /* eslint-disable react-hooks/set-state-in-effect */
-    setItems(loadFromStorage());
+    setItems(loaded.items);
     setHydrated(true);
     /* eslint-enable react-hooks/set-state-in-effect */
+    // 50 IN-07: the trimmed list is saved back below, so this shows once.
+    if (loaded.trimmed) toast.warning(MENU_TRIMMED_MESSAGE, { id: TRIMMED_TOAST_ID });
   }, []);
 
   // Persist on every change after hydration.
