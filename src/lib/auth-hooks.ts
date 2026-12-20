@@ -6,7 +6,7 @@ import { getAuthStateVerificationIdentifier } from "better-auth";
 import { APIError } from "better-auth/api";
 import { symmetricDecrypt, type SymmetricDecryptOptions } from "better-auth/crypto";
 import prisma from "@/lib/prisma";
-import { errorSummary } from "@/lib/error-summary";
+import { errorCode } from "@/lib/error-summary";
 import { AUTH_ERROR_CODES } from "@/lib/auth-errors";
 import {
   INVITE_COOKIE,
@@ -289,7 +289,9 @@ export async function inviteFinalizeAfter(
     ctx?.setCookie?.(INVITE_COOKIE, "", { maxAge: 0, path: INVITE_COOKIE_PATH });
   } catch (err) {
     // Invite is email-bound and the email is now taken; residual risk is nil.
-    console.error("[auth] invite finalize failed", errorSummary(err));
+    // 50 IN-05: a code only. A Prisma message can render the query arguments,
+    // which here include the invite token.
+    console.error("[auth] invite finalize failed", { code: errorCode(err) });
   }
 }
 
