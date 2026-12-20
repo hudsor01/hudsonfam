@@ -85,13 +85,13 @@
 - [x] **QUAL-01**: Behavioral tests cover the image proxy (auth gate, cache headers per branch, missing object), the upload route (401, type and size rejection, collection and featured rules), `requireRole`, the auth hooks (invite gate, owner promotion) and the recipe slug traversal guard. The tests that assert on their own copies of constants are removed. _(audit QA-01)_
 - [x] **QUAL-02**: CI blocks a merge when `next build` or `prisma validate` fails, and checkout doesn't persist credentials. _(audit QA-02)_
 - [x] **QUAL-03**: Test output no longer contains the `localStorage is not available` ExperimentalWarning; the cause is fixed rather than the warning suppressed. _(audit QA-03)_
-- [ ] **QUAL-04**: No `.tsx` file uses hardcoded color names or hex/rgb values (`globals.css` tokens only), and toasts use the light theme tokens. _(audit QA-04)_
+- [x] **QUAL-04**: No `.tsx` file uses hardcoded color names or hex/rgb values (`globals.css` tokens only), and toasts use the light theme tokens. _(audit QA-04)_
 - [x] **QUAL-05**: Every form uses `@tanstack/react-form` with zod schemas from `src/lib/schemas.ts`. _(audit QA-05)_
-- [ ] **QUAL-06**: Auth inputs have labels, the lightbox is an accessible dialog (role, focus trap, Escape to close), and photo actions can be reached by keyboard and are visible on focus, not just on hover. _(audit QA-06)_
+- [x] **QUAL-06**: Auth inputs have labels, the lightbox is an accessible dialog (role, focus trap, Escape to close), and photo actions can be reached by keyboard and are visible on focus, not just on hover. _(audit QA-06)_
 - [x] **QUAL-07**: Dead code and unused exports found by the audit are removed. _(audit QA-08)_
-- [ ] **QUAL-08**: `CLAUDE.md`, `STATE.md`, `PROJECT.md` (tech stack) and the `globals.css` comments match the codebase: component counts, routes, current milestone, env vars and theme. _(audit DOC-01, DOC-02)_
-- [ ] **QUAL-09**: Every photo has meaningful alt text. New uploads get an AI-generated caption and alt text that the owner can accept, edit or reject, and existing photos are backfilled. The provider is decided in discuss-phase, since the homelab Qwen stack is offline. _(SEED-002, audit QA-06)_
-- [ ] **QUAL-10**: A scheduled external check confirms production hydrates (`window.__next_f` populated, no `text/rocketscript` scripts, correct title) and alerts the owner on failure. _(SEED-007)_
+- [x] **QUAL-08**: `CLAUDE.md`, `STATE.md`, `PROJECT.md` (tech stack) and the `globals.css` comments match the codebase: component counts, routes, current milestone, env vars and theme. _(audit DOC-01, DOC-02)_
+- [x] **QUAL-09**: Every photo has meaningful alt text. New uploads get an AI-generated caption and alt text that the owner can accept, edit or reject, and existing photos are backfilled. The provider is decided in discuss-phase, since the homelab Qwen stack is offline. _(SEED-002, audit QA-06)_
+- [x] **QUAL-10**: A scheduled external check confirms production hydrates (`window.__next_f` populated, no `text/rocketscript` scripts, correct title) and alerts the owner on failure. _(SEED-007)_
 
 ## Future Requirements
 
@@ -169,13 +169,13 @@ Deferred — tracked, not in this milestone.
 | QUAL-03 | Phase 48 | Complete |
 | DEPS-16 | Phase 48 | Complete |
 | DEPS-17 | Phase 48 | Complete |
-| QUAL-04 | Phase 49 | Pending |
+| QUAL-04 | Phase 49 | Complete |
 | QUAL-05 | Phase 49 | Complete |
-| QUAL-06 | Phase 49 | Pending |
+| QUAL-06 | Phase 49 | Complete |
 | QUAL-07 | Phase 49 | Complete |
-| QUAL-08 | Phase 49 | Pending |
-| QUAL-09 | Phase 49 | Pending |
-| QUAL-10 | Phase 49 | Pending |
+| QUAL-08 | Phase 49 | Complete |
+| QUAL-09 | Phase 49 | Complete |
+| QUAL-10 | Phase 49 | Complete |
 
 Coverage: 61/61 mapped, no orphans.
 
