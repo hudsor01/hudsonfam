@@ -28,7 +28,7 @@ import {
 import { sniffImageType } from "@/lib/image-sniff";
 import { parseTakenAt } from "@/lib/taken-at";
 import { checkUploadLimits } from "@/lib/upload-limits";
-import { errorSummary } from "@/lib/error-summary";
+import { errorCode, errorSummary } from "@/lib/error-summary";
 import { uploadTextFieldsSchema } from "@/lib/schemas";
 import { NOT_DELETED } from "@/lib/soft-delete";
 import { nextSortOrder } from "@/lib/sort-order";
@@ -287,23 +287,18 @@ export async function POST(request: NextRequest) {
       });
     });
   } catch (err) {
+    // 50 IN-04 (T-47-34): photo id and sanitized error codes only. No object
+    // keys, and no error message: a Prisma message can render the create
+    // arguments, which hold the keys. The orphan sweep collects any leftovers.
     console.error("Photo save failed; removing R2 objects", {
       photoId,
-      error: errorSummary(err),
+      code: errorCode(err),
     });
     await deleteImageFiles(photoId, imageMetadata.originalPath).catch((e) =>
-      console.error(
-        "Compensating R2 delete failed (orphans)",
-        {
-          photoId,
-          keys: [
-            imageMetadata.originalPath,
-            imageMetadata.thumbnailPath,
-            imageMetadata.mediumPath,
-          ],
-          error: errorSummary(e),
-        }
-      )
+      console.error("Compensating R2 delete failed (orphans)", {
+        photoId,
+        code: errorCode(e),
+      })
     );
     return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }
