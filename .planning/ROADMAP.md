@@ -260,7 +260,7 @@
 - [x] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + recovery runbook, canonical host, caching, script cleanup (completed 2026-12-18)
 - [x] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Dependabot alerts + daily/PR bun audit gate (Renovate dropped by owner decision 2026-12-18) and final zero-reachable-high audit (completed 2026-12-18)
 - [x] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync (completed 2026-12-19)
-- [ ] **Phase 50: v7.0 Audit Tech Debt Cleanup** - Close the code, CI and process items from `.planning/v7.0-MILESTONE-AUDIT.md` before the milestone closes
+- [x] **Phase 50: v7.0 Audit Tech Debt Cleanup** - Close the code, CI and process items from `.planning/v7.0-MILESTONE-AUDIT.md` before the milestone closes (completed 2026-12-20)
 
 ### Phase Details
 
@@ -832,7 +832,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 50-11-PLAN.md — STATE.md Phase 42 wording, audit tech_debt resolved with commit refs, runbook and local CLAUDE.md (D-22, D-23)
+- [x] 50-11-PLAN.md — STATE.md Phase 42 wording, audit tech_debt resolved with commit refs, runbook and local CLAUDE.md (D-22, D-23)
 
 D-21 (SECURITY.md for phases 41, 42, 44) runs through the orchestrator's gsd-secure-phase workflow, not an executor plan.
 
@@ -849,4 +849,4 @@ D-21 (SECURITY.md for phases 41, 42, 44) runs through the orchestrator's gsd-sec
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 23/23 | Complete    | 2026-12-20 |
-| 50. v7.0 Audit Tech Debt Cleanup | 10/11 | In Progress|  |
+| 50. v7.0 Audit Tech Debt Cleanup | 11/11 | Complete   | 2026-12-20 |
