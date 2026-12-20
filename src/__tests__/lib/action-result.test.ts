@@ -11,6 +11,7 @@ import {
   actionErrorMessage,
   actionOk,
 } from '@/lib/action-result';
+import { PHOTO_ID_LIST_MAX } from '@/lib/schemas';
 import { FEATURED_FULL_MESSAGE } from '@/lib/featured';
 
 const FALLBACK = 'Failed';
@@ -29,6 +30,7 @@ describe('ACTION_ERROR_CODES', () => {
         'FEATURED_FULL',
         'NOT_FOUND',
         'INVALID_INPUT',
+        'TOO_MANY_TO_REORDER',
         'TITLE_REQUIRED',
         'COVER_NOT_IN_COLLECTION',
         'INVITE_EMAIL_INVALID',
@@ -70,6 +72,12 @@ describe('copy constants', () => {
 
   it('FEATURED_FULL_MESSAGE matches UI-SPEC', () => {
     expect(FEATURED_FULL_MESSAGE).toBe('Featured is full (9 photos max).');
+  });
+
+  it('TOO_MANY_TO_REORDER copy names the limit and does not say Refresh', () => {
+    const copy = actionErrorMessage('TOO_MANY_TO_REORDER', FALLBACK);
+    expect(copy).toContain(PHOTO_ID_LIST_MAX.toLocaleString('en-US'));
+    expect(copy).not.toContain('Refresh');
   });
 
   it('every code has a copy entry', () => {

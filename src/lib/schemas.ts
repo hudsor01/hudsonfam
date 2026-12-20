@@ -50,7 +50,8 @@ export const altTextReviewSchema = z.object({
   altText: altTextField,
   caption: altCaptionField.transform((v) => v || null),
 });
-export const photoIdListSchema = z.array(idSchema).min(1).max(2000);
+export const PHOTO_ID_LIST_MAX = 2000;
+export const photoIdListSchema = z.array(idSchema).min(1).max(PHOTO_ID_LIST_MAX);
 export const photoLayoutSchema = z.enum(["auto", "wide", "tall", "feature"]);
 export const collectionInputSchema = z.object({
   title: z.string(),

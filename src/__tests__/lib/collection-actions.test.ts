@@ -52,6 +52,7 @@ import {
   updateCollection,
   deleteCollection,
 } from '@/lib/collection-actions';
+import { PHOTO_ID_LIST_MAX } from '@/lib/schemas';
 
 // ============================================================
 // Helpers
@@ -1438,10 +1439,27 @@ describe('AUTHZ-07 input validation (requireRole first, no prisma on bad shape)'
     expect(await reorderCollectionPhoto('c1', 'a' as unknown as string[])).toEqual(INVALID_INPUT);
     expect(await reorderCollectionPhoto('c1', [])).toEqual(INVALID_INPUT);
     expect(await reorderCollectionPhoto('c1', [1 as unknown as string])).toEqual(INVALID_INPUT);
-    expect(
-      await reorderCollectionPhoto('c1', Array.from({ length: 2001 }, (_, i) => `p${i}`))
-    ).toEqual(INVALID_INPUT);
     expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('reorderCollectionPhoto returns TOO_MANY_TO_REORDER past the bound, after requireRole, before any read', async () => {
+    const ids = Array.from({ length: PHOTO_ID_LIST_MAX + 1 }, (_, i) => `p${i}`);
+    expect(await reorderCollectionPhoto('c1', ids)).toEqual({ ok: false, error: 'TOO_MANY_TO_REORDER' });
+    expect(mockRequireRole).toHaveBeenCalled();
+    expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('reorderCollectionPhoto checks requireRole before the too-many check', async () => {
+    mockRequireRole.mockRejectedValue(new Error('Forbidden'));
+    const ids = Array.from({ length: PHOTO_ID_LIST_MAX + 1 }, (_, i) => `p${i}`);
+    await expect(reorderCollectionPhoto('c1', ids)).rejects.toThrow('Forbidden');
+  });
+
+  it('reorderCollectionPhoto accepts exactly the bound and proceeds to the lookup', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue(null);
+    const ids = Array.from({ length: PHOTO_ID_LIST_MAX }, (_, i) => `p${i}`);
+    expect(await reorderCollectionPhoto('c1', ids)).toEqual({ ok: false, error: 'NOT_FOUND' });
+    expect(prismaMock.collection.findUnique).toHaveBeenCalled();
   });
 
   it('setPhotoLayout rejects non-string ids', async () => {

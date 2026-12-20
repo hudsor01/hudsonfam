@@ -15,6 +15,7 @@ import {
   idSchema,
   memberRoleSchema,
   menuSlugsSchema,
+  PHOTO_ID_LIST_MAX,
   photoIdListSchema,
   photoLayoutSchema,
   uploadTextFieldsSchema,
@@ -38,10 +39,10 @@ describe('server primitives', () => {
 
   it('photoIdListSchema', () => {
     expect(photoIdListSchema.safeParse([]).success).toBe(false);
-    expect(photoIdListSchema.safeParse(Array.from({ length: 2001 }, (_, i) => `id${i}`)).success).toBe(false);
+    expect(photoIdListSchema.safeParse(Array.from({ length: PHOTO_ID_LIST_MAX + 1 }, (_, i) => `id${i}`)).success).toBe(false);
     expect(photoIdListSchema.safeParse(['ok', 5]).success).toBe(false);
     expect(photoIdListSchema.safeParse(['ok']).success).toBe(true);
-    expect(photoIdListSchema.safeParse(Array.from({ length: 2000 }, (_, i) => `id${i}`)).success).toBe(true);
+    expect(photoIdListSchema.safeParse(Array.from({ length: PHOTO_ID_LIST_MAX }, (_, i) => `id${i}`)).success).toBe(true);
   });
 
   it('photoLayoutSchema', () => {

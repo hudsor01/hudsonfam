@@ -16,6 +16,7 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   TEXT_LIMITS,
   idSchema,
+  PHOTO_ID_LIST_MAX,
   photoIdListSchema,
   photoLayoutSchema,
   collectionInputSchema,
@@ -217,6 +218,11 @@ export async function reorderCollectionPhoto(
   photoIds: string[]
 ): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
+  // 44 IN-06 / D-16: an oversized list gets honest copy, not "Refresh the page".
+  // Runs after requireRole and before any DB read; the bound itself is unchanged.
+  if (Array.isArray(photoIds) && photoIds.length > PHOTO_ID_LIST_MAX) {
+    return actionError("TOO_MANY_TO_REORDER");
+  }
   const cid = idSchema.safeParse(collectionId);
   const ids = photoIdListSchema.safeParse(photoIds);
   if (!cid.success || !ids.success) return actionError("INVALID_INPUT");

@@ -11,6 +11,7 @@ export const ACTION_ERROR_CODES = {
   FEATURED_FULL: "FEATURED_FULL",
   NOT_FOUND: "NOT_FOUND",
   INVALID_INPUT: "INVALID_INPUT",
+  TOO_MANY_TO_REORDER: "TOO_MANY_TO_REORDER",
   TITLE_REQUIRED: "TITLE_REQUIRED",
   COVER_NOT_IN_COLLECTION: "COVER_NOT_IN_COLLECTION",
   INVITE_EMAIL_INVALID: "INVITE_EMAIL_INVALID",
@@ -51,6 +52,9 @@ export const ACTION_FALLBACK_MESSAGE = "Something went wrong. Try again.";
 export const ACTION_ERROR_COPY: Partial<Record<ActionErrorCode, string>> = {
   INVALID_INPUT: "That didn't look right. Refresh the page and try again.",
   NOT_FOUND: "That item no longer exists. Refresh the page and try again.",
+  // Literal 2,000: importing PHOTO_ID_LIST_MAX would create a schemas <-> action-result cycle; a test pins it.
+  TOO_MANY_TO_REORDER:
+    "This collection has more than 2,000 photos, which is too many to reorder here. Move some photos to another album to reorder the rest.",
   FIELD_TOO_LONG: FIELD_TOO_LONG_MESSAGE,
   DESCRIPTION_TOO_LONG: FIELD_TOO_LONG_MESSAGE,
   SLUG_TAKEN: "An album with that name already exists. Try a different title.",
