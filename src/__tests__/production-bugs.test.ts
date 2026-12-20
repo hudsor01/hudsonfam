@@ -4,7 +4,7 @@
  * Tests targeting real production bug classes:
  * - FormData null coercion (the `as string` on null bug)
  * - Auth guard bypass scenarios
- * - Invite token security (expired, used, invalid)
+ * - Invite token security: see src/__tests__/lib/invite.test.ts
  * - Image sniff rejects SVG, HEIC and script bytes
  * - Database schema field alignment
  */
@@ -72,8 +72,6 @@ import {
   createInvite,
 } from '@/lib/dashboard-actions';
 
-import { GET as validateInviteGET } from '@/app/api/invite/validate/route';
-import { NextRequest } from 'next/server';
 import { sniffImageType } from '@/lib/image-sniff';
 
 // ============================================================
@@ -91,14 +89,6 @@ function makeFormData(data: Record<string, string>): FormData {
     fd.append(key, value);
   }
   return fd;
-}
-
-function createInviteRequest(params: Record<string, string> = {}): NextRequest {
-  const url = new URL('http://localhost/api/invite/validate');
-  for (const [k, v] of Object.entries(params)) {
-    url.searchParams.set(k, v);
-  }
-  return new NextRequest(url);
 }
 
 // ============================================================
@@ -146,143 +136,6 @@ describe('Auth guard enforcement', () => {
     await updateUserRole('user-2', 'admin');
 
     expect(mockRequireRole).toHaveBeenCalledWith(['owner']);
-  });
-});
-
-// ============================================================
-// 3. Invite Token Security
-// ============================================================
-
-describe('Invite token security', () => {
-  beforeEach(() => {
-    prismaMock.inviteToken.findUnique.mockReset();
-  });
-
-  it('rejects empty string tokens', async () => {
-    const response = await validateInviteGET(createInviteRequest({ token: '' }));
-    const body = await response.json();
-
-    // Empty string is falsy, should be treated as "no token"
-    // The route checks `if (!token)` — empty string is falsy in JS
-    expect(body.valid).toBe(false);
-  });
-
-  it('rejects SQL-injection-style tokens', async () => {
-    prismaMock.inviteToken.findUnique.mockResolvedValue(null);
-
-    const response = await validateInviteGET(
-      createInviteRequest({ token: "'; DROP TABLE inviteToken; --" })
-    );
-    const body = await response.json();
-
-    expect(body.valid).toBe(false);
-    expect(body.error).toBe('Invalid invite token');
-  });
-
-  it('rejects token that just expired (boundary test)', async () => {
-    prismaMock.inviteToken.findUnique.mockResolvedValue({
-      id: '1',
-      token: 'just-expired',
-      email: 'test@test.com',
-      role: 'member',
-      usedAt: null,
-      usedById: null,
-      expiresAt: new Date(Date.now() - 1000), // expired 1 second ago
-      createdBy: 'user-1',
-      createdAt: new Date(),
-    });
-
-    const response = await validateInviteGET(createInviteRequest({ token: 'just-expired' }));
-    const body = await response.json();
-
-    expect(body.valid).toBe(false);
-    expect(body.error).toBe('Invite expired');
-  });
-
-  it('accepts token expiring in the future (boundary test)', async () => {
-    prismaMock.inviteToken.findUnique.mockResolvedValue({
-      id: '1',
-      token: 'not-expired',
-      email: 'test@test.com',
-      role: 'member',
-      usedAt: null,
-      usedById: null,
-      expiresAt: new Date(Date.now() + 60000), // expires in 1 minute
-      createdBy: 'user-1',
-      createdAt: new Date(),
-    });
-
-    const response = await validateInviteGET(createInviteRequest({ token: 'not-expired' }));
-    const body = await response.json();
-
-    expect(body.valid).toBe(true);
-    expect(body.email).toBe('test@test.com');
-    expect(body).not.toHaveProperty('role');
-  });
-
-  it('rejects already-used token even if not expired', async () => {
-    prismaMock.inviteToken.findUnique.mockResolvedValue({
-      id: '1',
-      token: 'used-but-valid',
-      email: 'test@test.com',
-      role: 'member',
-      usedAt: new Date(Date.now() - 3600000), // used 1 hour ago
-      usedById: 'user-2',
-      expiresAt: new Date(Date.now() + 86400000), // still valid
-      createdBy: 'user-1',
-      createdAt: new Date(),
-    });
-
-    const response = await validateInviteGET(createInviteRequest({ token: 'used-but-valid' }));
-    const body = await response.json();
-
-    expect(body.valid).toBe(false);
-    expect(body.error).toBe('Invite already used');
-  });
-
-  it('checks usedAt BEFORE expiry (used takes priority)', async () => {
-    // Token is both used AND expired — should report "already used" first
-    prismaMock.inviteToken.findUnique.mockResolvedValue({
-      id: '1',
-      token: 'used-and-expired',
-      email: 'test@test.com',
-      role: 'member',
-      usedAt: new Date(Date.now() - 86400000),
-      usedById: 'user-2',
-      expiresAt: new Date(Date.now() - 3600000), // also expired
-      createdBy: 'user-1',
-      createdAt: new Date(),
-    });
-
-    const response = await validateInviteGET(createInviteRequest({ token: 'used-and-expired' }));
-    const body = await response.json();
-
-    expect(body.valid).toBe(false);
-    // The route checks usedAt before expiresAt, so it should say "already used"
-    expect(body.error).toBe('Invite already used');
-  });
-
-  it('does not leak invite ID or createdBy in response', async () => {
-    prismaMock.inviteToken.findUnique.mockResolvedValue({
-      id: 'secret-id',
-      token: 'valid-token',
-      email: 'test@test.com',
-      role: 'member',
-      usedAt: null,
-      usedById: null,
-      expiresAt: new Date(Date.now() + 86400000),
-      createdBy: 'user-1',
-      createdAt: new Date(),
-    });
-
-    const response = await validateInviteGET(createInviteRequest({ token: 'valid-token' }));
-    const body = await response.json();
-
-    expect(body.valid).toBe(true);
-    // Should only return valid, email, role — NOT id, createdBy, etc.
-    expect(body.id).toBeUndefined();
-    expect(body.createdBy).toBeUndefined();
-    expect(body.token).toBeUndefined();
   });
 });
 

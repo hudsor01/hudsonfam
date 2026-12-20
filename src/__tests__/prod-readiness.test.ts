@@ -2,7 +2,7 @@
  * prod-readiness.test.ts
  *
  * Production-readiness tests covering:
- * - Invite token validation: the real /api/invite/validate route behaviour
+ * - Invite classification: covered in src/__tests__/lib/invite.test.ts (the validate route was removed in Phase 50 D-19)
  * - v5.0 Prune Guard: a deliberate dead-identifier guardrail (D-11)
  *
  * The Phase 39 dashboard page-identifier source scans were replaced by render
@@ -10,7 +10,7 @@
  * photo-actions, upload-form).
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -59,114 +59,10 @@ vi.mock('@/lib/auth', () => ({
 
 // Mock prisma
 import './mocks/prisma';
-import { prismaMock } from './mocks/prisma';
 
 // ============================================================
 // Imports of modules under test
 // ============================================================
-
-import { GET as validateInviteGET } from '@/app/api/invite/validate/route';
-import { NextRequest } from 'next/server';
-
-// ============================================================
-// Helpers
-// ============================================================
-
-function createInviteRequest(params: Record<string, string> = {}): NextRequest {
-  const url = new URL('http://localhost/api/invite/validate');
-  for (const [k, v] of Object.entries(params)) {
-    url.searchParams.set(k, v);
-  }
-  return new NextRequest(url);
-}
-
-// ============================================================
-// 4. Auth & Security Tests
-// ============================================================
-
-describe('Auth -- Invite Token Flow', () => {
-  beforeEach(() => {
-    prismaMock.inviteToken.findUnique.mockReset();
-  });
-
-  it('valid invite token returns valid: true', async () => {
-    prismaMock.inviteToken.findUnique.mockResolvedValue({
-      id: '1',
-      token: 'valid-token',
-      email: 'test@test.com',
-      role: 'member',
-      usedAt: null,
-      usedById: null,
-      expiresAt: new Date(Date.now() + 86400000),
-      createdBy: 'user-1',
-      createdAt: new Date(),
-    });
-
-    const response = await validateInviteGET(createInviteRequest({ token: 'valid-token' }));
-    const body = await response.json();
-
-    expect(body.valid).toBe(true);
-    expect(body.email).toBe('test@test.com');
-    expect(body).not.toHaveProperty('role');
-  });
-
-  it('expired invite token returns valid: false', async () => {
-    prismaMock.inviteToken.findUnique.mockResolvedValue({
-      id: '1',
-      token: 'expired-token',
-      email: 'test@test.com',
-      role: 'member',
-      usedAt: null,
-      usedById: null,
-      expiresAt: new Date(Date.now() - 86400000), // expired yesterday
-      createdBy: 'user-1',
-      createdAt: new Date(),
-    });
-
-    const response = await validateInviteGET(createInviteRequest({ token: 'expired-token' }));
-    const body = await response.json();
-
-    expect(body.valid).toBe(false);
-    expect(body.error).toBe('Invite expired');
-  });
-
-  it('used invite token returns valid: false', async () => {
-    prismaMock.inviteToken.findUnique.mockResolvedValue({
-      id: '1',
-      token: 'used-token',
-      email: 'test@test.com',
-      role: 'member',
-      usedAt: new Date(Date.now() - 3600000),
-      usedById: 'user-2',
-      expiresAt: new Date(Date.now() + 86400000),
-      createdBy: 'user-1',
-      createdAt: new Date(),
-    });
-
-    const response = await validateInviteGET(createInviteRequest({ token: 'used-token' }));
-    const body = await response.json();
-
-    expect(body.valid).toBe(false);
-    expect(body.error).toBe('Invite already used');
-  });
-
-  it('missing token returns valid: false', async () => {
-    const response = await validateInviteGET(createInviteRequest({}));
-    const body = await response.json();
-
-    expect(body.valid).toBe(false);
-  });
-
-  it('nonexistent token returns valid: false with correct error', async () => {
-    prismaMock.inviteToken.findUnique.mockResolvedValue(null);
-
-    const response = await validateInviteGET(createInviteRequest({ token: 'nonexistent' }));
-    const body = await response.json();
-
-    expect(body.valid).toBe(false);
-    expect(body.error).toBe('Invalid invite token');
-  });
-});
 
 // ============================================================
 // 6. v5.0 Prune Guard — Dead-Code Permanence
@@ -196,6 +92,8 @@ describe('v5.0 Prune Guard', () => {
     { label: 'lib/blog', test: (c) => c.includes('lib/blog') },
     { label: '/blog', test: (c) => /\/blog(?![\w-])/.test(c) },
     { label: '/family', test: (c) => /\/family(?![\w-])/.test(c) },
+    // Phase 50 D-19: the unauthenticated invite-validate route is gone for good.
+    { label: '/api/invite/validate', test: (c) => c.includes('/api/invite/validate') },
   ];
 
   it('no production source file contains any removed v5.0 identifier', async () => {
@@ -251,3 +149,9 @@ describe('v5.0 Prune Guard', () => {
   });
 });
 
+describe('Phase 50 D-19 dead route', () => {
+  it('the invite validate route file does not exist', async () => {
+    const routeFile = path.join(process.cwd(), 'src/app/api/invite/validate/route.ts');
+    await expect(fs.access(routeFile)).rejects.toThrow();
+  });
+});
