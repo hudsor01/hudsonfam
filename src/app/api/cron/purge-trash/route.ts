@@ -34,7 +34,8 @@ function sha256(value: string): Buffer {
  * `dryRun: true`, so a non-production database paired with the production
  * bucket can never delete objects. A sweep failure never fails the purge: the
  * purge counts are still returned with `sweep: null` and only a sanitized error
- * code is logged.
+ * code is logged. 50 WR-04: a sweep abort and any failed delete are logged at
+ * error level with counts and error codes, and errorCodes is in the response.
  *
  * The cutoff and batch size are server-side; no query parameter is read. The
  * response is counts only (no R2 keys) and never cached. Reading request headers keeps this
@@ -64,6 +65,7 @@ export async function GET(request: NextRequest) {
     candidates: number;
     deleted: number;
     failed: number;
+    errorCodes: string[];
     complete: boolean;
     aborted: SweepResult["aborted"];
   } | null = null;
@@ -77,9 +79,27 @@ export async function GET(request: NextRequest) {
       candidates: r.candidates,
       deleted: r.deleted,
       failed: r.failed,
+      errorCodes: r.errorCodes,
       complete: r.complete,
       aborted: r.aborted,
     };
+    // 50 WR-04: an abort or a failed delete is an error, not a routine count.
+    // Counts and sanitized codes only, never keys.
+    if (r.aborted) {
+      console.error("purge-trash: orphan sweep aborted", {
+        reason: r.aborted,
+        candidates: r.candidates,
+        scanned: r.scanned,
+        dryRun: r.dryRun,
+      });
+    }
+    if (r.failed > 0) {
+      console.error("purge-trash: orphan sweep delete failures", {
+        failed: r.failed,
+        deleted: r.deleted,
+        errorCodes: r.errorCodes,
+      });
+    }
   } catch (err) {
     console.error("purge-trash: orphan sweep failed", { code: errorCode(err) });
   }

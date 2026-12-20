@@ -75,6 +75,7 @@ const SWEEP_SUMMARY = {
   candidates: 3,
   deleted: 3,
   failed: 0,
+  errorCodes: [],
   complete: true,
   aborted: null,
 };
@@ -207,6 +208,54 @@ describe('GET /api/cron/purge-trash with CRON_SECRET set', () => {
     expect(res.status).toBe(200);
     expect(mockSweepOrphans).toHaveBeenCalledWith(SWEEP_IO, { dryRun: true });
     expect((await res.json()).sweep).toEqual({ ...SWEEP_SUMMARY, dryRun: true, deleted: 0 });
+  });
+
+  // 50 WR-04: aborts and delete failures reach error level with codes, never keys.
+  it.each(['orphan_ratio', 'no_photos'] as const)(
+    'logs a %s abort at error level with counts only',
+    async (reason) => {
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      mockSweepOrphans.mockResolvedValue({ ...SWEEP_RESULT, deleted: 0, aborted: reason });
+      const res = await call(`Bearer ${TEST_SECRET}`);
+      expect(res.status).toBe(200);
+      expect((await res.json()).sweep).toEqual({ ...SWEEP_SUMMARY, deleted: 0, aborted: reason });
+      expect(err).toHaveBeenCalledTimes(1);
+      expect(err).toHaveBeenCalledWith('purge-trash: orphan sweep aborted', {
+        reason,
+        candidates: 3,
+        scanned: 40,
+        dryRun: false,
+      });
+    },
+  );
+
+  it('logs delete failures at error level and returns their error codes', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockSweepOrphans.mockResolvedValue({
+      ...SWEEP_RESULT,
+      deleted: 1,
+      failed: 2,
+      errorCodes: ['AccessDenied', 'InternalError'],
+    });
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    expect((await res.json()).sweep).toEqual({
+      ...SWEEP_SUMMARY,
+      deleted: 1,
+      failed: 2,
+      errorCodes: ['AccessDenied', 'InternalError'],
+    });
+    expect(err).toHaveBeenCalledTimes(1);
+    expect(err).toHaveBeenCalledWith('purge-trash: orphan sweep delete failures', {
+      failed: 2,
+      deleted: 1,
+      errorCodes: ['AccessDenied', 'InternalError'],
+    });
+  });
+
+  it('logs nothing at error level for a clean sweep', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await call(`Bearer ${TEST_SECRET}`);
+    expect(err).not.toHaveBeenCalled();
   });
 
   it('runs the sweep even when nothing was purged', async () => {

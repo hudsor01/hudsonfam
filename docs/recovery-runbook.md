@@ -64,7 +64,13 @@ To rotate it, set the new value in Vercel Production and redeploy.
 
 ### Orphan sweep
 
-After purging the Trash, the same daily run sweeps photo-bucket files that have no database row. It only looks under `originals/` and `derived/`, only deletes files older than 48 hours, never touches files of photos still in the Trash, and removes at most 1000 files per run. It skips the run entirely if the photo table looks empty or most files look orphaned. Logs show counts only.
+After purging the Trash, the same daily run sweeps photo-bucket files that have no database row. It only looks under `originals/` and `derived/`, only deletes files older than 48 hours, never touches files of photos still in the Trash, and removes at most 1000 files per run. It skips the run entirely if the photo table looks empty or most files look orphaned. Logs show counts and error codes only, never file names.
+
+An abort (`orphan sweep aborted`) or a failed delete (`orphan sweep delete failures`) is logged at error level in the Vercel function logs, and the cron response carries `sweep.aborted` and `sweep.errorCodes`. The `orphan_ratio` abort does not clear by itself: nothing reduces the orphan count while the sweep is skipping, so it repeats every day. When you see it:
+
+1. Run the dry run below and confirm the counts look like real leftovers (for example after a bucket outage during a large Trash purge), not a database that does not match the bucket.
+2. If the database is the wrong one, fix `DATABASE_URL` first; the sweep is doing its job by refusing.
+3. If the orphans are real, clearing them needs a one-off, supervised run with the ratio guard relaxed, done as a reviewed code change. There is deliberately no setting or option that relaxes the guard.
 
 Dry run (counts only, never deletes; run from the main checkout, which has `.env.local`):
 
