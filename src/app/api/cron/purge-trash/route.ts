@@ -75,16 +75,11 @@ export async function GET(request: NextRequest) {
   if (purge === null || purge.purged > 0) revalidateTag(PUBLIC_PHOTOS_TAG, { expire: 0 });
 
   // D-07: the sweep deletes R2 objects only (no rows, no public cache change).
-  let sweep: {
-    dryRun: boolean;
-    scanned: number;
-    candidates: number;
-    deleted: number;
-    failed: number;
-    errorCodes: string[];
-    complete: boolean;
-    aborted: SweepResult["aborted"];
-  } | null = null;
+  // 50 IN-03: the summary is a subset of SweepResult, never a hand-kept copy.
+  let sweep: Pick<
+    SweepResult,
+    "dryRun" | "scanned" | "candidates" | "deleted" | "failed" | "errorCodes" | "complete" | "aborted"
+  > | null = null;
   try {
     // 50 WR-02: only the production deployment deletes; everything else counts.
     const live = process.env.VERCEL_ENV === "production";
