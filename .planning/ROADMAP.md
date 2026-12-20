@@ -823,7 +823,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 50-08-PLAN.md — purgePhotos retries R2 cleanup once; daily cron runs the orphan sweep and reports counts (D-07, D-08)
+- [x] 50-08-PLAN.md — purgePhotos retries R2 cleanup once; daily cron runs the orphan sweep and reports counts (D-07, D-08)
 - [ ] 50-09-PLAN.md — Reorder past 2000 ids returns TOO_MANY_TO_REORDER with honest copy (D-16)
 
 **Wave 3** *(blocked on Wave 2 completion)*
@@ -849,4 +849,4 @@ D-21 (SECURITY.md for phases 41, 42, 44) runs through the orchestrator's gsd-sec
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 23/23 | Complete    | 2026-12-20 |
-| 50. v7.0 Audit Tech Debt Cleanup | 7/11 | In Progress|  |
+| 50. v7.0 Audit Tech Debt Cleanup | 8/11 | In Progress|  |
