@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { NextRequest } from 'next/server';
+import type { SweepResult } from '@/lib/r2-sweep';
 
 const mockPurgeExpiredTrash = vi.fn();
 const mockRevalidateTag = vi.fn();
@@ -53,7 +54,8 @@ async function expectUnauthorized(res: Response) {
   expect(mockCreateR2SweepIO).not.toHaveBeenCalled();
 }
 
-const SWEEP_RESULT = {
+// IN-02: typed, so the fixture can only take shapes the real sweep returns.
+const SWEEP_RESULT: SweepResult = {
   dryRun: false,
   scanned: 40,
   unparsed: 0,
@@ -66,8 +68,8 @@ const SWEEP_RESULT = {
   errorCodes: [],
   complete: true,
   aborted: null,
-  byPrefix: { 'originals/': 1 },
-  byAge: { old: 3 },
+  byPrefix: { originals: 1, derived: 2 },
+  byAge: { '2d-7d': 0, '7d-30d': 0, '30d+': 3 },
 };
 const SWEEP_SUMMARY = {
   dryRun: false,
