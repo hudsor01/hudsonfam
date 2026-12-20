@@ -85,19 +85,53 @@ describe('purgePhotos', () => {
     expect(res).toEqual({ purged: 1, failed: 0, remaining: 0 });
   });
 
-  it('counts an R2 failure, logs the id without keys, and keeps going', async () => {
+  it('retries a failed R2 cleanup once in the same run and counts it as purged, not failed', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockDeleteImageFiles.mockRejectedValueOnce(Object.assign(new Error('boom'), { name: 'S3ServiceException' }));
 
     const res = await purgePhotos({});
 
+    expect(res).toEqual({ purged: 2, failed: 0, remaining: 0 });
+    expect(mockDeleteImageFiles).toHaveBeenCalledTimes(3);
+    expect(mockDeleteImageFiles).toHaveBeenNthCalledWith(1, 'x', 'originals/a/x.webp');
+    expect(mockDeleteImageFiles).toHaveBeenNthCalledWith(2, 'x', 'originals/a/x.webp');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('counts an R2 failure after the retry, logs the id without keys, and keeps going', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const boom = Object.assign(new Error('boom'), { name: 'S3ServiceException' });
+    mockDeleteImageFiles.mockRejectedValueOnce(boom).mockRejectedValueOnce(boom);
+
+    const res = await purgePhotos({});
+
     expect(res).toEqual({ purged: 2, failed: 1, remaining: 0 });
-    expect(mockDeleteImageFiles).toHaveBeenCalledTimes(2);
+    expect(mockDeleteImageFiles).toHaveBeenCalledTimes(3);
+    expect(mockDeleteImageFiles.mock.calls.filter(([id]) => id === 'x')).toHaveLength(2);
+    expect(mockDeleteImageFiles).toHaveBeenLastCalledWith('y', 'originals/a/y.webp');
     expect(spy).toHaveBeenCalledTimes(1);
     const [label, ctx] = spy.mock.calls[0];
     expect(label).toBe('purge: R2 cleanup failed');
     expect(ctx).toEqual({ id: 'x' });
     expect(JSON.stringify(spy.mock.calls[0])).not.toContain('originals/a/x.webp');
+  });
+
+  it('never retries (or calls R2) when the guarded delete matched nothing', async () => {
+    prismaMock.photo.deleteMany.mockResolvedValue({ count: 0 });
+    mockDeleteImageFiles.mockRejectedValue(new Error('boom'));
+    const res = await purgePhotos({});
+    expect(mockDeleteImageFiles).not.toHaveBeenCalled();
+    expect(res).toEqual({ purged: 0, failed: 0, remaining: 0 });
+  });
+
+  it('deletes the row before the first cleanup attempt, also when retrying', async () => {
+    prismaMock.photo.findMany.mockResolvedValue([rows[0]]);
+    mockDeleteImageFiles.mockRejectedValueOnce(new Error('boom'));
+    await purgePhotos({});
+    const db = prismaMock.photo.deleteMany.mock.invocationCallOrder[0];
+    const r2 = mockDeleteImageFiles.mock.invocationCallOrder;
+    expect(r2).toHaveLength(2);
+    expect(db).toBeLessThan(r2[0]);
   });
 
   it('reports what still matches the same candidate filter as remaining', async () => {

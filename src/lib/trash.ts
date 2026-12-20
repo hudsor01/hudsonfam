@@ -15,14 +15,20 @@ import { trashCutoff } from "@/lib/soft-delete";
  *    and Collection.coverPhotoId is nulled by the existing FKs.
  * 2. only after a guarded delete of exactly one row, delete the stored 2400px
  *    WebP and its derived sizes through deleteImageFiles (D-10: there are no
- *    other originals). A failure is counted and logged by id, never thrown and
- *    never logged with object keys.
+ *    other originals). A failed cleanup is retried once in the same run (D-08);
+ *    if the retry also fails it is counted and logged by id, never thrown and
+ *    never logged with object keys. Objects left behind are collected later by
+ *    the orphan sweep (src/lib/r2-sweep.ts, run from the daily cron), so a purge
+ *    no longer leaves objects for good.
  *
  * Work is bounded to PURGE_BATCH rows per call; `remaining` tells the caller
  * whether another run is needed. Every step is idempotent.
  */
 
 export const PURGE_BATCH = 100;
+
+/** D-08: one immediate retry; the SDK already backs off on transport errors. */
+const R2_CLEANUP_ATTEMPTS = 2;
 
 export type PurgeResult = { purged: number; failed: number; remaining: number };
 
@@ -53,11 +59,15 @@ export async function purgePhotos(opts: {
     if (count !== 1) continue;
     purged++;
 
-    try {
-      await deleteImageFiles(id, originalPath);
-    } catch (err) {
-      failed++;
-      console.error("purge: R2 cleanup failed", { id }, errorSummary(err));
+    for (let attempt = 1; attempt <= R2_CLEANUP_ATTEMPTS; attempt++) {
+      try {
+        await deleteImageFiles(id, originalPath);
+        break;
+      } catch (err) {
+        if (attempt < R2_CLEANUP_ATTEMPTS) continue;
+        failed++;
+        console.error("purge: R2 cleanup failed", { id }, errorSummary(err));
+      }
     }
   }
 
