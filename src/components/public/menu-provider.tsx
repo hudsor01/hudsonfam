@@ -8,6 +8,8 @@ import {
   useCallback,
   useMemo,
 } from "react";
+import { toast } from "sonner";
+import { MENU_MAX_ITEMS, MENU_TRIMMED_MESSAGE, isMenuSlug } from "@/lib/menu-limits";
 
 export interface MenuItem {
   slug: string;
@@ -22,29 +24,46 @@ interface MenuContextValue {
   clear: () => void;
   has: (slug: string) => boolean;
   count: number;
+  isFull: boolean;
 }
 
 const STORAGE_KEY = "hudson-menu";
 
-function loadFromStorage(): MenuItem[] {
+// One toast id, so a double-run effect (React Strict Mode) still shows one toast.
+const TRIMMED_TOAST_ID = "menu-trimmed";
+
+const EMPTY_LOAD = { items: [] as MenuItem[], trimmed: false };
+
+/** Stored items, sanitized; `trimmed` when valid items past the cap were dropped. */
+function loadFromStorage(): { items: MenuItem[]; trimmed: boolean } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) return EMPTY_LOAD;
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return EMPTY_LOAD;
     // Validate shape: each entry must have string slug, title, category
     const valid = parsed.filter(
       (item): item is MenuItem =>
         item !== null &&
         typeof item === "object" &&
         typeof item.slug === "string" &&
-        item.slug.length > 0 &&
+        isMenuSlug(item.slug) &&
         typeof item.title === "string" &&
         typeof item.category === "string"
     );
-    return valid;
+    // Dedupe by slug (first occurrence wins), then cap at the server's bound.
+    const seen = new Set<string>();
+    const unique: MenuItem[] = [];
+    for (const item of valid) {
+      if (seen.has(item.slug)) continue;
+      // A distinct valid item past the cap: the saved menu is being trimmed.
+      if (unique.length >= MENU_MAX_ITEMS) return { items: unique, trimmed: true };
+      seen.add(item.slug);
+      unique.push(item);
+    }
+    return { items: unique, trimmed: false };
   } catch {
-    return [];
+    return EMPTY_LOAD;
   }
 }
 
@@ -61,10 +80,13 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   // rule is overly broad here — this is the only valid approach for SSR-safe
   // localStorage hydration (same pattern as recipe-checklist.tsx in plan 31-02).
   useEffect(() => {
+    const loaded = loadFromStorage();
     /* eslint-disable react-hooks/set-state-in-effect */
-    setItems(loadFromStorage());
+    setItems(loaded.items);
     setHydrated(true);
     /* eslint-enable react-hooks/set-state-in-effect */
+    // 50 IN-07: the trimmed list is saved back below, so this shows once.
+    if (loaded.trimmed) toast.warning(MENU_TRIMMED_MESSAGE, { id: TRIMMED_TOAST_ID });
   }, []);
 
   // Persist on every change after hydration.
@@ -79,6 +101,8 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
 
   const add = useCallback((item: MenuItem) => {
     setItems((prev) => {
+      if (!isMenuSlug(item.slug)) return prev;
+      if (prev.length >= MENU_MAX_ITEMS) return prev;
       if (prev.some((i) => i.slug === item.slug)) return prev;
       return [...prev, item];
     });
@@ -107,7 +131,15 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   // context and useMemo cannot prevent it. This memo only guards against
   // value-identity churn caused by unrelated provider re-renders.
   const value = useMemo<MenuContextValue>(
-    () => ({ items, add, remove, clear, has, count: items.length }),
+    () => ({
+      items,
+      add,
+      remove,
+      clear,
+      has,
+      count: items.length,
+      isFull: items.length >= MENU_MAX_ITEMS,
+    }),
     [items, add, remove, clear, has]
   );
 

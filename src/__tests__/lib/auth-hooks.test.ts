@@ -281,13 +281,22 @@ describe('inviteFinalizeAfter', () => {
     expect(prismaMock.inviteToken.updateMany).not.toHaveBeenCalled();
   });
 
-  it('swallows and logs finalize failures', async () => {
+  // 50 IN-05: a Prisma message can render `where: { token }`, so only a code is logged.
+  it('swallows finalize failures and logs only a sanitized code, never the token', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    prismaMock.inviteToken.updateMany.mockRejectedValue(new Error('db down'));
+    const TOKEN = 'invite-token-secret-value';
+    prismaMock.inviteToken.updateMany.mockRejectedValue(
+      Object.assign(new Error(`Invalid invocation: where: { token: "${TOKEN}" }`), {
+        name: 'PrismaClientValidationError',
+      }),
+    );
     await expect(
-      inviteFinalizeAfter({ id: 'u1', email: 'kid@example.com' }, { getCookie: () => 'tok' }),
+      inviteFinalizeAfter({ id: 'u1', email: 'kid@example.com' }, { getCookie: () => TOKEN }),
     ).resolves.toBeUndefined();
-    expect(spy).toHaveBeenCalledWith('[auth] invite finalize failed', expect.any(Error));
+    expect(spy).toHaveBeenCalledWith('[auth] invite finalize failed', {
+      code: 'PrismaClientValidationError',
+    });
+    expect(JSON.stringify(spy.mock.calls)).not.toContain(TOKEN);
     spy.mockRestore();
   });
 

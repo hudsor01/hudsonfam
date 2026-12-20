@@ -197,9 +197,12 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
     expect(order).toEqual(['processImage', 'lock', 'aggregate', 'create']);
   });
 
-  it('still returns 500 and logs orphan keys when the compensating delete fails', async () => {
+  // 50 IN-04 (T-47-34): the orphan log names the photo id and a code, never keys.
+  it('still returns 500 and logs the photo id and a code, never object keys, when the compensating delete fails', async () => {
     prismaMock.photo.create.mockRejectedValue(new Error('db down'));
-    deleteImageFilesMock.mockRejectedValue(new Error('r2 down'));
+    deleteImageFilesMock.mockRejectedValue(
+      Object.assign(new Error(`r2 down ${META.originalPath}`), { name: 'S3ServiceException' })
+    );
     const res = await POST(request());
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: UPLOAD_COPY.server });
@@ -207,9 +210,14 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
       (c: unknown[]) => typeof c[0] === 'string' && c[0].includes('orphans')
     );
     expect(orphanLog).toBeDefined();
-    expect((orphanLog as unknown[])[1]).toMatchObject({
-      keys: [META.originalPath, META.thumbnailPath, META.mediumPath],
+    expect((orphanLog as unknown[])[1]).toEqual({
+      photoId: expect.any(String),
+      code: 'S3ServiceException',
     });
+    const logs = JSON.stringify(errorSpy.mock.calls);
+    for (const key of [META.originalPath, META.thumbnailPath, META.mediumPath]) {
+      expect(logs).not.toContain(key);
+    }
   });
 
   it('logs error name/message summaries, never raw error objects (IN-06)', async () => {
@@ -231,9 +239,9 @@ describe('POST /api/photos atomicity (UPL-05)', () => {
     const saveLog = (errorSpy.mock.calls as unknown[][]).find(
       (c) => typeof c[0] === 'string' && c[0].startsWith('Photo save failed')
     );
-    const summary = (saveLog?.[1] as { error: { name: string; code: string; message: string } }).error;
-    expect(summary).toMatchObject({ name: 'PrismaClientKnownRequestError', code: 'P2002' });
-    expect(summary.message.length).toBeLessThanOrEqual(203);
+    // 50 IN-04: a code only; the Prisma message could render the stored keys.
+    expect(saveLog?.[1]).toEqual({ photoId: expect.any(String), code: 'P2002' });
+    expect(JSON.stringify(saveLog)).not.toContain('xxxxx');
   });
 
   it('maps a decode failure to 400 unreadable', async () => {

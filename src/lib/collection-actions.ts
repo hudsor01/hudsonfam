@@ -16,12 +16,13 @@ import type { ActionResult } from "@/lib/action-result";
 import {
   TEXT_LIMITS,
   idSchema,
+  PHOTO_ID_LIST_MAX,
   photoIdListSchema,
   photoLayoutSchema,
   collectionInputSchema,
   collectionUpdateSchema,
 } from "@/lib/schemas";
-import { prismaErrorCode } from "@/lib/prisma-errors";
+import { prismaErrorCode, isTransactionConflict } from "@/lib/prisma-errors";
 import { NOT_DELETED } from "@/lib/soft-delete";
 import { nextSortOrder, mergeOrder } from "@/lib/sort-order";
 import { slugify, isReservedSlug, pickSlug } from "@/lib/slug";
@@ -83,6 +84,15 @@ function reorderWrites(members: MemberPosition[], supplied: string[]): MemberPos
     .filter(({ photoId, sortOrder }) => before.get(photoId) !== sortOrder);
 }
 
+// DATA-01/D-06: thrown inside the membership transaction when the guarded
+// publish matches no live photo, so the whole transaction rolls back. Not
+// exported: this is a "use server" module.
+class PhotoUnavailableError extends Error {}
+
+// DATA-01/D-06: the publish runs inside the membership transaction, guarded on
+// deletedAt null, so a membership never exists without its publish and a
+// trashed photo is never published. WR-02/D-01: a membership that ends in this
+// action clears any album cover pointing at the photo in the same transaction.
 export async function addPhotoToCollection(
   collectionId: string,
   photoId: string
@@ -119,16 +129,41 @@ export async function addPhotoToCollection(
 
   try {
     await prisma.$transaction(async (tx) => {
-      // DATA-01: lock the Collection row first so concurrent adds and reorders
-      // on this collection serialise, then take max(sortOrder)+1 over ALL
-      // members (trashed included) so neither a removal nor a later restore can
-      // produce a duplicate position.
-      await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
+      // DATA-01 / 50 WR-01: every Collection row this transaction writes, or
+      // whose memberships it deletes, is locked up front in one statement,
+      // sorted by id, before the Photo row. Remove and reorder lock their
+      // Collection row first too, so no two of these actions can wait on each
+      // other in opposite orders (deadlock). For an album target that is the
+      // target plus every other album holding the photo as a member or cover.
+      // Then max(sortOrder)+1 runs over ALL members (trashed included) so
+      // neither a removal nor a later restore can produce a duplicate position.
+      if (target.kind === "album") {
+        await tx.$queryRaw`
+          SELECT 1 FROM "Collection"
+          WHERE "id" = ${collectionId}
+             OR ("kind" = 'album' AND ("coverPhotoId" = ${photoId}
+                 OR "id" IN (SELECT "collectionId" FROM "CollectionPhoto" WHERE "photoId" = ${photoId})))
+          ORDER BY "id" FOR UPDATE`;
+      } else {
+        await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
+      }
+      // D-06: publish first so the Photo row lock is taken early; a concurrent
+      // Move to Trash either commits first (count 0, rollback) or waits.
+      const published = await tx.photo.updateMany({
+        where: { id: photoId, deletedAt: null },
+        data: { published: true },
+      });
+      if (published.count !== 1) throw new PhotoUnavailableError();
       const { _max } = await tx.collectionPhoto.aggregate({
         where: { collectionId },
         _max: { sortOrder: true },
       });
       if (target.kind === "album") {
+        // D-01: the photo leaves its other albums, so none may keep it as cover.
+        await tx.collection.updateMany({
+          where: { kind: "album", id: { not: collectionId }, coverPhotoId: photoId },
+          data: { coverPhotoId: null },
+        });
         // COLL-01 album exclusivity: a photo's "home" is at most ONE album-kind
         // collection. Atomically remove the photo from every OTHER album-kind
         // collection, then create the new membership. Surface memberships
@@ -145,9 +180,10 @@ export async function addPhotoToCollection(
         data: { collectionId, photoId, sortOrder: nextSortOrder(_max.sortOrder) },
       });
     });
-
-    await prisma.photo.update({ where: { id: photoId }, data: { published: true } });
   } catch (err) {
+    if (err instanceof PhotoUnavailableError) return actionError("NOT_FOUND");
+    // 50 WR-01: a deadlock or write conflict rolled back; nothing was written.
+    if (isTransactionConflict(err)) return actionError("CONCURRENT_CHANGE");
     const code = prismaErrorCode(err);
     // P2002: already a member. P2003/P2025: the photo or collection vanished.
     if (code === "P2002") return actionError("INVALID_INPUT");
@@ -158,6 +194,9 @@ export async function addPhotoToCollection(
   return actionOk();
 }
 
+// WR-02/D-01: removing the photo clears this album's cover when the cover is
+// that photo, in the same transaction as the delete. 50 WR-01: the Collection
+// row is locked first, the same protocol as add and reorder.
 export async function removePhotoFromCollection(
   collectionId: string,
   photoId: string
@@ -173,10 +212,18 @@ export async function removePhotoFromCollection(
   if (!canMutateCollection(actor, collection)) return actionError("PERMISSION_DENIED");
 
   try {
-    await prisma.collectionPhoto.delete({
-      where: { collectionId_photoId: { collectionId, photoId } },
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collectionId} FOR UPDATE`;
+      await tx.collectionPhoto.delete({
+        where: { collectionId_photoId: { collectionId, photoId } },
+      });
+      await tx.collection.updateMany({
+        where: { id: collectionId, coverPhotoId: photoId },
+        data: { coverPhotoId: null },
+      });
     });
   } catch (err) {
+    if (isTransactionConflict(err)) return actionError("CONCURRENT_CHANGE");
     if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
     throw err;
   }
@@ -189,6 +236,11 @@ export async function reorderCollectionPhoto(
   photoIds: string[]
 ): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
+  // 44 IN-06 / D-16: an oversized list gets honest copy, not "Refresh the page".
+  // Runs after requireRole and before any DB read; the bound itself is unchanged.
+  if (Array.isArray(photoIds) && photoIds.length > PHOTO_ID_LIST_MAX) {
+    return actionError("TOO_MANY_TO_REORDER");
+  }
   const cid = idSchema.safeParse(collectionId);
   const ids = photoIdListSchema.safeParse(photoIds);
   if (!cid.success || !ids.success) return actionError("INVALID_INPUT");
@@ -237,6 +289,7 @@ export async function reorderCollectionPhoto(
       return true;
     });
   } catch (err) {
+    if (isTransactionConflict(err)) return actionError("CONCURRENT_CHANGE");
     if (prismaErrorCode(err) === "P2025") return actionError("NOT_FOUND");
     throw err;
   }

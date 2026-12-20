@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseServerEnv, validateServerEnv, REQUIRED_SERVER_ENV } from "@/lib/env";
+import { parseServerEnv, validateServerEnv, REQUIRED_SERVER_ENV, SERVER_ENV_SCHEMA } from "@/lib/env";
 
-const SENTINEL = "sentinel-secret-value-123";
+const SENTINEL = "sentinel-secret-value-0123456789abcdef";
 
 function fullEnv(extra: Record<string, string | undefined> = {}) {
   return {
@@ -76,6 +76,64 @@ describe("parseServerEnv", () => {
 
     it("is not a required name", () => {
       expect(REQUIRED_SERVER_ENV as readonly string[]).not.toContain("CRON_SECRET");
+    });
+  });
+
+  describe("BETTER_AUTH_SECRET length (IN-03 / D-13)", () => {
+    it("rejects 31 characters by name only", () => {
+      const secret = "s".repeat(31);
+      const r = parseServerEnv(fullEnv({ BETTER_AUTH_SECRET: secret }));
+      expect(r.ok === false && r.invalid).toEqual(["BETTER_AUTH_SECRET"]);
+      expect(JSON.stringify(r)).not.toContain(secret);
+    });
+
+    it("accepts 32 characters", () => {
+      expect(parseServerEnv(fullEnv({ BETTER_AUTH_SECRET: "s".repeat(32) }))).toEqual({ ok: true });
+    });
+
+    it("trims before counting (31 characters padded with spaces is rejected)", () => {
+      const padded = `${"s".repeat(31)}${" ".repeat(9)}`;
+      const r = parseServerEnv(fullEnv({ BETTER_AUTH_SECRET: padded }));
+      expect(r.ok === false && r.invalid).toContain("BETTER_AUTH_SECRET");
+    });
+
+    it("validateServerEnv error never contains the value", () => {
+      const secret = "short-secret-value";
+      let msg = "";
+      try {
+        validateServerEnv(fullEnv({ BETTER_AUTH_SECRET: secret, VERCEL_ENV: "production" }));
+      } catch (e) {
+        msg = (e as Error).message;
+      }
+      expect(msg).toContain("BETTER_AUTH_SECRET");
+      expect(msg).not.toContain(secret);
+    });
+  });
+
+  describe("REQUIRED_SERVER_ENV is derived from the schema (IN-02 / D-12)", () => {
+    it("is exactly the nine required names", () => {
+      expect([...REQUIRED_SERVER_ENV].sort()).toEqual(
+        [
+          "BETTER_AUTH_SECRET",
+          "DATABASE_URL",
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET",
+          "R2_ACCESS_KEY_ID",
+          "R2_BUCKET",
+          "R2_ENDPOINT",
+          "R2_SECRET_ACCESS_KEY",
+          "RESEND_API_KEY",
+        ].sort(),
+      );
+      for (const optional of ["OWNER_EMAIL", "BETTER_AUTH_URL", "CRON_SECRET"]) {
+        expect(REQUIRED_SERVER_ENV).not.toContain(optional);
+      }
+    });
+
+    it("a key is required exactly when its schema rejects undefined", () => {
+      for (const [key, schema] of Object.entries(SERVER_ENV_SCHEMA.shape)) {
+        expect(REQUIRED_SERVER_ENV.includes(key)).toBe(!schema.safeParse(undefined).success);
+      }
     });
   });
 

@@ -11,6 +11,7 @@ const pkg = JSON.parse(
 ) as {
   packageManager?: string;
   engines?: { node?: string };
+  scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   resolutions?: Record<string, string>;
@@ -134,5 +135,19 @@ describe('Node runtime parity (DEPS-12)', () => {
     const nodeVersion = /^\s+node-version:\s*['"]?([^'"\s#]+)/m.exec(ci);
     expect(nodeVersion).not.toBeNull();
     expect(nodeVersion![1]).toBe(pkg.engines?.node);
+  });
+});
+
+describe('lint gate (QUAL-02, Phase 50 D-10)', () => {
+  it('lint script fails on any warning', () => {
+    expect(pkg.scripts?.lint).toBe('eslint --max-warnings=0');
+  });
+
+  it('CI runs the lint script', () => {
+    const ci = fs.readFileSync(
+      path.resolve(ROOT, '.github', 'workflows', 'ci.yml'),
+      'utf8',
+    );
+    expect(ci).toContain('run: bun run lint');
   });
 });

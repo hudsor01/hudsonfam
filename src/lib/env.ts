@@ -7,18 +7,6 @@ import { z } from "zod";
  * a fabricated object (CI leaves DATABASE_URL unset).
  */
 
-export const REQUIRED_SERVER_ENV = [
-  "DATABASE_URL",
-  "BETTER_AUTH_SECRET",
-  "GOOGLE_CLIENT_ID",
-  "GOOGLE_CLIENT_SECRET",
-  "R2_ENDPOINT",
-  "R2_ACCESS_KEY_ID",
-  "R2_SECRET_ACCESS_KEY",
-  "R2_BUCKET",
-  "RESEND_API_KEY",
-] as const;
-
 // D-05: required in every environment, local dev included. A missing key must
 // stop the dev server at boot rather than silently skipping email.
 export const ALWAYS_ENFORCED_SERVER_ENV = ["RESEND_API_KEY"] as const;
@@ -27,7 +15,14 @@ const required = z.string().trim().min(1);
 
 export const SERVER_ENV_SCHEMA = z.object({
   DATABASE_URL: required,
-  BETTER_AUTH_SECRET: required,
+  /**
+   * IN-03 / Phase 50 D-13: at least 32 characters after trim. Better Auth 1.7.30
+   * (validateSecret in better-auth/dist/context/create-context.mjs) only warns
+   * below 32 characters and throws only for a missing or default secret, so this
+   * boot check is the enforcement. Same rule as CRON_SECRET. The owner confirmed
+   * the Vercel Production and Preview values before merge (plan 50-05 Task 2).
+   */
+  BETTER_AUTH_SECRET: z.string().trim().min(32),
   GOOGLE_CLIENT_ID: required,
   GOOGLE_CLIENT_SECRET: required,
   R2_ENDPOINT: z.url(),
@@ -45,6 +40,14 @@ export const SERVER_ENV_SCHEMA = z.object({
    */
   CRON_SECRET: z.string().trim().min(32).optional(),
 });
+
+// IN-02 / Phase 50 D-12: derived from the schema; a key is required when its
+// schema rejects undefined. No second list.
+export const REQUIRED_SERVER_ENV: readonly string[] = Object.freeze(
+  Object.entries(SERVER_ENV_SCHEMA.shape)
+    .filter(([, schema]) => !schema.safeParse(undefined).success)
+    .map(([name]) => name),
+);
 
 type EnvRecord = Record<string, string | undefined>;
 

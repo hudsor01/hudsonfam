@@ -2,8 +2,8 @@
 //
 // QUAL-09 (D-04): review state and filters derive from one module.
 import { describe, it, expect } from 'vitest';
+import * as altState from '@/lib/alt-text-state';
 import {
-  ALT_REVIEW_SELECT,
   altFilterWhere,
   altLastAttemptFailed,
   altReviewState,
@@ -93,10 +93,8 @@ describe('altFilterWhere', () => {
 });
 
 describe('review projection', () => {
-  it('selects exactly the review fields', () => {
-    expect(Object.keys(ALT_REVIEW_SELECT).sort()).toEqual(
-      ['altAttemptedAt', 'altGeneratedAt', 'altRequestedAt', 'altReviewedAt', 'altText', 'caption', 'captionSuggestion'],
-    );
+  it('does not export ALT_REVIEW_SELECT', () => {
+    expect('ALT_REVIEW_SELECT' in altState).toBe(false);
   });
   it('toAltReviewPhoto drops dates', () => {
     const out = toAltReviewPhoto({

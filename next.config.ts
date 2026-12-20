@@ -74,11 +74,21 @@ const nextConfig: NextConfig = {
             value:
               "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
           },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
           {
             key: "Content-Security-Policy-Report-Only",
             value: CSP_REPORT_ONLY,
           },
+        ],
+      },
+      // IN-01 / Phase 50 D-11: self-hosted Next applies config headers before
+      // the handler and skips handler headers that are already set, so this
+      // enforced site-wide CSP must not match the placeholder route, whose own
+      // CSP is stricter (default-src 'none' ... sandbox). On Vercel the route
+      // value already wins, so production behavior is unchanged.
+      {
+        source: "/:path((?!api/images/placeholder/).*)",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
         ],
       },
     ];

@@ -35,6 +35,24 @@ describe('DATA-09 production one-off scripts', () => {
 
   const files = [...tsFiles('scripts'), ...tsFiles('prisma')];
 
+  describe('sweep-orphans dry run (Phase 50 D-09)', () => {
+    const path = 'scripts/sweep-orphans.ts';
+    const src = existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : '';
+
+    it('exists and is pinned to dry run', () => {
+      expect(existsSync(join(root, path))).toBe(true);
+      expect(src).toContain('dryRun: true');
+    });
+
+    it.each(['dryRun: false', '--apply', 'deleteKeys'])('does not contain %s', (needle) => {
+      expect(src).not.toContain(needle);
+    });
+
+    it('never logs an object key', () => {
+      expect(src).not.toMatch(/console\.log\([^)]*\.key\b/);
+    });
+  });
+
   it('scans a non-empty set of scripts', () => {
     expect(files.length).toBeGreaterThan(0);
   });

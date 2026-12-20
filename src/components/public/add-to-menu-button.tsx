@@ -1,6 +1,8 @@
 "use client";
 
 import { memo } from "react";
+import { toast } from "sonner";
+import { MENU_FULL_MESSAGE } from "@/lib/menu-limits";
 import { useMenu } from "@/components/public/menu-provider";
 import { Button } from "@/components/ui/button";
 
@@ -20,12 +22,14 @@ export const AddToMenuButton = memo(function AddToMenuButton({
   title,
   category,
 }: AddToMenuButtonProps) {
-  const { has, add, remove } = useMenu();
+  const { has, add, remove, isFull } = useMenu();
   const inMenu = has(slug);
 
   const handleClick = () => {
     if (inMenu) {
       remove(slug);
+    } else if (isFull) {
+      toast.error(MENU_FULL_MESSAGE);
     } else {
       add({ slug, title, category });
     }

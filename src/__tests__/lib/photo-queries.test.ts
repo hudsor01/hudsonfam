@@ -229,7 +229,15 @@ describe('getPublicAlbumCards', () => {
     };
     expect(arg.where).toEqual({ kind: 'album' });
     expect(arg.select.coverPhoto).toEqual({
-      select: { id: true, published: true, deletedAt: true },
+      select: {
+        id: true,
+        published: true,
+        deletedAt: true,
+        collections: {
+          where: { collection: { is: { kind: 'album' } } },
+          select: { collectionId: true },
+        },
+      },
     });
     expect(arg.select.photos.where).toEqual({
       photo: { published: true, deletedAt: null },
@@ -242,8 +250,8 @@ describe('getPublicAlbumCards', () => {
 
   it('uses the cover when published, else first published photo, else null', async () => {
     prismaMock.collection.findMany.mockResolvedValue([
-      { ...base, id: 'a1', coverPhoto: { id: 'c1', published: true, deletedAt: null }, photos: [{ photo: { id: 'f1' } }], _count: { photos: 2 } },
-      { ...base, id: 'a2', coverPhoto: { id: 'c2', published: false, deletedAt: null }, photos: [{ photo: { id: 'f2' } }], _count: { photos: 1 } },
+      { ...base, id: 'a1', coverPhoto: { id: 'c1', published: true, deletedAt: null, collections: [{ collectionId: 'a1' }] }, photos: [{ photo: { id: 'f1' } }], _count: { photos: 2 } },
+      { ...base, id: 'a2', coverPhoto: { id: 'c2', published: false, deletedAt: null, collections: [{ collectionId: 'a2' }] }, photos: [{ photo: { id: 'f2' } }], _count: { photos: 1 } },
       { ...base, id: 'a3', coverPhoto: null, photos: [], _count: { photos: 0 } },
     ] as never);
 
@@ -262,21 +270,21 @@ describe('getPublicAlbumCards', () => {
       {
         ...base,
         id: 'a1',
-        coverPhoto: { id: 'c1', published: true, deletedAt: new Date('2026-12-01') },
+        coverPhoto: { id: 'c1', published: true, deletedAt: new Date('2026-12-01'), collections: [{ collectionId: 'a1' }] },
         photos: [{ photo: { id: 'p2' } }],
         _count: { photos: 1 },
       },
       {
         ...base,
         id: 'a2',
-        coverPhoto: { id: 'c1', published: true, deletedAt: null },
+        coverPhoto: { id: 'c1', published: true, deletedAt: null, collections: [{ collectionId: 'a2' }] },
         photos: [{ photo: { id: 'p2' } }],
         _count: { photos: 2 },
       },
       {
         ...base,
         id: 'a3',
-        coverPhoto: { id: 'c3', published: true, deletedAt: new Date('2026-12-01') },
+        coverPhoto: { id: 'c3', published: true, deletedAt: new Date('2026-12-01'), collections: [{ collectionId: 'a3' }] },
         photos: [],
         _count: { photos: 0 },
       },
@@ -290,6 +298,99 @@ describe('getPublicAlbumCards', () => {
       expect(card).not.toHaveProperty('coverPhoto');
       expect(card).not.toHaveProperty('deletedAt');
     }
+  });
+});
+
+describe('getPublicAlbumCards cover membership (WR-02, D-02)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const base = { slug: 's', title: 'T', description: null, date: null };
+
+  it('uses a published, live cover that belongs to this album', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([
+      {
+        ...base,
+        id: 'a1',
+        coverPhoto: { id: 'c1', published: true, deletedAt: null, collections: [{ collectionId: 'a1' }] },
+        photos: [{ photo: { id: 'f1' } }],
+        _count: { photos: 2 },
+      },
+    ] as never);
+
+    expect((await getPublicAlbumCards())[0].coverPhotoId).toBe('c1');
+  });
+
+  it('falls back to the first visible photo when the live cover belongs to another album', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([
+      {
+        ...base,
+        id: 'a1',
+        coverPhoto: { id: 'c1', published: true, deletedAt: null, collections: [{ collectionId: 'a9' }] },
+        photos: [{ photo: { id: 'f1' } }],
+        _count: { photos: 1 },
+      },
+    ] as never);
+
+    expect((await getPublicAlbumCards())[0].coverPhotoId).toBe('f1');
+  });
+
+  it('falls back when the cover has no album membership, and to null when the album has no visible photo', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([
+      {
+        ...base,
+        id: 'a1',
+        coverPhoto: { id: 'c1', published: true, deletedAt: null, collections: [] },
+        photos: [{ photo: { id: 'f1' } }],
+        _count: { photos: 1 },
+      },
+      {
+        ...base,
+        id: 'a2',
+        coverPhoto: { id: 'c2', published: true, deletedAt: null, collections: [] },
+        photos: [],
+        _count: { photos: 0 },
+      },
+    ] as never);
+
+    expect((await getPublicAlbumCards()).map((c) => c.coverPhotoId)).toEqual(['f1', null]);
+  });
+
+  it('falls back for an unpublished or trashed member cover', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([
+      {
+        ...base,
+        id: 'a1',
+        coverPhoto: { id: 'c1', published: false, deletedAt: null, collections: [{ collectionId: 'a1' }] },
+        photos: [{ photo: { id: 'f1' } }],
+        _count: { photos: 1 },
+      },
+      {
+        ...base,
+        id: 'a2',
+        coverPhoto: { id: 'c2', published: true, deletedAt: new Date('2026-12-01'), collections: [{ collectionId: 'a2' }] },
+        photos: [{ photo: { id: 'f2' } }],
+        _count: { photos: 1 },
+      },
+    ] as never);
+
+    expect((await getPublicAlbumCards()).map((c) => c.coverPhotoId)).toEqual(['f1', 'f2']);
+  });
+
+  it('returns exactly the public card keys (no membership ids leak)', async () => {
+    prismaMock.collection.findMany.mockResolvedValue([
+      {
+        ...base,
+        id: 'a1',
+        coverPhoto: { id: 'c1', published: true, deletedAt: null, collections: [{ collectionId: 'a1' }] },
+        photos: [],
+        _count: { photos: 1 },
+      },
+    ] as never);
+
+    const [card] = await getPublicAlbumCards();
+    expect(Object.keys(card).sort()).toEqual(
+      ['coverPhotoId', 'date', 'description', 'id', 'photoCount', 'slug', 'title']
+    );
   });
 });
 

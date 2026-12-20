@@ -6,6 +6,7 @@ import { getAuthStateVerificationIdentifier } from "better-auth";
 import { APIError } from "better-auth/api";
 import { symmetricDecrypt, type SymmetricDecryptOptions } from "better-auth/crypto";
 import prisma from "@/lib/prisma";
+import { errorCode } from "@/lib/error-summary";
 import { AUTH_ERROR_CODES } from "@/lib/auth-errors";
 import {
   INVITE_COOKIE,
@@ -118,7 +119,8 @@ function derivePurposeSecret(secret: string, purpose: ProxyKeyPurpose): string {
 }
 
 /**
- * Mirrors better-auth 1.7.29's non-exported derivePurposeKey
+ * Mirrors the non-exported derivePurposeKey of the better-auth version pinned
+ * in package.json
  * (dist/crypto/purpose.mjs): standard HKDF-SHA256 (no custom crypto) with the
  * upstream salt and info, 32 bytes, hex. A versioned secret config keeps its
  * shape and currentVersion with every key (and legacySecret) derived. A parity
@@ -142,7 +144,8 @@ export function deriveProxyKey(
 
 /**
  * hooks.before guard for the oAuthProxy hand-off (D-20), written against
- * Better Auth 1.7.29. The hand-off lands on the completion route
+ * the pinned Better Auth version (package.json); the deriveProxyKey parity test
+ * in src/__tests__/lib/auth-oauth-proxy.test.ts is the upgrade tripwire. The hand-off lands on the completion route
  * /callback/:id/oauth-proxy, whose profile is encrypted with the HKDF
  * "oauth-proxy-profile" purpose key, and pending OAuth states are stored under
  * `auth-state:` identifiers (getAuthStateVerificationIdentifier). 1.7 consumes
@@ -286,7 +289,9 @@ export async function inviteFinalizeAfter(
     ctx?.setCookie?.(INVITE_COOKIE, "", { maxAge: 0, path: INVITE_COOKIE_PATH });
   } catch (err) {
     // Invite is email-bound and the email is now taken; residual risk is nil.
-    console.error("[auth] invite finalize failed", err);
+    // 50 IN-05: a code only. A Prisma message can render the query arguments,
+    // which here include the invite token.
+    console.error("[auth] invite finalize failed", { code: errorCode(err) });
   }
 }
 

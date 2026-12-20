@@ -181,8 +181,9 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
     expect(post.indexOf('tx.photo.create(')).toBeLessThan(post.indexOf(EXPIRE_NOW));
   });
 
-  it('the cron purge expires the tag when photos were purged', () => {
-    expect(body(CRON_ROUTE, 'GET')).toContain(`if (purged > 0) ${EXPIRE_NOW};`);
+  // 50 IN-08: also after a failed purge, since rows may already be gone.
+  it('the cron purge expires the tag when photos were purged or the purge failed', () => {
+    expect(body(CRON_ROUTE, 'GET')).toContain(`if (purge === null || purge.purged > 0) ${EXPIRE_NOW};`);
   });
 
   it('the action modules and both routes reference the shared constant', () => {

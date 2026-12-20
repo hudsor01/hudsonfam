@@ -28,7 +28,7 @@ import {
 import { sniffImageType } from "@/lib/image-sniff";
 import { parseTakenAt } from "@/lib/taken-at";
 import { checkUploadLimits } from "@/lib/upload-limits";
-import { errorSummary } from "@/lib/error-summary";
+import { errorCode, errorSummary } from "@/lib/error-summary";
 import { uploadTextFieldsSchema } from "@/lib/schemas";
 import { NOT_DELETED } from "@/lib/soft-delete";
 import { nextSortOrder } from "@/lib/sort-order";
@@ -98,11 +98,13 @@ export async function POST(request: NextRequest) {
   // Role defaults to member; owner/admin/member may all upload without a collection
   const actor = actorFromSession(session);
 
-  // Header-only Content-Length precheck: a cheap DoS guard that intentionally
-  // precedes the collection 404/403/409 checks, so an oversized body is refused
-  // before formData() buffers it. It is the only exception to the 41 D-19 order
-  // (401 -> 403 -> 404/403 -> 409 -> body validation); every check that reads
-  // the body, including the file.size check, runs after the collection checks.
+  // Header-only Content-Length precheck: a cheap DoS guard ahead of the 41 D-19
+  // order (401 -> 403 -> 404/403 -> 409 -> body validation), so an oversized
+  // body is refused before formData() buffers it. request.formData(), the file
+  // presence check and the zod text-field parse (AUTHZ-07, so a File or
+  // over-long value never reaches Prisma) also run before the collection
+  // checks; the checks that need the file bytes (file.size, magic-byte sniff,
+  // decode) run after them.
   const contentLength = Number(request.headers.get("content-length"));
   if (
     Number.isFinite(contentLength) &&
@@ -285,23 +287,18 @@ export async function POST(request: NextRequest) {
       });
     });
   } catch (err) {
+    // 50 IN-04 (T-47-34): photo id and sanitized error codes only. No object
+    // keys, and no error message: a Prisma message can render the create
+    // arguments, which hold the keys. The orphan sweep collects any leftovers.
     console.error("Photo save failed; removing R2 objects", {
       photoId,
-      error: errorSummary(err),
+      code: errorCode(err),
     });
     await deleteImageFiles(photoId, imageMetadata.originalPath).catch((e) =>
-      console.error(
-        "Compensating R2 delete failed (orphans)",
-        {
-          photoId,
-          keys: [
-            imageMetadata.originalPath,
-            imageMetadata.thumbnailPath,
-            imageMetadata.mediumPath,
-          ],
-          error: errorSummary(e),
-        }
-      )
+      console.error("Compensating R2 delete failed (orphans)", {
+        photoId,
+        code: errorCode(e),
+      })
     );
     return NextResponse.json({ error: UPLOAD_COPY.server }, { status: 500 });
   }

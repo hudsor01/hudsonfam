@@ -7,16 +7,80 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
 import nextConfig from '../../../next.config';
 
 // SEC-04 / D-13: site-wide security headers from next.config headers().
 describe('security headers (SEC-04, D-13)', () => {
-  async function rule() {
-    const rules = await nextConfig.headers!();
-    expect(rules).toHaveLength(1);
-    expect(rules[0].source).toBe('/:path*');
-    return Object.fromEntries(rules[0].headers.map((h) => [h.key, h.value]));
+  const PLACEHOLDER = '/api/images/placeholder/abc';
+  const CSP_SOURCE = '/:path((?!api/images/placeholder/).*)';
+
+  // Same matcher options Next uses for config headers.
+  function matches(source: string, pathname: string): boolean {
+    return Boolean(
+      getPathMatch(source, { strict: true, removeUnnamedParams: true })(pathname),
+    );
   }
+
+  async function effectiveHeaders(pathname: string) {
+    const rules = await nextConfig.headers!();
+    const out: Record<string, string> = {};
+    for (const r of rules) {
+      if (!matches(r.source, pathname)) continue;
+      for (const h of r.headers) out[h.key] = h.value;
+    }
+    return out;
+  }
+
+  // '/:path*' under this strict matcher does not match bare '/', so a normal
+  // page path stands in for the site-wide union; '/' is checked live under
+  // next start (Phase 50-04 SUMMARY).
+  const rule = () => effectiveHeaders('/photos');
+
+  it('has two rules: all paths, and enforced CSP excluding the placeholder (IN-01, D-11)', async () => {
+    const rules = await nextConfig.headers!();
+    expect(rules.map((r) => r.source)).toEqual(['/:path*', CSP_SOURCE]);
+    expect(rules[0].headers.map((h) => h.key).sort()).toEqual(
+      [
+        'Content-Security-Policy-Report-Only',
+        'Permissions-Policy',
+        'Referrer-Policy',
+        'X-Content-Type-Options',
+        'X-Frame-Options',
+      ].sort(),
+    );
+    expect(rules[1].headers).toEqual([
+      { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+    ]);
+  });
+
+  it('enforced CSP rule matches every path except the placeholder route', () => {
+    for (const p of ['/', '/photos', '/dashboard/photos/x', '/api/images/abc', '/api/images/placeholder']) {
+      expect(matches(CSP_SOURCE, p), p).toBe(true);
+    }
+    for (const p of [PLACEHOLDER, '/api/images/placeholder/abc-def']) {
+      expect(matches(CSP_SOURCE, p), p).toBe(false);
+    }
+  });
+
+  it('the all-paths rule still matches the placeholder', () => {
+    for (const p of ['/photos/x', PLACEHOLDER]) {
+      expect(matches('/:path*', p), p).toBe(true);
+    }
+  });
+
+  it('placeholder gets the five headers without the site-wide enforced CSP', async () => {
+    const h = await effectiveHeaders(PLACEHOLDER);
+    expect(Object.keys(h).sort()).toEqual(
+      [
+        'Content-Security-Policy-Report-Only',
+        'Permissions-Policy',
+        'Referrer-Policy',
+        'X-Content-Type-Options',
+        'X-Frame-Options',
+      ].sort(),
+    );
+  });
 
   it('sets the six expected headers', async () => {
     const h = await rule();

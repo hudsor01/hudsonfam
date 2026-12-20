@@ -64,10 +64,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  const validateCalls = fetchSpy.mock.calls.filter(([input]) =>
-    String(input instanceof Request ? input.url : input).includes('/api/invite/validate'),
+  const inviteCalls = fetchSpy.mock.calls.filter(([input]) =>
+    String(input instanceof Request ? input.url : input).includes('/api/invite/'),
   );
-  expect(validateCalls).toHaveLength(0);
+  expect(inviteCalls).toHaveLength(0);
   fetchSpy.mockRestore();
   cleanup();
 });

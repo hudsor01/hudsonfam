@@ -5,12 +5,14 @@
 // components alike (this file has no directive, so constants/types are fine).
 
 import { FEATURED_FULL_MESSAGE } from "@/lib/featured";
+import { PHOTO_ID_LIST_MAX } from "@/lib/photo-limits";
 
 export const ACTION_ERROR_CODES = {
   PERMISSION_DENIED: "PERMISSION_DENIED",
   FEATURED_FULL: "FEATURED_FULL",
   NOT_FOUND: "NOT_FOUND",
   INVALID_INPUT: "INVALID_INPUT",
+  TOO_MANY_TO_REORDER: "TOO_MANY_TO_REORDER",
   TITLE_REQUIRED: "TITLE_REQUIRED",
   COVER_NOT_IN_COLLECTION: "COVER_NOT_IN_COLLECTION",
   INVITE_EMAIL_INVALID: "INVITE_EMAIL_INVALID",
@@ -20,6 +22,7 @@ export const ACTION_ERROR_CODES = {
   DESCRIPTION_TOO_LONG: "DESCRIPTION_TOO_LONG",
   SLUG_TAKEN: "SLUG_TAKEN",
   SLUG_RESERVED: "SLUG_RESERVED",
+  CONCURRENT_CHANGE: "CONCURRENT_CHANGE",
 } as const;
 
 export type ActionErrorCode = keyof typeof ACTION_ERROR_CODES;
@@ -51,6 +54,8 @@ export const ACTION_FALLBACK_MESSAGE = "Something went wrong. Try again.";
 export const ACTION_ERROR_COPY: Partial<Record<ActionErrorCode, string>> = {
   INVALID_INPUT: "That didn't look right. Refresh the page and try again.",
   NOT_FOUND: "That item no longer exists. Refresh the page and try again.",
+  // 50 IN-06: true for albums and the memorial alike; the number comes from the leaf photo-limits module.
+  TOO_MANY_TO_REORDER: `There are more than ${PHOTO_ID_LIST_MAX.toLocaleString("en-US")} photos here, which is too many to reorder at once.`,
   FIELD_TOO_LONG: FIELD_TOO_LONG_MESSAGE,
   DESCRIPTION_TOO_LONG: FIELD_TOO_LONG_MESSAGE,
   SLUG_TAKEN: "An album with that name already exists. Try a different title.",
@@ -62,6 +67,9 @@ export const ACTION_ERROR_COPY: Partial<Record<ActionErrorCode, string>> = {
   SELF_ACCOUNT_LOCKED: "You can't change your own account.",
   TITLE_REQUIRED: "Title is required",
   COVER_NOT_IN_COLLECTION: "Cover photo must be in this collection",
+  // 50 WR-01: the database rolled the change back because another change to the same photos was saving at that moment.
+  CONCURRENT_CHANGE:
+    "Another change to these photos was saving at the same moment, so this one didn't go through. Try again.",
 };
 
 /** Map a returned code to UI-SPEC copy; unknown or uncopied codes yield `fallback` (never the raw code). */

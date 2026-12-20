@@ -237,7 +237,7 @@
 
 **Milestone Goal:** Close every exploitable hole found by the v7.0 audit (open signup, admin-plugin privilege escalation, surface-collection access, placeholder XSS), land the owner's target dependency manifest, and harden uploads, HTTP exposure, account lifecycle, data integrity and quality gates.
 
-**Phases:** 41-49 (9 phases), ordered by exploitability
+**Phases:** 41-50 (10 phases), ordered by exploitability; Phase 50 closes the milestone audit's tech debt
 **Requirements:** 61 (AUTHZ-01..08, SEC-01..07, DEPS-01..17, UPL-01..06, ACCT-01..04, DATA-01..09, QUAL-01..10)
 **Branch:** `milestone/v7.0-hardening`
 **Source:** `.planning/v7.0-AUDIT.md`
@@ -260,6 +260,7 @@
 - [x] **Phase 47: Correctness & Data Integrity** - sortOrder/pagination/slug bugs, schema FKs + enums, seed migration, soft delete + recovery runbook, canonical host, caching, script cleanup (completed 2026-12-18)
 - [x] **Phase 48: Tests, CI & Automation** - Behavioral security tests, build/prisma CI gates, localStorage warning fix, Dependabot alerts + daily/PR bun audit gate (Renovate dropped by owner decision 2026-12-18) and final zero-reachable-high audit (completed 2026-12-18)
 - [x] **Phase 49: Accessibility, Alt Text, Monitoring & Docs** - Token-only colors, tanstack forms everywhere, a11y fixes, AI alt text, hydration canary, dead code removal, docs sync (completed 2026-12-19)
+- [x] **Phase 50: v7.0 Audit Tech Debt Cleanup** - Close the code, CI and process items from `.planning/v7.0-MILESTONE-AUDIT.md` before the milestone closes (completed 2026-12-20)
 
 ### Phase Details
 
@@ -791,6 +792,50 @@ Plans:
 **Owner decisions**: AI alt-text provider decided (D-01 revised: self-hosted Qwen3.6 via mlx-vlm on the owner's Mac); execution gates D-18.
 **UI hint**: yes
 
+### Phase 50: v7.0 Audit Tech Debt Cleanup
+
+**Goal**: Every code, CI and process item the v7.0 milestone audit left open is fixed at the root or explicitly resolved, so v7.0 closes with no known defects
+**Depends on**: Phase 49
+**Requirements**: none new (tech debt from `.planning/v7.0-MILESTONE-AUDIT.md`)
+**Scope** (from the audit, each verified in code 2026-12-20):
+
+  1. 44 WR-02: removing a photo from an album, or moving it to another album, clears a cover pointer that names it; public album cards never show a non-member cover
+  2. 44 WR-04: `getMenuRecipes` filters bad slugs and caps the list instead of returning nothing
+  3. `addPhotoToCollection` publishes inside the membership transaction, guarded against trashed photos
+  4. `purgePhotos`: a failed R2 cleanup is retried on a later run, not left behind for good
+  5. CI lint fails on warnings (`--max-warnings=0`)
+  6. 44 IN-01..IN-07 resolved (placeholder CSP under next start, env list derived from the schema, `BETTER_AUTH_SECRET` minimum length, long upload filenames, upload route comment, reorder bound, invite-finalize error logging)
+  7. Dead code: `ALT_REVIEW_SELECT`; orphan `GET /api/invite/validate` removed or justified; stale Better Auth version comment
+  8. SECURITY.md for phases 41, 42 and 44; STATE.md Phase 42 follow-up wording checked against main
+
+**Plans**: 11 plans
+
+Plans:
+**Wave 1**
+
+- [x] 50-01-PLAN.md — Album cover cleared when membership ends, membership-checked public cover, publish inside the membership transaction (D-01..D-03, D-06)
+- [x] 50-02-PLAN.md — Menu slugs validated per element with shared bounds; bounded MenuProvider and full-menu toast (D-04, D-05)
+- [x] 50-03-PLAN.md — R2 orphan sweep core and R2/Prisma adapter with age, prefix, id, row and wrong-database guards (D-07)
+- [x] 50-04-PLAN.md — Lint fails on warnings; placeholder keeps its own CSP under next start/dev (D-10, D-11)
+- [x] 50-05-PLAN.md — REQUIRED_SERVER_ENV derived from the schema; BETTER_AUTH_SECRET min(32) with owner gate (D-12, D-13)
+- [x] 50-06-PLAN.md — Long upload filenames, upload route comment, invite-finalize errorSummary, version-free comments, ALT_REVIEW_SELECT removed (D-14, D-15, D-17, D-18, D-20)
+- [x] 50-07-PLAN.md — GET /api/invite/validate deleted, coverage moved onto classifyInvite, permanence guard (D-19)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 50-08-PLAN.md — purgePhotos retries R2 cleanup once; daily cron runs the orphan sweep and reports counts (D-07, D-08)
+- [x] 50-09-PLAN.md — Reorder past 2000 ids returns TOO_MANY_TO_REORDER with honest copy (D-16)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 50-10-PLAN.md — Dry-run script and the owner-gated production dry run (D-09)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [x] 50-11-PLAN.md — STATE.md Phase 42 wording, audit tech_debt resolved with commit refs, runbook and local CLAUDE.md (D-22, D-23)
+
+D-21 (SECURITY.md for phases 41, 42, 44) runs through the orchestrator's gsd-secure-phase workflow, not an executor plan.
+
 ### Progress (v7.0)
 
 | Phase | Plans Complete | Status | Completed |
@@ -804,3 +849,4 @@ Plans:
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 23/23 | Complete    | 2026-12-20 |
+| 50. v7.0 Audit Tech Debt Cleanup | 11/11 | Complete   | 2026-12-20 |

@@ -12,6 +12,7 @@ import {
   normalizeEmail,
   pendingInviteWhere,
 } from '@/lib/invite';
+import { inviteTokenSchema } from '@/lib/schemas';
 
 const NOW = new Date('2026-06-01T12:00:00Z');
 const DAY = 86_400_000;
@@ -146,6 +147,61 @@ describe('classifyInvite', () => {
       email: 'kid@example.com',
       expiresAt: r.expiresAt,
     });
+  });
+});
+
+describe('classifyInvite edge states', () => {
+  beforeEach(() => {
+    prismaMock.inviteToken.findUnique.mockReset();
+  });
+
+  it('is valid one millisecond before expiry', async () => {
+    const expiresAt = new Date(NOW.getTime() + 1);
+    prismaMock.inviteToken.findUnique.mockResolvedValue(row({ expiresAt }));
+    expect(await classifyInvite('tok', NOW)).toEqual({
+      kind: 'valid',
+      email: 'kid@example.com',
+      expiresAt,
+    });
+  });
+
+  it('is expired one millisecond after expiry', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(row({ expiresAt: new Date(NOW.getTime() - 1) }));
+    expect(await classifyInvite('tok', NOW)).toEqual({ kind: 'expired' });
+  });
+
+  it('returns used, not expired, when usedById is set and expiresAt is in the past', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(
+      row({ usedById: 'u1', expiresAt: new Date(NOW.getTime() - DAY) }),
+    );
+    expect(await classifyInvite('tok', NOW)).toEqual({ kind: 'used' });
+  });
+
+  it('returns used, not expired, for a fresh reservation on an expired invite', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(
+      row({ usedAt: new Date(NOW.getTime() - 60_000), expiresAt: new Date(NOW.getTime() - DAY) }),
+    );
+    expect(await classifyInvite('tok', NOW)).toEqual({ kind: 'used' });
+  });
+
+  it('passes an injection-style token to the lookup verbatim and returns none', async () => {
+    const token = "'; DROP TABLE inviteToken; --";
+    prismaMock.inviteToken.findUnique.mockResolvedValue(null);
+    expect(await classifyInvite(token, NOW)).toEqual({ kind: 'none' });
+    expect(prismaMock.inviteToken.findUnique).toHaveBeenCalledWith({ where: { token } });
+  });
+
+  it('exposes only kind, email and expiresAt for a valid invite', async () => {
+    prismaMock.inviteToken.findUnique.mockResolvedValue(row());
+    const state = await classifyInvite('tok', NOW);
+    expect(Object.keys(state).sort()).toEqual(['email', 'expiresAt', 'kind']);
+  });
+});
+
+describe('inviteTokenSchema bounds (signup guard)', () => {
+  it('accepts 128 characters and rejects 129', () => {
+    expect(inviteTokenSchema.safeParse('a'.repeat(128)).success).toBe(true);
+    expect(inviteTokenSchema.safeParse('a'.repeat(129)).success).toBe(false);
   });
 });
 
