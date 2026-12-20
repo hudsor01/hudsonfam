@@ -81,6 +81,24 @@ describe('copy constants', () => {
     expect(copy).not.toContain('Refresh');
   });
 
+  // 50 IN-06: the memorial is not an album, so the copy must hold for both.
+  it('TOO_MANY_TO_REORDER copy fits albums and the memorial (no album-only advice)', () => {
+    const copy = actionErrorMessage('TOO_MANY_TO_REORDER', FALLBACK);
+    expect(copy).not.toMatch(/album/i);
+    expect(copy).toBe(
+      `There are more than ${PHOTO_ID_LIST_MAX.toLocaleString('en-US')} photos here, which is too many to reorder at once.`,
+    );
+  });
+
+  it('PHOTO_ID_LIST_MAX lives in a leaf module that schemas re-exports (no import cycle)', async () => {
+    const fs = await import('node:fs');
+    const leaf = fs.readFileSync('src/lib/photo-limits.ts', 'utf8');
+    expect(leaf).not.toMatch(/^\s*import\s/m);
+    expect(leaf).not.toMatch(/^["']use (client|server)["']/m);
+    const limits = await import('@/lib/photo-limits');
+    expect(PHOTO_ID_LIST_MAX).toBe(limits.PHOTO_ID_LIST_MAX);
+  });
+
   it('CONCURRENT_CHANGE copy says nothing was saved and to try again', () => {
     const copy = actionErrorMessage('CONCURRENT_CHANGE', FALLBACK);
     expect(copy).toContain("didn't go through");

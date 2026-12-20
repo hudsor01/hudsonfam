@@ -5,6 +5,7 @@
 // components alike (this file has no directive, so constants/types are fine).
 
 import { FEATURED_FULL_MESSAGE } from "@/lib/featured";
+import { PHOTO_ID_LIST_MAX } from "@/lib/photo-limits";
 
 export const ACTION_ERROR_CODES = {
   PERMISSION_DENIED: "PERMISSION_DENIED",
@@ -53,9 +54,8 @@ export const ACTION_FALLBACK_MESSAGE = "Something went wrong. Try again.";
 export const ACTION_ERROR_COPY: Partial<Record<ActionErrorCode, string>> = {
   INVALID_INPUT: "That didn't look right. Refresh the page and try again.",
   NOT_FOUND: "That item no longer exists. Refresh the page and try again.",
-  // Literal 2,000: importing PHOTO_ID_LIST_MAX would create a schemas <-> action-result cycle; a test pins it.
-  TOO_MANY_TO_REORDER:
-    "This collection has more than 2,000 photos, which is too many to reorder here. Move some photos to another album to reorder the rest.",
+  // 50 IN-06: true for albums and the memorial alike; the number comes from the leaf photo-limits module.
+  TOO_MANY_TO_REORDER: `There are more than ${PHOTO_ID_LIST_MAX.toLocaleString("en-US")} photos here, which is too many to reorder at once.`,
   FIELD_TOO_LONG: FIELD_TOO_LONG_MESSAGE,
   DESCRIPTION_TOO_LONG: FIELD_TOO_LONG_MESSAGE,
   SLUG_TAKEN: "An album with that name already exists. Try a different title.",
