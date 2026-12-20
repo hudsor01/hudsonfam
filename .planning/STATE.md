@@ -2,15 +2,16 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: verifying
-last_updated: "2026-12-19T18:02:15.241Z"
-last_activity: 2026-12-19
+status: milestone_complete
+last_updated: "2026-12-20T17:18:31.219Z"
+last_activity: 2026-12-20
 progress:
   total_phases: 9
   completed_phases: 9
   total_plans: 122
   completed_plans: 122
   percent: 100
+stopped_at: Milestone complete (Phase 49 was final phase)
 ---
 
 # State
@@ -20,25 +21,25 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-06)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Phase 49 — Accessibility, Alt Text, Monitoring & Docs
+**Current focus:** Milestone complete
 
 ## Current Position
 
-Phase: 49 (Accessibility, Alt Text, Monitoring & Docs) — EXECUTING
+Phase: 49
 Plan: 23 of 23
-Status: Phase complete — ready for verification
-Last activity: 2026-12-19
+Status: Milestone complete
+Last activity: 2026-12-20
 
 ## What's Done
 
 - v5.0 shipped 2026-06-03 (tag `v5.0`) — 24/24 REQs, phases 32-36 complete
 - v6.0 milestone scoped: requirements defined (FEAT-01..04, COLL-01..03, PHOTOS-01..03, VIS-01..02)
 - v6.0 roadmap written: phases 37-40, 100% coverage
-- v7.0 Security & Dependency Hardening: phases 41-48 complete; Phase 49 (accessibility, alt text, monitoring, docs) executing, QUAL-08 docs sync done in 49-15
+- v7.0 Security & Dependency Hardening: phases 41-49 complete (Phase 49 merged in PR #43 as 4bcddbc; human UAT approved by the owner 2026-12-20); 61/61 requirements Complete
 
 ## What's Next
 
-Finish Phase 49 (alt-text worker rollout, production migration, PR and merge), then close v7.0. Earlier Phase 46 branch notes are history: that phase shipped as part of v7.0.
+Close v7.0: milestone audit, then complete-milestone (archive and tag). Earlier Phase 46 branch notes are history: that phase shipped as part of v7.0.
 
 - Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
 - Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-up PR for the oauth-proxy errorURL re-check (07443bf) and review fixes (5ad681f) pending merge to main.
