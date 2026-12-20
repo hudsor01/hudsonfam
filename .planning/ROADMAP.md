@@ -808,10 +808,33 @@ Plans:
   7. Dead code: `ALT_REVIEW_SELECT`; orphan `GET /api/invite/validate` removed or justified; stale Better Auth version comment
   8. SECURITY.md for phases 41, 42 and 44; STATE.md Phase 42 follow-up wording checked against main
 
-**Plans**: 0 plans
+**Plans**: 11 plans
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 50 to break down)
+**Wave 1**
+
+- [ ] 50-01-PLAN.md — Album cover cleared when membership ends, membership-checked public cover, publish inside the membership transaction (D-01..D-03, D-06)
+- [ ] 50-02-PLAN.md — Menu slugs validated per element with shared bounds; bounded MenuProvider and full-menu toast (D-04, D-05)
+- [ ] 50-03-PLAN.md — R2 orphan sweep core and R2/Prisma adapter with age, prefix, id, row and wrong-database guards (D-07)
+- [ ] 50-04-PLAN.md — Lint fails on warnings; placeholder keeps its own CSP under next start/dev (D-10, D-11)
+- [ ] 50-05-PLAN.md — REQUIRED_SERVER_ENV derived from the schema; BETTER_AUTH_SECRET min(32) with owner gate (D-12, D-13)
+- [ ] 50-06-PLAN.md — Long upload filenames, upload route comment, invite-finalize errorSummary, version-free comments, ALT_REVIEW_SELECT removed (D-14, D-15, D-17, D-18, D-20)
+- [ ] 50-07-PLAN.md — GET /api/invite/validate deleted, coverage moved onto classifyInvite, permanence guard (D-19)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 50-08-PLAN.md — purgePhotos retries R2 cleanup once; daily cron runs the orphan sweep and reports counts (D-07, D-08)
+- [ ] 50-09-PLAN.md — Reorder past 2000 ids returns TOO_MANY_TO_REORDER with honest copy (D-16)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 50-10-PLAN.md — Dry-run script and the owner-gated production dry run (D-09)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 50-11-PLAN.md — STATE.md Phase 42 wording, audit tech_debt resolved with commit refs, runbook and local CLAUDE.md (D-22, D-23)
+
+D-21 (SECURITY.md for phases 41, 42, 44) runs through the orchestrator's gsd-secure-phase workflow, not an executor plan.
 
 ### Progress (v7.0)
 
@@ -826,4 +849,4 @@ Plans:
 | 47. Correctness & Data Integrity | 21/21 | Complete    | 2026-12-18 |
 | 48. Tests, CI & Automation | 7/7 | Complete    | 2026-12-18 |
 | 49. Accessibility, Alt Text, Monitoring & Docs | 23/23 | Complete    | 2026-12-20 |
-| 50. v7.0 Audit Tech Debt Cleanup | 0/0 | Not started | - |
+| 50. v7.0 Audit Tech Debt Cleanup | 0/11 | Planned | - |

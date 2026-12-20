@@ -62,7 +62,7 @@ Out of scope: the deferred items in STATE.md Deferred Items, and the owner items
 - **D-20:** Fix the stale "Better Auth 1.7.29" comment in `src/lib/auth-hooks.ts:145`. Prefer wording that does not go stale, such as pointing at the pinned version and its parity test.
 
 ### Process
-- **D-21:** Produce SECURITY.md for phases 41, 42 and 44 with the gsd-secure-phase workflow, run by the orchestrator, not by an executor plan.
+- **D-21 [informational]:** Produce SECURITY.md for phases 41, 42 and 44 with the gsd-secure-phase workflow, run by the orchestrator, not by an executor plan.
 - **D-22:** Check whether the Phase 42 follow-up commits 07443bf (oauth-proxy errorURL re-check) and 5ad681f (review fixes) are in main, then correct STATE.md line 45. If either is missing from main, stop and report; do not cherry-pick without an owner go.
 - **D-23:** This phase's PR also carries the audit doc (`.planning/v7.0-MILESTONE-AUDIT.md`, commit 4f6d0d0) and the Phase 50 roadmap commit. After execution, update the audit's tech_debt entries to resolved with commit refs.
 
