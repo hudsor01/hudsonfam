@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ALT_CAPTION_MAX, ALT_COPY, ALT_TEXT_MAX } from "@/lib/alt-text-config";
+import { MENU_RAW_MAX } from "@/lib/menu-limits";
 import { AUTH_COPY } from "@/lib/auth-errors";
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
 
@@ -70,7 +71,8 @@ export const uploadTextFieldsSchema = z.object({
   caption: z.string().max(TEXT_LIMITS.caption).nullable(),
   takenAt: z.string().max(32).nullable(),
 });
-export const menuSlugsSchema = z.array(z.string().min(1).max(200)).max(500);
+// Shape-only: elements are filtered by sanitizeMenuSlugs, never rejected here.
+export const menuSlugsSchema = z.array(z.unknown()).max(MENU_RAW_MAX);
 export const inviteTokenSchema = z.string().min(1).max(128);
 
 // ─── Members / Invites ────────────────────────────────────────────────────────

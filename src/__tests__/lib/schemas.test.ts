@@ -20,6 +20,7 @@ import {
   uploadTextFieldsSchema,
   TEXT_LIMITS,
 } from '@/lib/schemas';
+import { MENU_RAW_MAX } from '@/lib/menu-limits';
 import { ALT_CAPTION_MAX, ALT_COPY } from '@/lib/alt-text-config';
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from '@/lib/action-result';
 
@@ -64,8 +65,9 @@ describe('server primitives', () => {
 
   it('menuSlugsSchema', () => {
     expect(menuSlugsSchema.safeParse('x').success).toBe(false);
-    expect(menuSlugsSchema.safeParse(Array.from({ length: 501 }, () => 's')).success).toBe(false);
-    expect(menuSlugsSchema.safeParse(['a'.repeat(201)]).success).toBe(false);
+    expect(menuSlugsSchema.safeParse(Array.from({ length: MENU_RAW_MAX + 1 }, () => 's')).success).toBe(false);
+    expect(menuSlugsSchema.safeParse(Array.from({ length: 501 }, () => 's')).success).toBe(true);
+    expect(menuSlugsSchema.safeParse(['a'.repeat(201)]).success).toBe(true);
     expect(menuSlugsSchema.safeParse(['ok']).success).toBe(true);
   });
 

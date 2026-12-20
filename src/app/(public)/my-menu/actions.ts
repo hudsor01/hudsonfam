@@ -1,6 +1,7 @@
 "use server";
 
 import { getRecipeBySlug } from "@/lib/recipes";
+import { sanitizeMenuSlugs } from "@/lib/menu-limits";
 import { menuSlugsSchema } from "@/lib/schemas";
 
 /**
@@ -23,14 +24,16 @@ export interface MenuRecipe {
 /**
  * Resolve full recipe details for the given menu slugs (picked items only — not
  * the whole 1,000-recipe corpus). Slugs come from client localStorage, so each
- * is validated by getRecipeBySlug (path-traversal guarded). Unknown/draft slugs
- * are dropped. Order follows the input.
+ * is validated by getRecipeBySlug (path-traversal guarded). Malformed entries
+ * (non-string, empty, over 200 chars) are dropped one by one, so a single bad
+ * slug never empties the menu; only a raw list above MENU_RAW_MAX is rejected.
+ * Unknown/draft slugs are dropped. Order follows the input.
  */
 export async function getMenuRecipes(slugs: string[]): Promise<MenuRecipe[]> {
   const parsed = menuSlugsSchema.safeParse(slugs);
   if (!parsed.success) return [];
 
-  const unique = Array.from(new Set(parsed.data)).slice(0, 200);
+  const unique = sanitizeMenuSlugs(parsed.data);
   const resolved = await Promise.all(unique.map((s) => getRecipeBySlug(s)));
 
   const bySlug = new Map<string, MenuRecipe>();

@@ -5,6 +5,7 @@ const { getRecipeBySlugMock } = vi.hoisted(() => ({ getRecipeBySlugMock: vi.fn()
 
 vi.mock('@/lib/recipes', () => ({ getRecipeBySlug: getRecipeBySlugMock }));
 
+import { MENU_MAX_ITEMS, MENU_RAW_MAX } from '@/lib/menu-limits';
 import { getMenuRecipes } from '@/app/(public)/my-menu/actions';
 
 function recipe(slug: string) {
@@ -27,9 +28,7 @@ describe('getMenuRecipes input validation (AUTHZ-07)', () => {
 
   it.each([
     ['a string', 'x' as never],
-    ['a non-string element', [1] as never],
-    ['501 slugs', Array.from({ length: 501 }, (_, i) => `s${i}`)],
-    ['a 201-char slug', ['a'.repeat(201)]],
+    ['more than MENU_RAW_MAX entries', Array.from({ length: MENU_RAW_MAX + 1 }, (_, i) => `s${i}`)],
   ])('resolves [] for %s without loading recipes', async (_n, input) => {
     expect(await getMenuRecipes(input)).toEqual([]);
     expect(getRecipeBySlugMock).not.toHaveBeenCalled();
@@ -41,9 +40,22 @@ describe('getMenuRecipes input validation (AUTHZ-07)', () => {
     expect(getRecipeBySlugMock).toHaveBeenCalledTimes(2);
   });
 
-  it('caps at 200 unique slugs', async () => {
+  it('caps at MENU_MAX_ITEMS unique slugs', async () => {
     const slugs = Array.from({ length: 300 }, (_, i) => `s${i}`);
     const out = await getMenuRecipes(slugs);
+    expect(out).toHaveLength(MENU_MAX_ITEMS);
+  });
+
+  it('resolves the first 200 of 600 entries (above the old 500 cap)', async () => {
+    const slugs = Array.from({ length: 600 }, (_, i) => `s${i}`);
+    const out = await getMenuRecipes(slugs);
     expect(out).toHaveLength(200);
+    expect(out[199].slug).toBe('s199');
+  });
+
+  it('one malformed entry does not empty the menu', async () => {
+    const out = await getMenuRecipes(['a', 1, '', 'x'.repeat(201), 'b'] as never);
+    expect(out.map((r) => r.slug)).toEqual(['a', 'b']);
+    expect(getRecipeBySlugMock).toHaveBeenCalledTimes(2);
   });
 });
