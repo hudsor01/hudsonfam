@@ -8,6 +8,7 @@ import {
   useCallback,
   useMemo,
 } from "react";
+import { MENU_MAX_ITEMS, isMenuSlug } from "@/lib/menu-limits";
 
 export interface MenuItem {
   slug: string;
@@ -22,6 +23,7 @@ interface MenuContextValue {
   clear: () => void;
   has: (slug: string) => boolean;
   count: number;
+  isFull: boolean;
 }
 
 const STORAGE_KEY = "hudson-menu";
@@ -38,11 +40,20 @@ function loadFromStorage(): MenuItem[] {
         item !== null &&
         typeof item === "object" &&
         typeof item.slug === "string" &&
-        item.slug.length > 0 &&
+        isMenuSlug(item.slug) &&
         typeof item.title === "string" &&
         typeof item.category === "string"
     );
-    return valid;
+    // Dedupe by slug (first occurrence wins), then cap at the server's bound.
+    const seen = new Set<string>();
+    const unique: MenuItem[] = [];
+    for (const item of valid) {
+      if (seen.has(item.slug)) continue;
+      seen.add(item.slug);
+      unique.push(item);
+      if (unique.length >= MENU_MAX_ITEMS) break;
+    }
+    return unique;
   } catch {
     return [];
   }
@@ -79,6 +90,8 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
 
   const add = useCallback((item: MenuItem) => {
     setItems((prev) => {
+      if (!isMenuSlug(item.slug)) return prev;
+      if (prev.length >= MENU_MAX_ITEMS) return prev;
       if (prev.some((i) => i.slug === item.slug)) return prev;
       return [...prev, item];
     });
@@ -107,7 +120,15 @@ export function MenuProvider({ children }: { children: React.ReactNode }) {
   // context and useMemo cannot prevent it. This memo only guards against
   // value-identity churn caused by unrelated provider re-renders.
   const value = useMemo<MenuContextValue>(
-    () => ({ items, add, remove, clear, has, count: items.length }),
+    () => ({
+      items,
+      add,
+      remove,
+      clear,
+      has,
+      count: items.length,
+      isFull: items.length >= MENU_MAX_ITEMS,
+    }),
     [items, add, remove, clear, has]
   );
 
