@@ -21,6 +21,7 @@ import {
   missingSweepEnv,
   parseSweepKey,
   sweepOrphans,
+  sweepStartOffset,
   type SweepIO,
   type SweepObject,
 } from '@/lib/r2-sweep';
@@ -39,6 +40,7 @@ function fakeIO(overrides: Partial<SweepIO> = {}): FakeIO {
     existingPhotoIds: async () => new Set<string>(),
     referencedKeys: async () => new Set<string>(),
     photoCount: async () => 100,
+    startKeyAt: async () => undefined,
     deleteKeys: async (keys) => ({
       deleted: keys.length,
       failed: 0,
@@ -51,6 +53,7 @@ function fakeIO(overrides: Partial<SweepIO> = {}): FakeIO {
     existingPhotoIds: vi.fn(base.existingPhotoIds),
     referencedKeys: vi.fn(base.referencedKeys),
     photoCount: vi.fn(base.photoCount),
+    startKeyAt: vi.fn(base.startKeyAt),
     deleteKeys: vi.fn(base.deleteKeys),
   };
 }
@@ -392,6 +395,128 @@ describe('sweepOrphans', () => {
   });
 });
 
+// IN-01: no stored cursor. Past one run's page budget, the scan starts at a
+// day-derived photo offset, reads to the end, then wraps to the start.
+describe('sweepStartOffset', () => {
+  const WINDOW = SWEEP_MAX_PAGES * SWEEP_PAGE_SIZE;
+  const dayMs = (d: number) => d * DAY;
+
+  it('starts from the first key while every photo fits in one run', () => {
+    expect(sweepStartOffset('originals/', WINDOW, NOW.getTime())).toBe(0);
+    expect(sweepStartOffset('derived/', WINDOW / 2, NOW.getTime())).toBe(0);
+    expect(sweepStartOffset('originals/', 0, NOW.getTime())).toBe(0);
+  });
+
+  it('advances half a window per UTC day and wraps at the photo count', () => {
+    const count = 5 * WINDOW;
+    // originals: one key per photo, stride WINDOW / 2 photos.
+    expect(sweepStartOffset('originals/', count, dayMs(1))).toBe(WINDOW / 2);
+    expect(sweepStartOffset('originals/', count, dayMs(2))).toBe(WINDOW);
+    expect(sweepStartOffset('originals/', count, dayMs(10))).toBe(0);
+    // derived: two keys per photo, stride WINDOW / 4 photos.
+    expect(sweepStartOffset('derived/', count, dayMs(1))).toBe(WINDOW / 4);
+    // Same UTC day, same start; next day, a different one.
+    expect(sweepStartOffset('originals/', count, dayMs(3) + 1)).toBe(sweepStartOffset('originals/', count, dayMs(3) + DAY - 1));
+    expect(sweepStartOffset('originals/', count, dayMs(4))).not.toBe(sweepStartOffset('originals/', count, dayMs(3)));
+  });
+
+  it('visits every window start within one lap of days, always inside the table', () => {
+    const count = 3 * WINDOW + 123;
+    const starts = new Set<number>();
+    for (let d = 0; d < 1000; d++) {
+      const o = sweepStartOffset('originals/', count, dayMs(d));
+      expect(o).toBeGreaterThanOrEqual(0);
+      expect(o).toBeLessThan(count);
+      starts.add(o);
+    }
+    // Consecutive windows of WINDOW photos, half a window apart, cover the table.
+    const sorted = [...starts].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i] - sorted[i - 1]).toBeLessThanOrEqual(WINDOW);
+    expect(count - sorted[sorted.length - 1] + sorted[0]).toBeLessThanOrEqual(WINDOW);
+  });
+});
+
+describe('sweepOrphans start rotation (IN-01)', () => {
+  const BIG = 10 * SWEEP_MAX_PAGES * SWEEP_PAGE_SIZE;
+  const START = 'originals/unassigned/m.webp';
+
+  it('a table that fits in one run never asks for a start key and lists from the first key', async () => {
+    const io = fakeIO();
+    await sweepOrphans(io, { now: NOW });
+    expect(io.startKeyAt).not.toHaveBeenCalled();
+    expect(io.listPage.mock.calls).toEqual([['originals/', undefined], ['derived/', undefined]]);
+  });
+
+  it('reads from the start key to the end, then wraps and stops at the start key without re-reading', async () => {
+    const at = (k: string) => ({ key: `originals/unassigned/${k}.webp`, lastModified: old() });
+    const listPage = vi.fn(async (prefix: string, _token?: string, startAfter?: string) => {
+      if (prefix !== 'originals/') return { objects: [], nextToken: undefined };
+      return startAfter === START
+        ? { objects: [at('n'), at('z')], nextToken: undefined }
+        : { objects: [at('a'), at('m'), at('n'), at('z')], nextToken: undefined };
+    });
+    const io = fakeIO({
+      listPage,
+      photoCount: vi.fn(async () => BIG),
+      startKeyAt: vi.fn(async (prefix: string) => (prefix === 'originals/' ? START : undefined)),
+      existingPhotoIds: vi.fn(async (ids: string[]) => new Set(ids)),
+    });
+    const r = await sweepOrphans(io, { now: NOW });
+    expect(io.startKeyAt).toHaveBeenCalledWith('originals/', sweepStartOffset('originals/', BIG, NOW.getTime()));
+    expect(listPage.mock.calls.filter((c) => c[0] === 'originals/')).toEqual([
+      ['originals/', undefined, START],
+      ['originals/', undefined],
+    ]);
+    // n and z from the first pass, a and m (the start key itself) from the wrap.
+    expect(io.existingPhotoIds.mock.calls.map((c) => c[0])).toEqual([['n', 'z'], ['a', 'm']]);
+    expect(r.scanned).toBe(4);
+    expect(r.live).toBe(4);
+    expect(r.complete).toBe(true);
+  });
+
+  it('shares the page cap across both passes and skips the wrap when the cap is hit', async () => {
+    const io = fakeIO({
+      listPage: vi.fn(async () => ({ objects: [], nextToken: 'next' })),
+      photoCount: vi.fn(async () => BIG),
+      startKeyAt: vi.fn(async (prefix: string) => `${prefix}x`),
+    });
+    const r = await sweepOrphans(io, { now: NOW });
+    const originals = io.listPage.mock.calls.filter((c) => c[0] === 'originals/');
+    expect(originals).toHaveLength(SWEEP_MAX_PAGES);
+    expect(originals[0]).toEqual(['originals/', undefined, 'originals/x']);
+    expect(originals.slice(1).every((c) => c[1] === 'next' && c.length === 2)).toBe(true);
+    expect(r.complete).toBe(false);
+  });
+
+  it('keeps every deletion guard: the orphan ratio still aborts a rotated scan', async () => {
+    const io = fakeIO({
+      listPage: listing({
+        'originals/': [
+          { key: 'originals/unassigned/o1.webp', lastModified: old() },
+          { key: 'originals/unassigned/o2.webp', lastModified: old() },
+        ],
+      }),
+      photoCount: vi.fn(async () => BIG),
+      startKeyAt: vi.fn(async () => undefined),
+    });
+    const r = await sweepOrphans(io, { now: NOW });
+    expect(r.aborted).toBe('orphan_ratio');
+    expect(io.deleteKeys).not.toHaveBeenCalled();
+  });
+
+  it('a startKeyAt failure rejects and deletes nothing', async () => {
+    const io = fakeIO({
+      listPage: listing({ 'originals/': [{ key: 'originals/unassigned/o1.webp', lastModified: old() }] }),
+      photoCount: vi.fn(async () => BIG),
+      startKeyAt: vi.fn(async () => {
+        throw new Error('db');
+      }),
+    });
+    await expect(sweepOrphans(io, { now: NOW })).rejects.toThrow();
+    expect(io.deleteKeys).not.toHaveBeenCalled();
+  });
+});
+
 describe('createR2SweepIO', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -415,6 +540,48 @@ describe('createR2SweepIO', () => {
     });
     expect(page.objects).toEqual([{ key: 'originals/unassigned/a.webp', lastModified: old() }]);
     expect(page.nextToken).toBe('tok2');
+  });
+
+  it('listPage sends StartAfter on the first page only, never with a ContinuationToken', async () => {
+    mockSend.mockResolvedValue({ Contents: [], IsTruncated: false });
+    const io = createR2SweepIO();
+    await io.listPage('originals/', undefined, 'originals/unassigned/m.webp');
+    await io.listPage('originals/', 'tok1', 'originals/unassigned/m.webp');
+    await io.listPage('originals/');
+    expect(mockSend.mock.calls[0][0].input.StartAfter).toBe('originals/unassigned/m.webp');
+    expect(mockSend.mock.calls[1][0].input).not.toHaveProperty('StartAfter');
+    expect(mockSend.mock.calls[1][0].input.ContinuationToken).toBe('tok1');
+    expect(mockSend.mock.calls[2][0].input).not.toHaveProperty('StartAfter');
+  });
+
+  it('startKeyAt reads the offset-th originalPath (originals) or id (derived), trashed rows included', async () => {
+    const io = createR2SweepIO();
+    prismaMock.photo.findMany.mockResolvedValueOnce([{ originalPath: 'originals/alb1/p5.webp' }]);
+    expect(await io.startKeyAt('originals/', 5)).toBe('originals/alb1/p5.webp');
+    expect(prismaMock.photo.findMany).toHaveBeenLastCalledWith({
+      orderBy: { originalPath: 'asc' },
+      skip: 5,
+      take: 1,
+      select: { originalPath: true },
+    });
+    prismaMock.photo.findMany.mockResolvedValueOnce([{ id: 'p7' }]);
+    expect(await io.startKeyAt('derived/', 7)).toBe('derived/p7');
+    expect(prismaMock.photo.findMany).toHaveBeenLastCalledWith({
+      orderBy: { id: 'asc' },
+      skip: 7,
+      take: 1,
+      select: { id: true },
+    });
+  });
+
+  it('startKeyAt returns undefined past the end or for a stored path outside the prefix', async () => {
+    const io = createR2SweepIO();
+    prismaMock.photo.findMany.mockResolvedValueOnce([]);
+    expect(await io.startKeyAt('originals/', 9)).toBeUndefined();
+    prismaMock.photo.findMany.mockResolvedValueOnce([{ originalPath: 'legacy/p1.webp' }]);
+    expect(await io.startKeyAt('originals/', 9)).toBeUndefined();
+    prismaMock.photo.findMany.mockResolvedValueOnce([]);
+    expect(await io.startKeyAt('derived/', 9)).toBeUndefined();
   });
 
   it('listPage returns no nextToken when not truncated or when truncated without a token', async () => {

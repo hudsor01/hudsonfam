@@ -15,6 +15,15 @@ import "server-only";
 // User, Session, Account, Verification and RateLimit have no key columns, and
 // the memorial is a surface Collection that references Photo rows.
 //
+// IN-01 (bounded scan without a stored cursor): each prefix is read at most
+// SWEEP_MAX_PAGES pages per run. When the Photo table is larger than one run's
+// page budget, the scan starts after the key of the photo at a day-derived
+// offset (half a window further each UTC day), reads to the end of the prefix,
+// then wraps to the start and stops at that key. Successive runs therefore
+// cover different ranges and every key is reached within a few days. The
+// start point only chooses which objects are examined; every deletion rule
+// below applies unchanged.
+//
 // Nothing is deleted unless the whole bounded scan and every database check
 // succeeded. Results and errors carry counts and sanitized codes only, never
 // object keys or photo ids (T-47-34); this module never logs.
@@ -25,6 +34,7 @@ import { getS3Client } from "@/lib/images";
 import prisma from "@/lib/prisma";
 
 export const SWEEP_PREFIXES = ["originals/", "derived/"] as const;
+export type SweepPrefix = (typeof SWEEP_PREFIXES)[number];
 export const SWEEP_MIN_AGE_MS = 48 * 60 * 60 * 1000;
 export const SWEEP_PAGE_SIZE = 1000;
 /** Per prefix per run. */
@@ -63,10 +73,14 @@ export function parseSweepKey(
 export type SweepObject = { key: string; lastModified?: Date };
 
 export type SweepIO = {
+  /** startAfter applies to the first page only (S3 ignores it with a token). */
   listPage(
     prefix: string,
     token?: string,
+    startAfter?: string,
   ): Promise<{ objects: SweepObject[]; nextToken?: string }>;
+  /** A key at or before the offset-th photo's objects under prefix, in key order. */
+  startKeyAt(prefix: SweepPrefix, offset: number): Promise<string | undefined>;
   existingPhotoIds(ids: string[]): Promise<Set<string>>;
   referencedKeys(keys: string[]): Promise<Set<string>>;
   photoCount(): Promise<number>;
@@ -96,6 +110,23 @@ export type SweepResult = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DELETE_CHUNK = 1000;
+
+// Objects each photo has under a prefix: one original, a thumbnail and a medium.
+const KEYS_PER_PHOTO: Record<SweepPrefix, number> = { "originals/": 1, "derived/": 2 };
+
+/**
+ * IN-01: where today's scan of a prefix starts, as a Photo offset. 0 (from the
+ * first key) while every photo's objects fit in one run's page budget;
+ * otherwise it advances half a window per UTC day, wrapping at photoCount, so
+ * consecutive windows overlap even when orphans take up to half the keys.
+ */
+export function sweepStartOffset(prefix: SweepPrefix, photoCount: number, nowMs: number): number {
+  const windowPhotos = Math.floor((SWEEP_MAX_PAGES * SWEEP_PAGE_SIZE) / KEYS_PER_PHOTO[prefix]);
+  if (photoCount <= windowPhotos) return 0;
+  const stride = Math.max(1, Math.floor(windowPhotos / 2));
+  const day = Math.floor(nowMs / DAY_MS);
+  return (day * stride) % photoCount;
+}
 
 function ageBucket(ageMs: number): SweepAgeBucket {
   if (ageMs < 7 * DAY_MS) return "2d-7d";
@@ -127,57 +158,84 @@ export async function sweepOrphans(
   };
   const candidateKeys: string[] = [];
 
+  // Sorts one page of listed objects into the kept counts and the candidates.
+  const examine = async (prefix: SweepPrefix, objects: SweepObject[]) => {
+    const eligible: { key: string; photoId: string; prefix: "originals" | "derived"; ageMs: number }[] = [];
+    for (const obj of objects) {
+      result.scanned++;
+      const parsed = obj.key.startsWith(prefix) ? parseSweepKey(obj.key) : null;
+      if (!parsed || `${parsed.prefix}/` !== prefix) {
+        result.unparsed++;
+        continue;
+      }
+      const modified = obj.lastModified?.getTime();
+      if (modified === undefined || Number.isNaN(modified) || nowMs - modified < SWEEP_MIN_AGE_MS) {
+        result.young++;
+        continue;
+      }
+      eligible.push({ key: obj.key, photoId: parsed.photoId, prefix: parsed.prefix, ageMs: nowMs - modified });
+    }
+
+    if (eligible.length > 0) {
+      const found = await io.existingPhotoIds([...new Set(eligible.map((e) => e.photoId))]);
+      const unmatched = eligible.filter((e) => !found.has(e.photoId));
+      result.live += eligible.length - unmatched.length;
+      const refs =
+        unmatched.length > 0
+          ? await io.referencedKeys(unmatched.map((e) => e.key))
+          : new Set<string>();
+      for (const e of unmatched) {
+        if (refs.has(e.key)) {
+          result.referenced++;
+          continue;
+        }
+        result.candidates++;
+        result.byPrefix[e.prefix]++;
+        result.byAge[ageBucket(e.ageMs)]++;
+        if (candidateKeys.length < SWEEP_MAX_DELETES) candidateKeys.push(e.key);
+        else result.complete = false;
+      }
+    }
+  };
+
   // Phase 1: bounded scan. No deletes; any rejection propagates and ends the run.
+  const photoTotal = await io.photoCount();
   for (const prefix of SWEEP_PREFIXES) {
-    let token: string | undefined;
+    const offset = sweepStartOffset(prefix, photoTotal, nowMs);
+    const startAfter = offset > 0 ? await io.startKeyAt(prefix, offset) : undefined;
+    // IN-01: from startAfter to the end, then from the start up to startAfter
+    // (inclusive: S3 StartAfter excluded that key in the first pass).
+    const passes: { from?: string; until?: string }[] = startAfter
+      ? [{ from: startAfter }, { until: startAfter }]
+      : [{}];
     let pages = 0;
-    for (;;) {
-      if (pages >= SWEEP_MAX_PAGES) {
-        result.complete = false;
-        break;
-      }
-      const page = await io.listPage(prefix, token);
-      pages++;
-
-      const eligible: { key: string; photoId: string; prefix: "originals" | "derived"; ageMs: number }[] = [];
-      for (const obj of page.objects) {
-        result.scanned++;
-        const parsed = obj.key.startsWith(prefix) ? parseSweepKey(obj.key) : null;
-        if (!parsed || `${parsed.prefix}/` !== prefix) {
-          result.unparsed++;
-          continue;
+    scan: for (const pass of passes) {
+      let token: string | undefined;
+      for (;;) {
+        if (pages >= SWEEP_MAX_PAGES) {
+          result.complete = false;
+          break scan;
         }
-        const modified = obj.lastModified?.getTime();
-        if (modified === undefined || Number.isNaN(modified) || nowMs - modified < SWEEP_MIN_AGE_MS) {
-          result.young++;
-          continue;
-        }
-        eligible.push({ key: obj.key, photoId: parsed.photoId, prefix: parsed.prefix, ageMs: nowMs - modified });
-      }
+        const page =
+          !token && pass.from !== undefined
+            ? await io.listPage(prefix, token, pass.from)
+            : await io.listPage(prefix, token);
+        pages++;
 
-      if (eligible.length > 0) {
-        const found = await io.existingPhotoIds([...new Set(eligible.map((e) => e.photoId))]);
-        const unmatched = eligible.filter((e) => !found.has(e.photoId));
-        result.live += eligible.length - unmatched.length;
-        const refs =
-          unmatched.length > 0
-            ? await io.referencedKeys(unmatched.map((e) => e.key))
-            : new Set<string>();
-        for (const e of unmatched) {
-          if (refs.has(e.key)) {
-            result.referenced++;
-            continue;
+        let passDone = false;
+        const objects: SweepObject[] = [];
+        for (const obj of page.objects) {
+          // Listing is in key order: past `until` is the part the first pass read.
+          if (pass.until !== undefined && obj.key > pass.until) {
+            passDone = true;
+            break;
           }
-          result.candidates++;
-          result.byPrefix[e.prefix]++;
-          result.byAge[ageBucket(e.ageMs)]++;
-          if (candidateKeys.length < SWEEP_MAX_DELETES) candidateKeys.push(e.key);
-          else result.complete = false;
+          objects.push(obj);
         }
+        await examine(prefix, objects);
+        if (passDone || !page.nextToken) break;
+        token = page.nextToken;
       }
-
-      if (!page.nextToken) break;
-      token = page.nextToken;
     }
   }
 
@@ -217,12 +275,13 @@ export async function sweepOrphans(
 /** R2 + Prisma adapter for sweepOrphans. */
 export function createR2SweepIO(): SweepIO {
   return {
-    async listPage(prefix, token) {
+    async listPage(prefix, token, startAfter) {
       const out = await getS3Client().send(
         new ListObjectsV2Command({
           Bucket: process.env.R2_BUCKET,
           Prefix: prefix,
           ContinuationToken: token,
+          ...(token || startAfter === undefined ? {} : { StartAfter: startAfter }),
           MaxKeys: SWEEP_PAGE_SIZE,
         }),
       );
@@ -269,6 +328,29 @@ export function createR2SweepIO(): SweepIO {
 
     photoCount() {
       return prisma.photo.count();
+    },
+
+    // IN-01: originals/ keys are the stored originalPath; derived/ keys start
+    // with derived/{id}, so `derived/{id}` sorts just before that photo's
+    // objects. Trashed rows count, like every other lookup here.
+    async startKeyAt(prefix, offset) {
+      if (prefix === "originals/") {
+        const rows = await prisma.photo.findMany({
+          orderBy: { originalPath: "asc" },
+          skip: offset,
+          take: 1,
+          select: { originalPath: true },
+        });
+        const key = rows[0]?.originalPath;
+        return key?.startsWith(prefix) ? key : undefined;
+      }
+      const rows = await prisma.photo.findMany({
+        orderBy: { id: "asc" },
+        skip: offset,
+        take: 1,
+        select: { id: true },
+      });
+      return rows[0] ? `${prefix}${rows[0].id}` : undefined;
     },
 
     async deleteKeys(keys) {
