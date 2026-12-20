@@ -281,6 +281,33 @@ describe('GET /api/cron/purge-trash with CRON_SECRET set', () => {
     expect(mockRevalidateTag).toHaveBeenCalledTimes(1);
   });
 
+  // 50 IN-08: a failed purge still runs the sweep and answers 500 no-store.
+  it('answers 500 no-store with a sanitized code when the purge throws, and still runs the sweep', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockPurgeExpiredTrash.mockRejectedValue(
+      Object.assign(new Error('connect to db.host.example failed'), { code: 'P1001' }),
+    );
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    expect(res.status).toBe(500);
+    expect(res.headers.get('Cache-Control')).toContain('no-store');
+    expect(await res.json()).toEqual({ error: 'Purge failed', code: 'P1001', sweep: SWEEP_SUMMARY });
+    expect(mockSweepOrphans).toHaveBeenCalledTimes(1);
+    expect(err).toHaveBeenCalledWith('purge-trash: purge failed', { code: 'P1001' });
+    expect(JSON.stringify(err.mock.calls)).not.toContain('host.example');
+    // Rows may have been purged before the failure: the public cache is expired.
+    expect(mockRevalidateTag).toHaveBeenCalledWith('public-photos', { expire: 0 });
+  });
+
+  it('answers 500 no-store with sweep null when both the purge and the sweep throw', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockPurgeExpiredTrash.mockRejectedValue(Object.assign(new Error('db'), { code: 'P1001' }));
+    mockSweepOrphans.mockRejectedValue(Object.assign(new Error('r2'), { name: 'S3ServiceException' }));
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    expect(res.status).toBe(500);
+    expect(res.headers.get('Cache-Control')).toContain('no-store');
+    expect(await res.json()).toEqual({ error: 'Purge failed', code: 'P1001', sweep: null });
+  });
+
   it('puts no R2 key in any log or in the response, even if the sweep result carried keys', async () => {
     const KEY = 'originals/unassigned/leak-me.webp';
     vi.spyOn(console, 'error').mockImplementation(() => {});
