@@ -1,14 +1,14 @@
 ---
-status: partial
+status: complete
 phase: 50-v7-0-audit-tech-debt-cleanup
 source: [50-VERIFICATION.md]
 started: 2026-12-20T00:00:00Z
-updated: 2026-12-20T20:30:00Z
+updated: 2026-12-21T06:30:00Z
 ---
 
 ## Current Test
 
-2. First production cron run after merge (awaiting the next daily run)
+[testing complete]
 
 ## Tests
 
@@ -22,7 +22,7 @@ result: pass (2026-12-20). Throwaway Neon branch copied from production, deleted
 ### 2. First production cron run after merge
 Next daily /api/cron/purge-trash run on the production deployment (Vercel logs).
 expected: 200 with sweep.dryRun false, aborted null, failed 0, deleted 0 (the 50-10 dry run found 0 candidates); no error-level sweep lines; no object keys in logs.
-result: [pending]
+result: pass (run of 2026-12-21 12:17 AM US Central). 200; purged 0, failed 0, remaining 0; sweep dryRun false, scanned 57, candidates 0, deleted 0, failed 0, errorCodes [], complete true, aborted null. One info-level line only; no object keys in the log.
 
 ### 3. Rotated sweep start against real R2 (IN-01)
 Only reachable past about 20,000 originals or 10,000 derived photos (57 objects today).
@@ -32,9 +32,9 @@ result: skipped (not reachable: 57 objects today; the rotation activates past ab
 ## Summary
 
 total: 3
-passed: 1
+passed: 2
 issues: 0
-pending: 1
+pending: 0
 skipped: 1
 blocked: 0
 
