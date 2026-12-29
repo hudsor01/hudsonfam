@@ -74,11 +74,12 @@
     "msw": "^3.0.13",
     "playwright": "1.66.1",
     "prisma": "^7.10.1",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "5.1.2"
   },
   "overrides": {
     "effect": "3.22.6",
-    "mysql2": "3.27.0"
+    "mysql2": "3.27.0",
+    "typescript@<6.1.0": "npm:@typescript/typescript6@^6.0.2"
   }
 }
