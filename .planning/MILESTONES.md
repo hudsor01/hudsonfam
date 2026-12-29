@@ -1,5 +1,28 @@
 # Milestones (Shipped)
 
+## v7.0 — Security & Dependency Hardening
+
+**Shipped:** 2026-12-29
+**Phases:** 41-50 (10 phases, 133 plans)
+**Requirements:** 61/61
+**Tag:** `v7.0`
+**Archive:** [v7.0-ROADMAP.md](milestones/v7.0-ROADMAP.md) · [v7.0-REQUIREMENTS.md](milestones/v7.0-REQUIREMENTS.md) · [v7.0-MILESTONE-AUDIT.md](milestones/v7.0-MILESTONE-AUDIT.md)
+
+### Key Accomplishments
+
+- **Access locked down:** invite-only signup enforced on the server, Better Auth admin endpoints blocked, Memorial and Featured owner-only, and bans or role changes end sessions at once.
+- **Uploads that work from a phone:** HEIC conversion and resize in the browser, file-type and size validation, rate limits, and atomic upload and delete.
+- **Safer responses:** security headers with a Report-Only CSP, private caching for unpublished photos, published-only public queries, and environment checks at startup.
+- **Account lifecycle:** email verification, password reset and emailed invites through Resend; owner promotion requires a verified email.
+- **Data integrity:** foreign keys and enums, a 30-day Trash with daily purge and R2 orphan sweep, and album locking verified on real Postgres.
+- **Quality gates:** lint, typecheck, tests, build and `bun audit` required on main, plus a daily production hydration check and reviewed AI alt text.
+
+**Shipped through:** PRs #27-#39 and #41-#46, 2026-12-07 to 2026-12-29.
+
+**Known deferred items at close:** 6 seeds still marked dormant (the alt-text and hydration-check ones shipped in Phase 49), and the open rows in STATE.md → Deferred Items. The `mysql2` 3.27.0 override is temporary: remove it when Prisma moves off 7.10.1.
+
+---
+
 ## v6.0 v6.0 (Shipped: 2026-06-27)
 
 **Phases completed:** 4 phases, 8 plans, 12 tasks
