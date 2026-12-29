@@ -17,6 +17,13 @@ describe("family tree data", () => {
     }
   });
 
+  it("gives no exact birth date for anyone living", () => {
+    const exact = people.filter(
+      (p) => (p.living || p.id === ROOT_ID) && /\d{1,2} [A-Z][a-z]+ \d{4}/.test(p.birth ?? ""),
+    );
+    expect(exact.map((p) => p.id)).toEqual([]);
+  });
+
   it("carries no phone numbers, email addresses or people-search sources", () => {
     const text = readFileSync("src/lib/family-tree/people.ts", "utf8");
     expect(text).not.toMatch(/\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b/);

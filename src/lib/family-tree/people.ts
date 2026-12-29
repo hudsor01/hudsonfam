@@ -117,17 +117,11 @@ export const PEOPLE: Record<string, Person> = {
     id: "richard-jr",
     name: "Richard Wayne Hudson Jr.",
     sex: "M",
-    birth: "23 December 1987",
-    birthPlace: "Dallas County, Texas",
+    birth: "1987",
     father: "richard-sr",
     evidence:
-      "His father's memorial lists him among his surviving children, and his own Texas birth record places his birth in Dallas County.",
+      "His father's memorial lists him among his surviving children.",
     sources: [
-      {
-        label: "Texas birth record, Richard Wayne Hudson Jr. (as read by Richard)",
-        detail:
-          "Place of birth: Dallas County, Texas. Filed 1 March 1988.",
-      },
       {
         label: "Richard Hudson Sr. memorial — thehudsonfam.com",
         url: "https://www.thehudsonfam.com/richard-hudson-sr",
