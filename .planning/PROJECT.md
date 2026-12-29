@@ -1,13 +1,13 @@
 # thehudsonfam.com
 
 ## What This Is
-Custom family website. Next.js 16.5.1 App Router with Tailwind CSS v4.3.5, shadcn/ui, Prisma 7, Better Auth, on managed cloud (Vercel + Neon + Cloudflare R2). The family content hub — Grandma Hudson's digitized 1,000-recipe collection with a full UX layer (search, checkboxes, print, breadcrumbs, build-your-own-menu), plus Photos and an In Memory page — under a light-only theme (nav: Home · Recipes · Photos · In Memory). Photo alt text is drafted by a local alt-text worker and reviewed in the dashboard, and a daily hydration monitor watches production. **Blog and Family Updates were removed entirely in v5.0** (the site was consolidated to what it has real content for); the job-search pipeline was removed in v4.0; homelab monitoring is parked until the cluster returns.
+Custom family website. Next.js 16.5.3 App Router with Tailwind CSS v4.3.5, shadcn/ui, Prisma 7, Better Auth, on managed cloud (Vercel + Neon + Cloudflare R2). The family content hub — Grandma Hudson's digitized 1,000-recipe collection with a full UX layer (search, checkboxes, print, breadcrumbs, build-your-own-menu), plus Photos and an In Memory page — under a light-only theme (nav: Home · Recipes · Photos · In Memory). Photo alt text is drafted by a local alt-text worker and reviewed in the dashboard, and a daily hydration monitor watches production. **Blog and Family Updates were removed entirely in v5.0** (the site was consolidated to what it has real content for); the job-search pipeline was removed in v4.0; homelab monitoring is parked until the cluster returns.
 
 ## Core Value
 A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
 
 ## Tech Stack
-- Next.js 16.5.1 (App Router, Server Components)
+- Next.js 16.5.3 (App Router, Server Components)
 - Tailwind CSS v4.3.5 + shadcn/ui (41 files in `src/components/ui`, incl. custom `section-header` and `sortable`), light-only theme
 - TypeScript
 - Prisma v7 + PostgreSQL on **Neon** (serverless, pooled + direct URLs)

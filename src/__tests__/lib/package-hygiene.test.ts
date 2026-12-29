@@ -43,23 +43,34 @@ describe('package hygiene (DEPS-01)', () => {
 });
 
 // DEPS-04: the kysely pin was removed with Better Auth 1.7.29 (DEPS-03, 42-09),
-// so there is no `resolutions` key. Two overrides are allowed.
+// so there is no `resolutions` key. Three overrides are allowed.
 // 1. `effect` (Phase 48 D-09): @prisma/config 7.10.1 pins effect 3.20.0 exactly
 // (GHSA-7589-6fvf-x4pw, patched in 3.22.1). Remove the override when
 // @prisma/config ships effect >= 3.22.1.
 // 2. `mysql2` (exception to D-09, owner-approved 2026-12-29): prisma 7.10.1 pins
 // mysql2 3.24.4 exactly (GHSA-f763-mv98-7rv9, affects <= 3.24.6). Remove the
 // override when prisma moves off 7.10.1; the test below fails until it is gone.
+// 3. `typescript@<6.1.0` (owner-approved 2026-12-29): typescript-eslint refuses to
+// run on TypeScript 7, so only packages that declare typescript <6.1.0 get
+// Microsoft's TypeScript 6 package. tsc and next build use the root 7.x. Remove it
+// when typescript-eslint supports 7 (typescript-eslint issue 13496).
 describe('resolutions and overrides policy (DEPS-04, D-09)', () => {
   it('has no resolutions key', () => {
     expect(pkg.resolutions).toBeUndefined();
   });
 
   // Policy, not a literal: the test still passes after the override is deleted.
-  it('overrides only effect and mysql2', () => {
+  it('overrides only effect, mysql2 and the TypeScript 6 API for lint', () => {
     for (const key of Object.keys(pkg.overrides ?? {})) {
-      expect(['effect', 'mysql2']).toContain(key);
+      expect(['effect', 'mysql2', 'typescript@<6.1.0']).toContain(key);
     }
+  });
+
+  it('keeps the root typescript on 7.x and TypeScript 6 for lint only', () => {
+    const v = pkg.overrides?.['typescript@<6.1.0'];
+    if (v === undefined) return;
+    expect(v).toMatch(/^npm:@typescript\/typescript6@\^6\./);
+    expect(pkg.devDependencies?.typescript).toMatch(/^\^7\./);
   });
 
   it('pins the effect override exactly to a patched 3.x (D-09)', () => {

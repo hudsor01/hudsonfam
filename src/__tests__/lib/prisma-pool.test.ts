@@ -48,7 +48,7 @@ describe('prisma pool wiring (DATA-08)', () => {
     expect(src).toContain('onConnectionError');
   });
 
-  it('pins @vercel/functions exactly to 3.13.0', () => {
-    expect(pkg.dependencies?.['@vercel/functions']).toBe('3.13.0');
+  it('pins @vercel/functions exactly to 4.0.8', () => {
+    expect(pkg.dependencies?.['@vercel/functions']).toBe('4.0.8');
   });
 });
