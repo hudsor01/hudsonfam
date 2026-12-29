@@ -1,6 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "bunx bun@1.5.0 install --frozen-lockfile",
   "crons": [
     {
       "path": "/api/cron/purge-trash",

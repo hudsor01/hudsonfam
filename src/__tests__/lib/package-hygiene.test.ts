@@ -73,17 +73,6 @@ describe('resolutions and overrides policy (DEPS-04, D-09)', () => {
     expect(pkg.devDependencies?.typescript).toMatch(/^\^7\./);
   });
 
-  // The scoped override makes bun write lockfileVersion 3, which the bun in
-  // Vercel's build image (1.3.14) cannot read, so vercel.json pins the installer.
-  it('installs on Vercel with the packageManager bun and a frozen lockfile', () => {
-    const vercel = JSON.parse(
-      fs.readFileSync(path.resolve(ROOT, 'vercel.json'), 'utf8'),
-    ) as { installCommand?: string };
-    expect(vercel.installCommand).toBe(
-      `bunx ${pkg.packageManager} install --frozen-lockfile`,
-    );
-  });
-
   it('pins the effect override exactly to a patched 3.x (D-09)', () => {
     const v = pkg.overrides?.effect;
     if (v !== undefined) {
