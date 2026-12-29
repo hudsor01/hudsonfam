@@ -129,9 +129,20 @@ describe('cached public readers (DATA-08)', () => {
     }
   });
 
-  it('is the only module with a cache directive in src', () => {
-    const withDirective = SOURCES.filter(({ src }) => /["']use cache/.test(src)).map(({ rel }) => rel);
-    expect(withDirective).toEqual(['src/lib/photo-queries.ts']);
+  // The recipe text comes from files that change only with a deployment, so it
+  // needs no tag. It must stay that way: no database reads in that route.
+  it('is the only module with a cache directive in src, besides the static recipe text', () => {
+    const RECIPE_TEXT = 'src/app/api/recipes/search-text/route.ts';
+    const withDirective = SOURCES.filter(({ src }) => /["']use cache/.test(src));
+    expect(withDirective.map(({ rel }) => rel).sort()).toEqual([
+      RECIPE_TEXT,
+      'src/lib/photo-queries.ts',
+    ]);
+    const route = withDirective.find(({ rel }) => rel === RECIPE_TEXT)!.src;
+    expect([...route.matchAll(/from "([^"]+)"/g)].map((m) => m[1])).toEqual([
+      'next/cache',
+      '@/lib/recipes',
+    ]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CommandPalette } from "@/components/command-palette";
 import { RecipeSearch } from "@/components/public/recipe-search";
@@ -7,13 +7,20 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const INDEX = [{ slug: "apple-gems", title: "Apple Gems", category: "Bread" }];
 const PAGE_MENU = "Type a page name...";
-const RECIPES = "Search by name or category…";
+const RECIPES = "Search by name or ingredient…";
 
 function pressShortcut() {
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "k", metaKey: true });
 }
 
 describe("Cmd+K shortcut", () => {
+  beforeEach(() => {
+    // Opening search downloads the ingredient text; not under test here.
+    vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
   it("opens the page menu when the page has no recipe search", () => {
     render(<CommandPalette />);
     pressShortcut();
