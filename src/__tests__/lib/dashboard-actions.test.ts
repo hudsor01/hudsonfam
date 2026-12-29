@@ -51,7 +51,9 @@ import {
   unbanUser,
   deletePhoto,
   createInvite,
+  cancelInvite,
 } from '@/lib/dashboard-actions';
+import { INVITE_RESERVATION_MS } from '@/lib/invite';
 
 const fakeSession = {
   user: { id: 'user-1', name: 'Test User', email: 'test@test.com', role: 'owner' },
@@ -321,6 +323,51 @@ describe('dashboard-actions', () => {
   });
 
   // --------------- Invites ---------------
+
+  describe('cancelInvite', () => {
+    beforeEach(() => {
+      prismaMock.inviteToken.deleteMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('is owner-only', async () => {
+      mockRequireRole.mockRejectedValueOnce(new Error('Forbidden'));
+      await expect(cancelInvite('invite-1')).rejects.toThrow();
+      expect(prismaMock.inviteToken.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('deletes the invite only while nobody has used it or is using it', async () => {
+      const before = Date.now();
+      expect(await cancelInvite('invite-1')).toEqual({ ok: true });
+
+      expect(mockRequireRole).toHaveBeenCalledWith(['owner']);
+      const { where } = prismaMock.inviteToken.deleteMany.mock.calls[0][0];
+      expect(where).toEqual({
+        id: 'invite-1',
+        consumedAt: null,
+        usedById: null,
+        OR: [{ usedAt: null }, { usedAt: { lt: expect.any(Date) } }],
+      });
+      // A signup in progress holds the invite for INVITE_RESERVATION_MS.
+      const cutoff = (where.OR[1].usedAt.lt as Date).getTime();
+      expect(cutoff).toBeGreaterThanOrEqual(before - INVITE_RESERVATION_MS);
+      expect(cutoff).toBeLessThanOrEqual(Date.now() - INVITE_RESERVATION_MS);
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard/members');
+    });
+
+    it.each([
+      ['is being used', { id: 'invite-1' }, 'INVITE_IN_USE'],
+      ['is already gone', null, 'NOT_FOUND'],
+    ])('explains an invite that %s', async (_label, row, error) => {
+      prismaMock.inviteToken.deleteMany.mockResolvedValue({ count: 0 });
+      prismaMock.inviteToken.findUnique.mockResolvedValue(row);
+      expect(await cancelInvite('invite-1')).toEqual({ ok: false, error });
+    });
+
+    it.each(['', 'x'.repeat(500), null as unknown as string])('rejects a bad id %#', async (id) => {
+      expect(await cancelInvite(id)).toEqual(INVALID_INPUT);
+      expect(prismaMock.inviteToken.deleteMany).not.toHaveBeenCalled();
+    });
+  });
 
   describe('createInvite', () => {
     it('emails the invite link to the invited address (D-29)', async () => {

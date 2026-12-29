@@ -32,6 +32,11 @@ vi.mock('@/lib/r2-sweep', () => ({
   createR2SweepIO: () => mockCreateR2SweepIO(),
 }));
 
+const mockRecordCleanupSuccess = vi.fn();
+vi.mock('@/lib/cleanup-heartbeat', () => ({
+  recordCleanupSuccess: () => mockRecordCleanupSuccess(),
+}));
+
 import * as route from '@/app/api/cron/purge-trash/route';
 
 // Test-only value; never a real secret.
@@ -52,6 +57,7 @@ async function expectUnauthorized(res: Response) {
   expect(mockRevalidateTag).not.toHaveBeenCalled();
   expect(mockSweepOrphans).not.toHaveBeenCalled();
   expect(mockCreateR2SweepIO).not.toHaveBeenCalled();
+  expect(mockRecordCleanupSuccess).not.toHaveBeenCalled();
 }
 
 // IN-02: typed, so the fixture can only take shapes the real sweep returns.
@@ -88,6 +94,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockPurgeExpiredTrash.mockResolvedValue({ purged: 3, failed: 1, remaining: 0 });
   mockSweepOrphans.mockResolvedValue(SWEEP_RESULT);
+  mockRecordCleanupSuccess.mockResolvedValue(undefined);
   vi.spyOn(console, 'info').mockImplementation(() => {});
   // Default: the production deployment (real deletes). WR-02 tests override it.
   vi.stubEnv('VERCEL_ENV', 'production');
@@ -322,6 +329,42 @@ describe('GET /api/cron/purge-trash with CRON_SECRET set', () => {
     ]);
     expect(body).not.toContain('leak-me');
     expect(logs).not.toContain('leak-me');
+  });
+});
+
+describe('cleanup heartbeat (read by the daily check)', () => {
+  beforeEach(() => {
+    process.env.CRON_SECRET = TEST_SECRET;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockPurgeExpiredTrash.mockResolvedValue({ purged: 3, failed: 0, remaining: 0 });
+  });
+
+  it('records a success after a clean run', async () => {
+    await call(`Bearer ${TEST_SECRET}`);
+    expect(mockRecordCleanupSuccess).toHaveBeenCalledTimes(1);
+    expect(mockSweepOrphans.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRecordCleanupSuccess.mock.invocationCallOrder[0],
+    );
+  });
+
+  it.each<[string, () => void]>([
+    ['the purge fails', () => mockPurgeExpiredTrash.mockRejectedValue(new Error('db'))],
+    ['the sweep fails', () => mockSweepOrphans.mockRejectedValue(new Error('r2'))],
+    ['the sweep aborts', () => mockSweepOrphans.mockResolvedValue({ ...SWEEP_RESULT, aborted: 'no_photos' })],
+    ['a photo cannot be purged', () => mockPurgeExpiredTrash.mockResolvedValue({ purged: 3, failed: 1, remaining: 0 })],
+    ['an orphan delete fails', () => mockSweepOrphans.mockResolvedValue({ ...SWEEP_RESULT, failed: 1 })],
+    ['it is not production', () => vi.stubEnv('VERCEL_ENV', 'preview')],
+  ])('records nothing when %s', async (_label, arrange) => {
+    arrange();
+    await call(`Bearer ${TEST_SECRET}`);
+    expect(mockRecordCleanupSuccess).not.toHaveBeenCalled();
+  });
+
+  it('still reports the purge when the heartbeat cannot be written', async () => {
+    mockRecordCleanupSuccess.mockRejectedValue(Object.assign(new Error('host.example'), { name: 'AccessDenied' }));
+    const res = await call(`Bearer ${TEST_SECRET}`);
+    expect(res.status).toBe(200);
+    expect(console.error).toHaveBeenCalledWith('purge-trash: heartbeat failed', { code: 'AccessDenied' });
   });
 });
 

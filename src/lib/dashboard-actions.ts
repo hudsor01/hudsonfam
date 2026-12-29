@@ -15,6 +15,7 @@ import {
 } from "@/lib/schemas";
 import { prismaErrorCode } from "@/lib/prisma-errors";
 import { inviteSignupUrl, sendInviteEmail } from "@/lib/email";
+import { INVITE_RESERVATION_MS } from "@/lib/invite";
 
 // --------------- Members (owner-only) ---------------
 // D-19 / AUTHZ-07: expected failures (bad input, stale ids) return a fixed code
@@ -169,4 +170,33 @@ export async function createInvite(
   const inviteUrl = inviteSignupUrl(token);
   const emailed = inviteUrl ? await sendInviteEmail(email, inviteUrl, token) : false;
   return actionOk({ token, inviteUrl, emailed });
+}
+
+/**
+ * Deletes a pending invite, so its link stops working. One conditional delete:
+ * it matches the same rows a signup can still claim (auth-hooks.ts), so a
+ * signup that is already in progress wins and the owner is told.
+ */
+export async function cancelInvite(id: string): Promise<ActionResult> {
+  await requireRole(["owner"]);
+  if (!idSchema.safeParse(id).success) return actionError("INVALID_INPUT");
+
+  const { count } = await prisma.inviteToken.deleteMany({
+    where: {
+      id,
+      consumedAt: null,
+      usedById: null,
+      OR: [
+        { usedAt: null },
+        { usedAt: { lt: new Date(Date.now() - INVITE_RESERVATION_MS) } },
+      ],
+    },
+  });
+  if (count === 0) {
+    const invite = await prisma.inviteToken.findUnique({ where: { id }, select: { id: true } });
+    return actionError(invite ? "INVITE_IN_USE" : "NOT_FOUND");
+  }
+
+  revalidatePath("/dashboard/members");
+  return actionOk();
 }

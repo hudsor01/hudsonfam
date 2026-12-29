@@ -34,6 +34,7 @@ describe('ACTION_ERROR_CODES', () => {
         'TITLE_REQUIRED',
         'COVER_NOT_IN_COLLECTION',
         'INVITE_EMAIL_INVALID',
+        'INVITE_IN_USE',
         'OWNER_ACCOUNT_LOCKED',
         'SELF_ACCOUNT_LOCKED',
         'FIELD_TOO_LONG',

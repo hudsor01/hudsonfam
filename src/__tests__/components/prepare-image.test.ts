@@ -4,7 +4,8 @@ const exifrParse = vi.hoisted(() => vi.fn());
 vi.mock('exifr/dist/lite.esm.mjs', () => ({ default: { parse: exifrParse } }));
 
 const heicTo = vi.hoisted(() => vi.fn());
-vi.mock('heic-to', () => ({ heicTo }));
+// The /csp build: the default one needs eval, which the site's policy blocks.
+vi.mock('heic-to/csp', () => ({ heicTo }));
 
 import {
   prepareFile,

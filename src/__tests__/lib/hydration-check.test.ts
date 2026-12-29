@@ -147,24 +147,25 @@ describe("alert decisions and bodies", () => {
     expect(
       alert.firstFailureBody({
         date: "2026-12-19 07:41",
-        failures: ["a", "b"],
+        failures: ["Next.js client runtime did not start", "b"],
         runUrl: "https://example.test/run/1",
       }),
     ).toBe(
-      "The scheduled check of https://thehudsonfam.com failed on 2026-12-19 07:41 (UTC). Failed assertions: a; b. Run: https://example.test/run/1. This usually means Cloudflare Rocket Loader or a similar proxy rewrote the scripts. See SEED-007.",
+      "The daily check of https://thehudsonfam.com failed on 2026-12-19 07:41 (UTC). Failed: Next.js client runtime did not start; b. Run: https://example.test/run/1. Pages not starting usually means Cloudflare Rocket Loader or a similar proxy rewrote the scripts. See SEED-007.",
     );
     expect(
       alert.stillFailingBody({
         date: "2026-12-19 07:41",
+        failures: ["a"],
         runUrl: "https://example.test/run/1",
       }),
     ).toBe(
-      "Still failing as of 2026-12-19 07:41 (UTC). Run: https://example.test/run/1.",
+      "Still failing as of 2026-12-19 07:41 (UTC). Failed: a. Run: https://example.test/run/1.",
     );
     expect(alert.recoveredBody({ date: "2026-12-19 07:41" })).toBe(
       "The check passed on 2026-12-19 07:41 (UTC). Closing.",
     );
-    expect(alert.ISSUE_TITLE).toBe("Production hydration check failed");
+    expect(alert.ISSUE_TITLE).toBe("Production daily check failed");
   });
 
   it("falls back when the report is missing or invalid", () => {
@@ -222,7 +223,7 @@ describe("runAlert", () => {
     expect(issues.create).toHaveBeenCalledWith({
       owner: "o",
       repo: "r",
-      title: "Production hydration check failed",
+      title: "Production daily check failed",
       body: alert.firstFailureBody({
         date: "2026-12-19 07:41",
         failures: ["a"],
@@ -244,9 +245,9 @@ describe("runAlert", () => {
 
   it("comments on a later failure, ignoring pull requests and other titles", async () => {
     const { github, issues } = fake([
-      { number: 1, title: "Production hydration check failed", pull_request: {}, user: bot },
+      { number: 1, title: "Production daily check failed", pull_request: {}, user: bot },
       { number: 2, title: "Something else", user: bot },
-      { number: 3, title: "Production hydration check failed", user: bot },
+      { number: 3, title: "Production daily check failed", user: bot },
     ]);
     await alert.runAlert({ github, context, failed: true, failures: ["a"], now });
     expect(issues.create).not.toHaveBeenCalled();
@@ -254,13 +255,13 @@ describe("runAlert", () => {
       owner: "o",
       repo: "r",
       issue_number: 3,
-      body: alert.stillFailingBody({ date: "2026-12-19 07:41", runUrl }),
+      body: alert.stillFailingBody({ date: "2026-12-19 07:41", failures: ["a"], runUrl }),
     });
   });
 
   it("comments then closes on recovery", async () => {
     const { github, issues } = fake([
-      { number: 3, title: "Production hydration check failed", user: bot },
+      { number: 3, title: "Production daily check failed", user: bot },
     ]);
     await alert.runAlert({ github, context, failed: false, failures: [], now });
     expect(issues.createComment).toHaveBeenCalledWith({
@@ -279,7 +280,7 @@ describe("runAlert", () => {
 
   it("finds the alert past the first page of open issues", async () => {
     const filler = Array.from({ length: 150 }, (_, i) => ({ number: 100 + i, title: `Issue ${i}`, user: bot }));
-    const { github, issues } = fake([...filler, { number: 7, title: "Production hydration check failed", user: bot }]);
+    const { github, issues } = fake([...filler, { number: 7, title: "Production daily check failed", user: bot }]);
     await alert.runAlert({ github, context, failed: true, failures: ["a"], now });
     expect(issues.create).not.toHaveBeenCalled();
     expect(issues.createComment).toHaveBeenCalledWith(expect.objectContaining({ issue_number: 7 }));
@@ -287,7 +288,7 @@ describe("runAlert", () => {
 
   it("ignores an issue with the alert title opened by someone else", async () => {
     const { github, issues } = fake([
-      { number: 9, title: "Production hydration check failed", user: { login: "someone" } },
+      { number: 9, title: "Production daily check failed", user: { login: "someone" } },
     ]);
     await alert.runAlert({ github, context, failed: false, failures: [], now });
     expect(issues.createComment).not.toHaveBeenCalled();

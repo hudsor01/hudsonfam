@@ -5,6 +5,10 @@ import { PHOTO_ID_LIST_MAX } from "@/lib/photo-limits";
 import { AUTH_COPY } from "@/lib/auth-errors";
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result";
 
+// Zod otherwise tests for eval on its first parse, which the site's security
+// policy (next.config.ts) blocks and browsers report as an error on every form.
+z.config({ jitless: true });
+
 // 255 because the upload form sends the file's base name as the photo title.
 // caption is ALT_CAPTION_MAX: upload and alt-text review share one caption limit.
 export const TEXT_LIMITS = {

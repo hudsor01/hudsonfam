@@ -6,6 +6,7 @@ import { purgeExpiredTrash } from "@/lib/trash";
 import { NO_STORE_HEADERS } from "@/lib/image-cache";
 import { sweepOrphans, createR2SweepIO, type SweepResult } from "@/lib/r2-sweep";
 import { errorCode } from "@/lib/error-summary";
+import { recordCleanupSuccess } from "@/lib/cleanup-heartbeat";
 
 function sha256(value: string): Buffer {
   return createHash("sha256").update(value).digest();
@@ -43,6 +44,10 @@ function sha256(value: string): Buffer {
  * safe because it re-reads the database itself and deletes nothing unless
  * every one of its own reads succeeds; rows the purge removed before failing
  * leave objects that are the orphans the sweep exists to remove.
+ *
+ * After a clean production run (no failed deletes, sweep not aborted) a
+ * heartbeat is saved; the daily check alerts when it gets old
+ * (src/lib/cleanup-heartbeat.ts).
  *
  * The cutoff and batch size are server-side; no query parameter is read. The
  * response is counts only (no R2 keys) and never cached. Reading request headers keeps this
@@ -113,6 +118,15 @@ export async function GET(request: NextRequest) {
     }
   } catch (err) {
     console.error("purge-trash: orphan sweep failed", { code: errorCode(err) });
+  }
+
+  const clean = purge?.failed === 0 && sweep?.failed === 0 && !sweep.aborted;
+  if (clean && process.env.VERCEL_ENV === "production") {
+    try {
+      await recordCleanupSuccess();
+    } catch (err) {
+      console.error("purge-trash: heartbeat failed", { code: errorCode(err) });
+    }
   }
 
   if (purge === null) {

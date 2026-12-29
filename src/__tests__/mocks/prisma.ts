@@ -19,6 +19,7 @@ export const prismaMock = {
     create: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
   },
   user: {
     findMany: vi.fn(),

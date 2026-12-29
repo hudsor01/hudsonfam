@@ -16,6 +16,7 @@ export const ACTION_ERROR_CODES = {
   TITLE_REQUIRED: "TITLE_REQUIRED",
   COVER_NOT_IN_COLLECTION: "COVER_NOT_IN_COLLECTION",
   INVITE_EMAIL_INVALID: "INVITE_EMAIL_INVALID",
+  INVITE_IN_USE: "INVITE_IN_USE",
   OWNER_ACCOUNT_LOCKED: "OWNER_ACCOUNT_LOCKED",
   SELF_ACCOUNT_LOCKED: "SELF_ACCOUNT_LOCKED",
   FIELD_TOO_LONG: "FIELD_TOO_LONG",
@@ -63,6 +64,8 @@ export const ACTION_ERROR_COPY: Partial<Record<ActionErrorCode, string>> = {
   PERMISSION_DENIED: PERMISSION_DENIED_MESSAGE,
   FEATURED_FULL: FEATURED_FULL_MESSAGE,
   INVITE_EMAIL_INVALID: INVITE_EMAIL_ERROR,
+  INVITE_IN_USE:
+    "Someone is signing up with this invite, so it can't be canceled right now. Refresh the page in a few minutes.",
   OWNER_ACCOUNT_LOCKED: "The owner account can't be changed.",
   SELF_ACCOUNT_LOCKED: "You can't change your own account.",
   TITLE_REQUIRED: "Title is required",

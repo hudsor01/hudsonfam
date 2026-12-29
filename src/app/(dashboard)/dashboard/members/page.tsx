@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { SectionHeader } from "@/components/ui/section-header";
 import { DashboardBreadcrumbs } from "@/components/dashboard/breadcrumbs";
 import { Badge } from "@/components/ui/badge";
+import { CancelInvite } from "./cancel-invite";
 import { InviteForm } from "./invite-form";
 import { MembersDataTable } from "./members-data-table";
 
@@ -63,7 +64,7 @@ export default async function MembersPage() {
             {invites.map((invite) => (
               <div
                 key={invite.id}
-                className="bg-card border border-border rounded-lg px-4 py-3 flex items-center justify-between text-xs"
+                className="bg-card border border-border rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs"
               >
                 <div>
                   <span className="text-muted-foreground">{invite.email || "Any email"}</span>
@@ -72,9 +73,12 @@ export default async function MembersPage() {
                   </span>
                   <Badge variant="outline" className="ml-2">{invite.role}</Badge>
                 </div>
-                <code className="text-text-dim bg-background px-2 py-1 rounded text-[10px] select-all">
-                  /signup?token={invite.token}
-                </code>
+                <div className="flex min-w-0 items-center gap-4">
+                  <code className="text-text-dim bg-background px-2 py-1 rounded text-[10px] select-all break-all">
+                    /signup?token={invite.token}
+                  </code>
+                  <CancelInvite inviteId={invite.id} email={invite.email || "any email"} />
+                </div>
               </div>
             ))}
           </div>

@@ -5,6 +5,8 @@ name: Hydration check
 # started (it took over window.__next_f and set window.next.version), that React
 # reported no hydration error, no script[type="text/rocketscript"], and a title
 # containing "The Hudson Family".
+# A second step (scripts/site-check.mjs) checks that the security certificates
+# have at least 14 days left and that the daily trash cleanup still succeeds.
 # Runs daily at 07:41 UTC (off the top of the hour and away from Audit at 06:17)
 # and on demand.
 # Alert: one issue is opened on the first failure, commented on by later
@@ -62,19 +64,33 @@ jobs:
           HYDRATION_REPORT: ${{ runner.temp }}/hydration-report.json
         run: node scripts/hydration-check.mjs
 
+      - name: Check certificates and trash cleanup
+        id: site
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          SITE_REPORT: ${{ runner.temp }}/site-report.json
+        run: node scripts/site-check.mjs
+
       - name: Alert
         if: always()
         uses: actions/github-script@d746ffe35508b1917358783b479e04febd2b8f71 # v9.0.0
         env:
           CHECK_OUTCOME: ${{ steps.check.outcome }}
           HYDRATION_REPORT: ${{ runner.temp }}/hydration-report.json
+          SITE_OUTCOME: ${{ steps.site.outcome }}
+          SITE_REPORT: ${{ runner.temp }}/site-report.json
         with:
           script: |
             const alert = require('./scripts/hydration-alert.cjs')
-            const failed = process.env.CHECK_OUTCOME !== 'success'
-            const failures = failed ? alert.readFailures(process.env.HYDRATION_REPORT) : []
+            const { CHECK_OUTCOME, HYDRATION_REPORT, SITE_OUTCOME, SITE_REPORT } = process.env
+            const failures = [
+              ...(CHECK_OUTCOME !== 'success' ? alert.readFailures(HYDRATION_REPORT) : []),
+              ...(SITE_OUTCOME !== 'success' ? alert.readFailures(SITE_REPORT) : []),
+            ]
+            const failed = failures.length > 0
             await alert.runAlert({ github, context, failed, failures, now: new Date() })
 
       - name: Fail the job when the check failed
-        if: steps.check.outcome != 'success'
+        if: steps.check.outcome != 'success' || steps.site.outcome != 'success'
         run: exit 1
