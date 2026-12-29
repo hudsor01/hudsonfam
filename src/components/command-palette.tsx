@@ -44,6 +44,8 @@ export function CommandPalette() {
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      // A page's own search (RecipeSearch) already took this shortcut.
+      if (e.defaultPrevented) return;
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         setOpen((prev) => !prev);
