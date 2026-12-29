@@ -19,6 +19,7 @@ const SERVER_MODULES = [
   'src/lib/auth-email.ts',
   'src/lib/trash.ts',
   'src/lib/r2-sweep.ts',
+  'src/lib/cleanup-heartbeat.ts',
 ];
 
 const CLIENT_SAFE_MODULES = [
@@ -58,7 +59,7 @@ describe('server-only guards (AUTHZ-08)', () => {
 
   it('no "use client" file imports a server module', () => {
     const serverImport =
-      /from\s+["']@\/lib\/(prisma|images|auth|session|auth-hooks|auth-email|email|trash|r2-sweep)["']/;
+      /from\s+["']@\/lib\/(prisma|images|auth|session|auth-hooks|auth-email|email|trash|r2-sweep|cleanup-heartbeat)["']/;
     const offenders = sourceFiles(SRC_DIR).filter((file) => {
       const src = fs.readFileSync(file, 'utf8').trimStart();
       const isClient = /^(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*["']use client["']/.test(src);

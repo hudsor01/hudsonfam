@@ -18,7 +18,7 @@ A single home for the Hudson family — content for everyone, and Grandma Hudson
 - Vitest + MSW; Playwright (hydration monitor only)
 - Resend (REST, hosted templates) for verify/reset/invite mail
 - **Alt-text worker** — `bun run alt:generate` on the owner's Mac (mlx-vlm, launchd agent); drafts land in `altText` (public alt, AI suggestion until reviewed) and the dashboard review queue; caption suggestions stay dashboard-only until accepted
-- **Hydration monitor** — `.github/workflows/hydration.yml` (daily, Playwright against production; opens an issue on failure)
+- **Daily check** — `.github/workflows/hydration.yml` (hydration with Playwright, certificates and trash cleanup against production; opens an issue on failure)
 - CI: `.github/workflows/{ci,audit,hydration}.yml` (scheduled workflows are disabled by GitHub after 60 days without repository activity)
 
 ## Architecture
@@ -101,7 +101,7 @@ Details: `.planning/milestones/v7.0-ROADMAP.md`.
 - **(v7.0)** Invite gate enforced server-side in Better Auth `databaseHooks.user.create.before` — never client-only
 - **(v7.0)** Unused deps are removed rather than upgraded (motion, date-fns, @tanstack/zod-form-adapter)
 - **(v7.0)** Uploads resized/re-encoded in the browser before POST to stay under Vercel's 4.5 MB body limit
-- **(v7.0, Phase 44)** CSP ships Report-Only first; enforcement (with the heic-to/csp entry) is a later step
+- **(v7.0, Phase 44)** CSP shipped Report-Only first; enforced since 2026-12-29 (with the heic-to/csp entry and zod `jitless`)
 - **(v7.0, Phase 44)** Google OAuth tokens are never stored (account create/update hooks null them); rate limiting is DB-backed via the `rateLimit` table
 - **(v7.0, Phase 44)** Published photos cache `public, max-age=300` (CDN 55 min), never `immutable`; unpublished photos are `private, no-store`
 - **(v7.0, Phase 45)** No `.env.example`. This is a private family project, not open source, so no env template is kept. The env var names are documented in the CLAUDE.md "Environment Variables" section, and values live only in `.env.local` and Vercel. New env vars (e.g. `RESEND_API_KEY`) are added to CLAUDE.md and `src/lib/env.ts`, never to a template file.

@@ -1,16 +1,33 @@
-// QUAL-10: alert logic for the hydration monitor. CommonJS so actions/github-script
-// can require it. One auto-managed issue: opened on the first failure, commented
-// on later failures, commented on and closed by the next green run. The issue is
-// public, so bodies carry only a date, the run URL and fixed assertion names.
+// QUAL-10: alert logic for the daily production check (hydration-check.mjs and
+// site-check.mjs). CommonJS so actions/github-script can require it. One
+// auto-managed issue: opened on the first failure, commented on later failures,
+// commented on and closed by the next green run. The issue is public, so bodies
+// carry only a date, the run URL, fixed assertion names and fixed hints.
 const fs = process.getBuiltinModule("node:fs");
 
-const ISSUE_TITLE = "Production hydration check failed";
+const ISSUE_TITLE = "Production daily check failed";
 const ISSUE_LABEL = "monitoring";
 // The workflow's GITHUB_TOKEN acts as this user. Only its issues are managed:
 // anyone can open an issue with the same title in a public repo.
 const ISSUE_CREATOR = "github-actions[bot]";
 const CHECK_URL_TEXT = "https://thehudsonfam.com";
 const INCOMPLETE = "the check did not finish (see the run log)";
+
+// What to look at first, by failure.
+const HINTS = [
+  [
+    /client runtime|hydration error|rocketscript/,
+    "Pages not starting usually means Cloudflare Rocket Loader or a similar proxy rewrote the scripts. See SEED-007.",
+  ],
+  [
+    /^security certificate/,
+    "For the certificate, open the Vercel project's Domains page: it shows why a renewal is stuck.",
+  ],
+  [
+    /trash cleanup/,
+    "For the trash cleanup, open Cron Jobs in the Vercel project and check the last purge-trash run. A 401 means CRON_SECRET is missing or wrong.",
+  ],
+];
 
 function formatUtc(date) {
   return date.toISOString().slice(0, 16).replace("T", " ");
@@ -34,11 +51,14 @@ function decideAlert({ failed, issue }) {
 }
 
 function firstFailureBody({ date, failures, runUrl }) {
-  return `The scheduled check of ${CHECK_URL_TEXT} failed on ${date} (UTC). Failed assertions: ${failures.join("; ")}. Run: ${runUrl}. This usually means Cloudflare Rocket Loader or a similar proxy rewrote the scripts. See SEED-007.`;
+  const hints = HINTS.filter(([pattern]) => failures.some((f) => pattern.test(f))).map(
+    ([, hint]) => ` ${hint}`,
+  );
+  return `The daily check of ${CHECK_URL_TEXT} failed on ${date} (UTC). Failed: ${failures.join("; ")}. Run: ${runUrl}.${hints.join("")}`;
 }
 
-function stillFailingBody({ date, runUrl }) {
-  return `Still failing as of ${date} (UTC). Run: ${runUrl}.`;
+function stillFailingBody({ date, failures, runUrl }) {
+  return `Still failing as of ${date} (UTC). Failed: ${failures.join("; ")}. Run: ${runUrl}.`;
 }
 
 function recoveredBody({ date }) {
@@ -90,7 +110,7 @@ async function runAlert({ github, context, failed, failures, now }) {
       owner,
       repo,
       issue_number: issue.number,
-      body: stillFailingBody({ date, runUrl }),
+      body: stillFailingBody({ date, failures, runUrl }),
     });
   } else if (action === "close") {
     await issues.createComment({

@@ -3,12 +3,10 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV === "development";
 
 // Static CSP, no nonce: nonces force dynamic rendering, which is incompatible
-// with PPR / cacheComponents. Report-Only with console reporting only (no
-// report endpoint); enforcement is a later step. frame-ancestors is not
-// allowed in a report-only policy (Chrome logs an error), so it is enforced by
-// its own header below. HSTS is Vercel's default on the custom domain, so it
-// is deliberately not set here.
-const CSP_REPORT_ONLY = [
+// with PPR / cacheComponents. Anything the site loads from another address must
+// be added here, or browsers block it. HSTS is Vercel's default on the custom
+// domain, so it is deliberately not set here.
+const CSP = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
@@ -20,6 +18,7 @@ const CSP_REPORT_ONLY = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  "frame-ancestors 'none'",
 ].join("; ");
 
 const nextConfig: NextConfig = {
@@ -74,10 +73,6 @@ const nextConfig: NextConfig = {
             value:
               "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
           },
-          {
-            key: "Content-Security-Policy-Report-Only",
-            value: CSP_REPORT_ONLY,
-          },
         ],
       },
       // IN-01 / Phase 50 D-11: self-hosted Next applies config headers before
@@ -88,7 +83,7 @@ const nextConfig: NextConfig = {
       {
         source: "/:path((?!api/images/placeholder/).*)",
         headers: [
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "Content-Security-Policy", value: CSP },
         ],
       },
     ];

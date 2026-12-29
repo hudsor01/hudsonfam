@@ -211,7 +211,12 @@ describe("workflow hygiene", () => {
     expect(h.code).toContain("node scripts/hydration-check.mjs");
     expect(h.code).toMatch(/uses: actions\/github-script@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
     expect(h.code).toContain("require('./scripts/hydration-alert.cjs')");
-    expect(h.code).toMatch(/^\s+continue-on-error: true$/m);
-    expect(h.code).toMatch(/if: steps\.check\.outcome != 'success'\n\s+run: exit 1/);
+    expect(h.code.match(/^\s+continue-on-error: true$/gm)).toHaveLength(2);
+    // The certificate and trash checks run even when the browser setup fails.
+    expect(h.code).toMatch(/id: site\n\s+if: \$\{\{ !cancelled\(\) \}\}/);
+    expect(h.code).toContain("run: node scripts/site-check.mjs");
+    expect(h.code).toMatch(
+      /if: steps\.check\.outcome != 'success' \|\| steps\.site\.outcome != 'success'\n\s+run: exit 1/,
+    );
   });
 });

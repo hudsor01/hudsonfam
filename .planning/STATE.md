@@ -37,7 +37,7 @@ Last activity: 2026-12-29 — Milestone v7.0 completed and archived
 
 ## What's Next
 
-The dependency batch (PR #48), the search fixes (PR #49) and recipe search by ingredient are done. Next: pick the next milestone with `/gsd-new-milestone`.
+The dependency batch (PR #48), the search fixes (PR #49) recipe search by ingredient (PR #50) and the security and monitoring batch are done. Next: pick the next milestone with `/gsd-new-milestone`.
 
 ## Accumulated Context
 
@@ -60,11 +60,11 @@ The dependency batch (PR #48), the search fixes (PR #49) and recipe search by in
 | a11y | Keyboard reorder never saves: `src/components/ui/sortable.tsx` `onDragEnd` returns when `event.activatorEvent.defaultPrevented`, and dnd-kit's KeyboardSensor always preventDefaults the start key, so keyboard drops are discarded (pointer drags work). Pre-existing since 0491e6e; found in 47-19 UAT | RESOLVED in 39b3ee2 (owner go to fix in Phase 47); regression test added; keyboard re-check on the preview PASS (47-19 summary) |
 | perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
 | ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | RESOLVED in Phase 50 (a2b63a3): the daily cron retries and sweeps R2 orphans |
-| security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
-| security | Switch prepare-image.ts to the heic-to/csp entry before CSP enforcement (HEIC conversion needs eval today) | with CSP enforcement |
+| security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | RESOLVED 2026-12-29: enforced in `next.config.ts`; zod runs `jitless` so it never probes for eval |
+| security | Switch prepare-image.ts to the heic-to/csp entry before CSP enforcement (HEIC conversion needs eval today) | RESOLVED 2026-12-29 |
 | ops | Browser copies of thumbnails cached under the pre-44 one-year immutable header expire on their own | accepted (D-12) |
-| ops | Cron purge health is not monitored: a missing or wrong `CRON_SECRET` returns 401 with no alert (DATA-06) | backlog |
-| security | Invite revocation (49 IN-B06) | backlog |
+| ops | Cron purge health is not monitored: a missing or wrong `CRON_SECRET` returns 401 with no alert (DATA-06) | RESOLVED 2026-12-29: heartbeat in R2, `/api/health/trash-cleanup`, read by the daily check |
+| security | Invite revocation (49 IN-B06) | RESOLVED 2026-12-29: `cancelInvite`, Cancel button on the Members page |
 | security | Owner: rotate the Aikido API key | RESOLVED 2026-12-29: old token revoked and removed from local settings; the plugin now signs in through the browser |
 | seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | RESOLVED 2026-12-14 in 47-02 (16cae35, 6da0744): www via `src/lib/site.ts` SITE_URL (D-01); production check in 47-21 |
 | bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | RESOLVED in Phase 50 (f9e450a, 0441ce0) |

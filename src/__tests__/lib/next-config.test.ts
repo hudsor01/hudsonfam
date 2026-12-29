@@ -42,7 +42,6 @@ describe('security headers (SEC-04, D-13)', () => {
     expect(rules.map((r) => r.source)).toEqual(['/:path*', CSP_SOURCE]);
     expect(rules[0].headers.map((h) => h.key).sort()).toEqual(
       [
-        'Content-Security-Policy-Report-Only',
         'Permissions-Policy',
         'Referrer-Policy',
         'X-Content-Type-Options',
@@ -50,7 +49,7 @@ describe('security headers (SEC-04, D-13)', () => {
       ].sort(),
     );
     expect(rules[1].headers).toEqual([
-      { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+      { key: 'Content-Security-Policy', value: expect.stringContaining("default-src 'self'") },
     ]);
   });
 
@@ -69,11 +68,10 @@ describe('security headers (SEC-04, D-13)', () => {
     }
   });
 
-  it('placeholder gets the five headers without the site-wide enforced CSP', async () => {
+  it('placeholder gets the four headers without the site-wide enforced CSP', async () => {
     const h = await effectiveHeaders(PLACEHOLDER);
     expect(Object.keys(h).sort()).toEqual(
       [
-        'Content-Security-Policy-Report-Only',
         'Permissions-Policy',
         'Referrer-Policy',
         'X-Content-Type-Options',
@@ -82,12 +80,11 @@ describe('security headers (SEC-04, D-13)', () => {
     );
   });
 
-  it('sets the six expected headers', async () => {
+  it('sets the five expected headers', async () => {
     const h = await rule();
     expect(Object.keys(h).sort()).toEqual(
       [
         'Content-Security-Policy',
-        'Content-Security-Policy-Report-Only',
         'Permissions-Policy',
         'Referrer-Policy',
         'X-Content-Type-Options',
@@ -100,11 +97,10 @@ describe('security headers (SEC-04, D-13)', () => {
     expect(h['Permissions-Policy']).toBe(
       'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
     );
-    expect(h['Content-Security-Policy']).toBe("frame-ancestors 'none'");
   });
 
-  it('has a Report-Only CSP without eval, frame-ancestors or reporting endpoints', async () => {
-    const csp = (await rule())['Content-Security-Policy-Report-Only'];
+  it('enforces a CSP without eval or reporting endpoints', async () => {
+    const csp = (await rule())['Content-Security-Policy'];
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("base-uri 'self'");
@@ -112,7 +108,7 @@ describe('security headers (SEC-04, D-13)', () => {
     expect(csp).toContain("img-src 'self' data: blob:");
     expect(csp).toContain("'wasm-unsafe-eval'");
     expect(csp).not.toMatch(/(^|\s)'unsafe-eval'/);
-    expect(csp).not.toContain('frame-ancestors');
+    expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).not.toContain('report-uri');
     expect(csp).not.toContain('report-to');
   });

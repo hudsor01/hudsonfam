@@ -244,7 +244,8 @@ async function decodeWithConverter(
 ): Promise<DecodedImage> {
   try {
     if (!heicLoaded) hooks?.onConverterLoading?.();
-    const mod = await import("heic-to");
+    // The default build needs eval, which the site's security policy blocks.
+    const mod = await import("heic-to/csp");
     heicLoaded = true;
     hooks?.onConverting?.();
     const bitmap = await mod.heicTo({ blob: file, type: "bitmap" });

@@ -27,6 +27,12 @@ import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from '@/lib/action-result'
 
 const NULL_FIELDS = { collectionId: null, published: null, title: null, caption: null, takenAt: null };
 
+describe('zod under the security policy', () => {
+  it('never probes for eval, which the policy blocks', () => {
+    expect(z.config().jitless).toBe(true);
+  });
+});
+
 describe('server primitives', () => {
   it('idSchema', () => {
     expect(idSchema.safeParse('').success).toBe(false);
