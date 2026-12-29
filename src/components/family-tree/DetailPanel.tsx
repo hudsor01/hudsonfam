@@ -1,0 +1,181 @@
+"use client";
+
+import type { Person } from "@/lib/family-tree/people";
+import { lifespan, yearOf, type FamilyData } from "@/lib/family-tree/tree";
+
+/** yearOf returns the printed year as text; sorting needs a number. */
+const birthYear = (s?: string) => Number(yearOf(s) ?? Number.POSITIVE_INFINITY);
+
+export default function DetailPanel({
+  people: PEOPLE,
+  id,
+  onClose,
+  onSelect,
+}: {
+  people: FamilyData["people"];
+  id: string;
+  onClose: () => void;
+  onSelect: (id: string) => void;
+}) {
+  const p = PEOPLE[id];
+  if (!p) return null;
+
+  // This person's own place in the family, not their distance from one
+  // particular descendant.
+  const parents = [p.father, p.mother]
+    .filter((x): x is string => Boolean(x) && Boolean(PEOPLE[x!]))
+    .map((x) => PEOPLE[x]);
+  const children = Object.values(PEOPLE)
+    .filter((c) => c.father === id || c.mother === id)
+    .sort((a, b) => birthYear(a.birth) - birthYear(b.birth));
+
+  return (
+    <aside className="flex h-full w-full flex-col border-l border-line bg-paper/95 backdrop-blur">
+      <header className="flex items-start justify-between gap-3 border-b border-line p-5">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold leading-tight text-ink">{p.name}</h2>
+          {lifespan(p) && <p className="mt-0.5 text-sm text-muted-foreground">{lifespan(p)}</p>}
+          {p.birthName && (
+            <p className="mt-1.5 text-xs text-clay">Born {p.birthName}</p>
+          )}
+          {p.nickname && <p className="mt-0.5 text-xs text-muted-foreground">Known as “{p.nickname}”</p>}
+        </div>
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="shrink-0 rounded-md p-1.5 text-muted-foreground transition hover:bg-line hover:text-ink"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+
+      <div className="flex-1 space-y-6 overflow-y-auto p-5">
+        <dl className="space-y-2.5 text-sm">
+          <Fact label="Born" value={p.birth} sub={p.birthPlace} />
+          <Fact label="Died" value={p.death} sub={p.deathPlace} />
+          <Fact label="Married" value={p.marriage} />
+          <Fact label="Buried" value={p.burial} />
+          <Fact label="Occupation" value={p.occupation} />
+        </dl>
+
+        {p.evidence && (
+          <section>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              What the records show
+            </h3>
+            <p className="text-[13px] leading-relaxed text-muted-foreground">{p.evidence}</p>
+          </section>
+        )}
+
+        {p.notes && p.notes.length > 0 && (
+          <section>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Notes
+            </h3>
+            <ul className="space-y-2">
+              {p.notes.map((n, i) => (
+                <li key={i} className="flex gap-2 text-[13px] leading-relaxed text-ink">
+                  <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-dim" />
+                  <span>{n}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {parents.length > 0 && (
+          <section>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Parents
+            </h3>
+            <ul className="space-y-0.5">
+              {parents.map((a) => (
+                <li key={a.id}>
+                  <RelativeButton person={a} onSelect={onSelect} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {children.length > 0 && (
+          <section>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Children
+            </h3>
+            <ul className="space-y-0.5">
+              {children.map((c) => (
+                <li key={c.id}>
+                  <RelativeButton person={c} onSelect={onSelect} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {p.sources && p.sources.length > 0 && (
+          <section>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Sources
+            </h3>
+            <ul className="space-y-3">
+              {p.sources.map((s, i) => (
+                <li key={i} className="rounded-lg border border-line bg-canvas/70 p-3">
+                  {s.url ? (
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="text-[13px] font-medium text-brand underline-offset-2 hover:underline"
+                    >
+                      {s.label}
+                    </a>
+                  ) : (
+                    <span className="text-[13px] font-medium text-ink">{s.label}</span>
+                  )}
+                  {s.detail && (
+                    <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{s.detail}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+function Fact({ label, value, sub }: { label: string; value?: string; sub?: string }) {
+  if (!value && !sub) return null;
+  return (
+    <div className="flex gap-3">
+      <dt className="w-20 shrink-0 text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-ink">
+        {value}
+        {sub && <span className="block text-[13px] text-muted-foreground">{sub}</span>}
+      </dd>
+    </div>
+  );
+}
+
+function RelativeButton({
+  person,
+  onSelect,
+}: {
+  person: Person;
+  onSelect: (id: string) => void;
+}) {
+  const dates = lifespan(person);
+  return (
+    <button
+      onClick={() => onSelect(person.id)}
+      className="flex w-full items-baseline gap-2 rounded px-2 py-1 text-left text-[13px] text-ink transition hover:bg-line"
+    >
+      <span className="truncate">{person.name}</span>
+      {dates && <span className="shrink-0 text-xs text-muted-foreground">{dates}</span>}
+    </button>
+  );
+}

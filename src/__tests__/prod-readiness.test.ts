@@ -91,7 +91,8 @@ describe('v5.0 Prune Guard', () => {
     { label: 'PostStatus', test: (c) => c.includes('PostStatus') },
     { label: 'lib/blog', test: (c) => c.includes('lib/blog') },
     { label: '/blog', test: (c) => /\/blog(?![\w-])/.test(c) },
-    { label: '/family', test: (c) => /\/family(?![\w-])/.test(c) },
+    // lib/family-tree/family is the family tree's layout module, not the old route.
+    { label: '/family', test: (c) => /(?<!lib\/family-tree)\/family(?![\w-])/.test(c) },
     // Phase 50 D-19: the unauthenticated invite-validate route is gone for good.
     { label: '/api/invite/validate', test: (c) => c.includes('/api/invite/validate') },
   ];

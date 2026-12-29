@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./family-tree.css";
 
 /* The site is light-only ("Ivory & Terracotta") — there is no dark theme and no
    theme switcher. This keeps Tailwind's `dark:` variant (still present in some

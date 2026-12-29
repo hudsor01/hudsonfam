@@ -1,0 +1,69 @@
+/* ---------------------------------------------------------------------------
+   The Hudson Family Tree — theme bridge.
+
+   The tree's components are written against semantic colour names
+   (canvas, paper, ink, brand ...). This file maps those names onto the design
+   tokens thehudsonfam.com already defines, so the tree inherits the site
+   theme. Change a token on the site and the tree follows.
+
+   Import it once, after the Tailwind import, from the same stylesheet that
+   defines your tokens:  @import "./family-tree.css";
+   --------------------------------------------------------------------------- */
+
+:root {
+  /* The only colours the tree adds. Everything else is inherited. */
+  --tree-male: #7d8ca3;
+  --tree-female: #b3789a;
+  --tree-grid: #d9cab3;
+
+  /* Measured heights of the site header and footer in (public)/layout.tsx,
+     subtracted so the chart fills the rest of the screen without scrolling.
+     Update these if the header or footer changes. */
+  --site-header: 73px;
+  --site-footer: 49px;
+}
+
+/* The menu button makes the header taller. */
+@media (width < 48rem) {
+  :root {
+    --site-header: 77px;
+  }
+}
+
+/* The footer stacks onto two lines. */
+@media (width < 40rem) {
+  :root {
+    --site-footer: 69px;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--background);
+  --color-paper: var(--card);
+  --color-band: var(--secondary);
+  --color-line: var(--border);
+  --color-ink: var(--foreground);
+  /* No --color-muted here: the site already has one (a background), and
+     redefining it would recolour the whole site. The tree uses the site's own
+     muted-foreground for quiet text. */
+  --color-dim: var(--text-dim, var(--muted-foreground));
+  --color-brand: var(--primary);
+  --color-gold: var(--accent);
+  --color-sage: var(--success, #5e7a52);
+  --color-clay: var(--warning, #c98a2e);
+  --color-rust: var(--destructive);
+  --color-male: var(--tree-male);
+  --color-female: var(--tree-female);
+}
+
+/* The chart is panned and zoomed by hand, so stop the browser competing. */
+svg[role="tree"] {
+  touch-action: none;
+  user-select: none;
+}
+
+svg[role="tree"] g[role="treeitem"]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
