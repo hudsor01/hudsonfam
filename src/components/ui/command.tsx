@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Command as CommandPrimitive } from "cmdk"
+import { Command as CommandPrimitive, useCommandState } from "cmdk"
 import { SearchIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -85,9 +85,20 @@ function CommandInput({
 function CommandList({
   className,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.List>) {
+}: Omit<React.ComponentProps<typeof CommandPrimitive.List>, "ref">) {
+  const listRef = React.useRef<HTMLDivElement>(null)
+  const search = useCommandState((state) => state.search)
+
+  // cmdk 1.1.1 scrolls to the previously selected item when the search text
+  // changes, hiding the best match. This must stay a passive effect: cmdk
+  // scrolls in a parent layout effect, which runs after this one's would.
+  React.useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0
+  }, [search])
+
   return (
     <CommandPrimitive.List
+      ref={listRef}
       data-slot="command-list"
       className={cn(
         "max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto",

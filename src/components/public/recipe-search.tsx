@@ -21,7 +21,8 @@ export function RecipeSearch({ index }: RecipeSearchProps) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
 
-  // Cmd/Ctrl+K toggles the dialog
+  // Cmd/Ctrl+K toggles this dialog. Listening in the capture phase runs before
+  // the site-wide CommandPalette, which skips the event once it is handled.
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
@@ -29,8 +30,8 @@ export function RecipeSearch({ index }: RecipeSearchProps) {
         setOpen((prev) => !prev);
       }
     }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => document.removeEventListener("keydown", handleKeyDown, true);
   }, []);
 
   function handleSelect(slug: string) {
