@@ -10,6 +10,7 @@ import {
   Home,
   LogOut,
   ChevronsUpDown,
+  TreeDeciduous,
 } from "lucide-react";
 
 import {
@@ -33,6 +34,7 @@ import { authClient } from "@/lib/auth-client";
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Overview: LayoutDashboard,
   Photos: Image,
+  "Hudson Family Tree": TreeDeciduous,
   Members: Users,
   Memorial: Heart,
 };

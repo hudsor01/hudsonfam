@@ -37,7 +37,7 @@ Last activity: 2026-12-29 — Milestone v7.0 completed and archived
 
 ## What's Next
 
-The dependency batch (PR #48), the search fixes (PR #49) recipe search by ingredient (PR #50) and the security and monitoring batch are done. Next: pick the next milestone with `/gsd-new-milestone`.
+The dependency batch (PR #48), the search fixes (PR #49) recipe search by ingredient (PR #50) the security and monitoring batch (PR #51) and the public family tree page (`/family-tree`) are done. Next: pick the next milestone with `/gsd-new-milestone`.
 
 ## Accumulated Context
 

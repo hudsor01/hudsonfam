@@ -12,6 +12,7 @@ const navLinks = [
   { href: "/recipes", label: "Recipes" },
   { href: "/photos", label: "Photos" },
   { href: "/richard-hudson-sr", label: "In Memory" },
+  { href: "/family-tree", label: "Hudson Family Tree" },
 ];
 
 export default function PublicLayout({
@@ -33,7 +34,7 @@ export default function PublicLayout({
 
         {/* Desktop nav — NavLink calls usePathname() (dynamic). Suspense keeps the
             static shell from blocking on dynamic routes (e.g. /photos/[album]). */}
-        <div className="hidden md:flex items-center gap-6 text-sm tracking-wide">
+        <div className="hidden md:flex items-center gap-4 lg:gap-6 whitespace-nowrap text-sm tracking-wide">
           <Suspense fallback={
             navLinks.map((link) => (
               <span key={link.href} className="text-muted-foreground transition-colors contrast-more:underline">

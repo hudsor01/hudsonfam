@@ -1,0 +1,442 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { NODE_W, NODE_H, lifespan } from "@/lib/family-tree/tree";
+import type { FamilyLayout, FamilyNode } from "@/lib/family-tree/family";
+
+interface Props {
+  layout: FamilyLayout;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}
+
+const PAD = 40;
+const MIN_READABLE_K = 0.55;
+
+export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
+  // Children grouped by the exact set of parents they share, so one bracket is
+  // drawn per couple rather than one line per child.
+  const families = useMemo(() => {
+    const m = new Map<string, { key: string; parents: FamilyNode[]; children: FamilyNode[] }>();
+    for (const n of layout.nodes) {
+      if (!n.parents.length) continue;
+      const key = [...n.parents].sort().join("+");
+      let f = m.get(key);
+      if (!f) {
+        f = {
+          key,
+          parents: n.parents.map((id) => layout.byId.get(id)!).filter(Boolean),
+          children: [],
+        };
+        m.set(key, f);
+      }
+      f.children.push(n);
+    }
+    return [...m.values()].filter((f) => f.parents.length > 0);
+  }, [layout]);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  const [view, setView] = useState({ x: 0, y: 0, k: 1 });
+  const [isDragging, setDragging] = useState(false);
+  /** Fingers or mouse buttons currently down, by pointer id. */
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  /** How far this press has moved, so the end of a drag is not taken as a click. */
+  const travel = useRef(0);
+  /** True once the reader has moved the chart; from then on a resize leaves it alone. */
+  const moved = useRef(false);
+
+  // Two different jobs, deliberately kept apart:
+  //   fitAll: what the Fit button does. Show the whole tree, however small.
+  //   settle: the opening view. The tree is far too wide to show legibly on
+  //           one screen, so it opens on the oldest generation across the top
+  //           and the reader works down from there.
+  const fitAll = useCallback(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    moved.current = true;
+    const { clientWidth: w, clientHeight: h } = el;
+    const k = Math.min((w - PAD * 2) / layout.width, (h - PAD * 2) / layout.height, 1);
+    setView({ x: (w - layout.width * k) / 2, y: (h - layout.height * k) / 2, k });
+  }, [layout]);
+
+  const settle = useCallback(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const { clientWidth: w, clientHeight: h } = el;
+    const whole = Math.min((w - PAD * 2) / layout.width, (h - PAD * 2) / layout.height, 1);
+
+    if (whole >= MIN_READABLE_K) {
+      setView({ x: (w - layout.width * whole) / 2, y: (h - layout.height * whole) / 2, k: whole });
+      return;
+    }
+
+    const k = MIN_READABLE_K;
+    setView({ x: w / 2 - (layout.width / 2) * k, y: PAD, k });
+  }, [layout]);
+
+  /** Centre someone who is out of view; leave the chart still if they can be seen. */
+  const reveal = useCallback(
+    (id: string) => {
+      const el = wrapRef.current;
+      const node = layout.byId.get(id);
+      if (!el || !node) return;
+      moved.current = true;
+      const { clientWidth: w, clientHeight: h } = el;
+      setView((v) => {
+        const left = v.x + node.x * v.k;
+        const top = v.y + node.y * v.k;
+        const inView =
+          left >= 0 && top >= 0 && left + NODE_W * v.k <= w && top + NODE_H * v.k <= h;
+        if (inView) return v;
+        return {
+          k: v.k,
+          x: w / 2 - (node.x + NODE_W / 2) * v.k,
+          y: h / 2 - (node.y + NODE_H / 2) * v.k,
+        };
+      });
+    },
+    [layout],
+  );
+
+  // Opening the side panel also resizes the chart, so only an untouched view
+  // is settled again.
+  useEffect(() => {
+    moved.current = false;
+    settle();
+    const ro = new ResizeObserver(() => {
+      if (!moved.current) settle();
+    });
+    if (wrapRef.current) ro.observe(wrapRef.current);
+    return () => ro.disconnect();
+  }, [settle]);
+
+  // After settle, so someone picked in the People tab is on screen at once.
+  useEffect(() => {
+    if (selectedId) reveal(selectedId);
+  }, [selectedId, reveal]);
+
+  /** Zoom by a factor, keeping the point (px, py) of the chart area still. */
+  const zoomAt = useCallback((px: number, py: number, factor: number) => {
+    moved.current = true;
+    setView((v) => {
+      // Fit can go below 0.12 on a small screen; never jump back in from there.
+      const k = Math.min(2.5, Math.max(Math.min(0.12, v.k), v.k * factor));
+      const ratio = k / v.k;
+      return { k, x: px - (px - v.x) * ratio, y: py - (py - v.y) * ratio };
+    });
+  }, []);
+
+  // Attached by hand: React's own wheel listeners are passive, so
+  // preventDefault would fail and the page would scroll while zooming.
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      zoomAt(e.clientX - rect.left, e.clientY - rect.top, Math.exp(-e.deltaY * 0.0014));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoomAt]);
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    if (pointers.current.size === 0) travel.current = 0;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    setDragging(true);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const from = pointers.current.get(e.pointerId);
+    const el = wrapRef.current;
+    if (!from || !el) return;
+    const to = { x: e.clientX, y: e.clientY };
+    travel.current += Math.hypot(to.x - from.x, to.y - from.y);
+    pointers.current.set(e.pointerId, to);
+
+    // A second finger down: pinch to zoom around the other one.
+    const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
+    if (other) {
+      const before = Math.hypot(from.x - other.x, from.y - other.y);
+      const after = Math.hypot(to.x - other.x, to.y - other.y);
+      const rect = el.getBoundingClientRect();
+      if (before > 0) zoomAt(other.x - rect.left, other.y - rect.top, after / before);
+      return;
+    }
+    moved.current = true;
+    setView((v) => ({ ...v, x: v.x + to.x - from.x, y: v.y + to.y - from.y }));
+  };
+  const endDrag = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size === 0) setDragging(false);
+  };
+
+  const zoomBy = (f: number) => {
+    const el = wrapRef.current;
+    if (el) zoomAt(el.clientWidth / 2, el.clientHeight / 2, f);
+  };
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-canvas">
+      {/* Dot grid, drawn as an SVG pattern: the site allows no CSS gradients. */}
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.55]">
+        <pattern id="tree-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1" r="1" fill="var(--tree-grid)" />
+        </pattern>
+        <rect width="100%" height="100%" fill="url(#tree-grid)" />
+      </svg>
+
+      <div
+        ref={wrapRef}
+        className={`relative h-full w-full ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onPointerLeave={endDrag}
+        onClickCapture={(e) => {
+          // Letting go after a drag still fires a click on the card underneath.
+          if (travel.current > 5) e.stopPropagation();
+        }}
+      >
+        <svg className="h-full w-full" role="tree" aria-label="Hudson family tree">
+          <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
+            {/* Connectors first, so the cards sit on top of them.
+
+                One bracket per couple, never a line per child. Routing each
+                child separately to its own parent put every horizontal jog at
+                the same height, and those segments ran together into what
+                looked like a single bus — as though every parent in the row
+                shared every child below it. A bracket cannot be misread: one
+                trunk leaves one couple, and the bar above the children spans
+                only that couple's own. */}
+            <g fill="none" strokeLinecap="round">
+              {families.map((f, i) => {
+                const parentBottom = Math.max(...f.parents.map((p) => p.y + NODE_H));
+                const coupleY = parentBottom + 16;
+                // Stagger so two families side by side never share a bar line.
+                const busY = parentBottom + 38 + (i % 3) * 7;
+                const childTop = Math.min(...f.children.map((c) => c.y));
+                const cx = (n: FamilyNode) => n.x + NODE_W / 2;
+                const trunkX =
+                  f.parents.reduce((a, p) => a + cx(p), 0) / f.parents.length;
+                const barFrom = Math.min(...f.children.map(cx));
+                const barTo = Math.max(...f.children.map(cx));
+
+                // One neutral colour throughout: the chart draws kinship, not
+                // how well attested it is. The evidence sits in each person's panel.
+
+                const trunkStroke = "var(--text-dim)";
+                const dim = 0.62;
+
+                return (
+                  <g key={f.key}>
+                    {/* Each parent drops to the couple line. */}
+                    {f.parents.map((p) => (
+                      <path
+                        key={p.person.id}
+                        d={`M${cx(p)},${p.y + NODE_H} V${coupleY}`}
+                        stroke={trunkStroke}
+                        strokeOpacity={dim}
+                        strokeWidth={1.75}
+                      />
+                    ))}
+                    {/* The couple line itself, where both parents are known.
+                        Dashed on purpose: a pedigree puts each parent at the
+                        centre of their own ancestor fan, so a husband with
+                        eight traced generations and a wife with two end up far
+                        apart and the line between them is long. Solid, that
+                        length reads as a sibling bar feeding the row below;
+                        dashed, it reads as what it is — a marriage. */}
+                    {f.parents.length > 1 && (
+                      <path
+                        d={`M${Math.min(...f.parents.map(cx))},${coupleY} H${Math.max(
+                          ...f.parents.map(cx),
+                        )}`}
+                        stroke={trunkStroke}
+                        strokeOpacity={dim * 0.75}
+                        strokeWidth={1.5}
+                        strokeDasharray="7 6"
+                      />
+                    )}
+                    {/* One trunk down from the couple, then the sibling bar. */}
+                    <path
+                      d={`M${trunkX},${coupleY} V${busY} M${Math.min(
+                        barFrom,
+                        trunkX,
+                      )},${busY} H${Math.max(barTo, trunkX)}`}
+                      stroke={trunkStroke}
+                      strokeOpacity={dim}
+                      strokeWidth={2}
+                    />
+                    {/* A short drop to each child. */}
+                    {f.children.map((c) => (
+                      <path
+                        key={c.person.id}
+                        d={`M${cx(c)},${busY} V${childTop}`}
+                        stroke={trunkStroke}
+                        strokeOpacity={dim}
+                        strokeWidth={1.75}
+                      />
+                    ))}
+                  </g>
+                );
+              })}
+            </g>
+
+            {layout.nodes.map((n) => (
+              <PersonCard
+                key={n.person.id}
+                node={n}
+                selected={selectedId === n.person.id}
+                onSelect={onSelect}
+                onReveal={reveal}
+              />
+            ))}
+          </g>
+        </svg>
+      </div>
+
+      {/* High enough to clear the floating "My Menu" button. */}
+      <div className="absolute bottom-10 right-4 flex flex-col gap-1.5">
+        <ControlBtn onClick={() => zoomBy(1.3)} label="Zoom in">+</ControlBtn>
+        <ControlBtn onClick={() => zoomBy(1 / 1.3)} label="Zoom out">
+          −
+        </ControlBtn>
+        <ControlBtn onClick={fitAll} label="Fit the whole tree on screen">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+            <path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6" />
+          </svg>
+        </ControlBtn>
+      </div>
+
+      <p className="pointer-events-none absolute bottom-4 left-4 text-[11px] text-muted-foreground">
+        Drag to pan · scroll to zoom · click anyone for their sources
+      </p>
+    </div>
+  );
+}
+
+function ControlBtn({
+  children,
+  onClick,
+  label,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="grid h-8 w-8 place-items-center rounded-md border border-line bg-paper/90 text-sm text-ink backdrop-blur transition hover:border-brand"
+    >
+      {children}
+    </button>
+  );
+}
+
+function PersonCard({
+  node,
+  selected,
+  onSelect,
+  onReveal,
+}: {
+  node: FamilyNode;
+  selected: boolean;
+  onSelect: (id: string) => void;
+  onReveal: (id: string) => void;
+}) {
+  const { person } = node;
+  const dates = lifespan(person);
+  const stripe =
+    person.sex === "M" ? "fill-male" : person.sex === "F" ? "fill-female" : "fill-dim";
+
+  // Third line: who they married, and nothing else. A card does not say how
+  // its subject relates to Richard — that would make one person the centre of
+  // everyone else's entry.
+  const caption = person.spouse ? `m. ${person.spouse}` : "";
+
+  return (
+    <g
+      transform={`translate(${node.x},${node.y})`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(person.id);
+      }}
+      className="cursor-pointer"
+      tabIndex={0}
+      role="treeitem"
+      aria-label={dates ? `${person.name}, ${dates}` : person.name}
+      onFocus={(e) => {
+        // Tabbing can land on a card that is off screen; a click cannot.
+        if (e.currentTarget.matches(":focus-visible")) onReveal(person.id);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(person.id);
+        }
+      }}
+    >
+      <rect
+        width={NODE_W}
+        height={NODE_H}
+        rx={10}
+        className={selected ? "fill-paper stroke-brand" : "fill-paper stroke-line"}
+        strokeWidth={selected ? 2.25 : 1.25}
+      />
+      {/* Sex stripe down the left edge; neutral where no source states it. */}
+      <path
+        d={`M0,10 a10,10 0 0 1 10,-10 h0 v${NODE_H} h0 a10,10 0 0 1 -10,-10 z`}
+        className={stripe}
+      />
+
+      <text x={22} y={25} className="fill-ink text-[13px] font-semibold">
+        {cardName(person.name)}
+      </text>
+      {/* The birth surname rides on the dates line rather than sitting in the
+          bottom corner, where a long relationship label ran into it. Spelled
+          out as "born X": the genealogical né/née is shorter, but it asks the
+          reader to know a French abbreviation and to notice an accent that
+          changes with sex. */}
+      {(dates || person.birthName) && (
+        <text x={22} y={42} className="fill-muted-foreground text-[11px]">
+          {dates}
+          {person.birthName && (
+            <tspan className="fill-gold">
+              {dates ? "  ·  born " : "born "}
+              {truncate(person.birthName.split(" ").slice(-1)[0], 14)}
+            </tspan>
+          )}
+        </text>
+      )}
+      {caption && (
+        <text x={22} y={57} className="fill-muted-foreground text-[10px] uppercase tracking-wide">
+          {truncate(caption, 28)}
+        </text>
+      )}
+
+    </g>
+  );
+}
+
+/**
+ * A name that fits the card. Long ones lose their middle names to initials, not
+ * their ending, where a "III" cut to "I…" would name someone else. The full name
+ * is in the panel and the label.
+ */
+function cardName(name: string) {
+  if (name.length <= 25) return name;
+  const parts = name.split(" ");
+  const short = parts.map((w, i) =>
+    i > 0 && i < parts.length - 2 && /^[A-Z][a-z]+$/.test(w) ? `${w[0]}.` : w,
+  );
+  return truncate(short.join(" "), 25);
+}
+
+function truncate(s: string, n: number) {
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+}

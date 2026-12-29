@@ -7,10 +7,14 @@ import path from 'node:path';
 // the other form library, and text inputs go through the shared Input so each one gets
 // the label and error wiring (raw <textarea>/<select> are caught too, and each
 // <form> needs its own useZodForm call). The upload file picker is the one raw input: it
-// is a file control, not a text field, and has no validation of its own.
+// is a file control, not a text field, and has no validation of its own. The family
+// tree's depth slider is the other exception: it is a view control, not a form field.
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'src');
-const UPLOAD_FORM = 'src/app/(dashboard)/dashboard/photos/upload/upload-form.tsx';
+const ALLOWED_RAW_INPUT: Record<string, RegExp> = {
+  'src/app/(dashboard)/dashboard/photos/upload/upload-form.tsx': /type="file"/,
+  'src/components/family-tree/FamilyTree.tsx': /type="range"/,
+};
 
 function walk(dir: string, accept: (name: string) => boolean): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -48,14 +52,15 @@ describe('forms guard (QUAL-05)', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('no raw <input>, <textarea> or <select> outside components/ui except the upload file picker', () => {
+  it('no raw <input>, <textarea> or <select> outside components/ui except the upload file picker and tree depth slider', () => {
     const offenders = tsxFiles
       .filter((f) => !f.file.startsWith('src/components/ui/') && RAW_CONTROL.test(f.text))
       .filter((f) => {
-        if (f.file !== UPLOAD_FORM) return true;
+        const allowed = ALLOWED_RAW_INPUT[f.file];
+        if (!allowed) return true;
         if (/<(textarea|select)[\s>]/.test(f.text)) return true;
         const inputs = f.text.match(/<input[\s\S]*?\/>/g) ?? [];
-        return inputs.length === 0 || inputs.some((tag) => !/type="file"/.test(tag));
+        return inputs.length === 0 || inputs.some((tag) => !allowed.test(tag));
       })
       .map((f) => f.file);
     expect(offenders).toEqual([]);
