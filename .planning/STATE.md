@@ -2,50 +2,42 @@
 gsd_state_version: 1.0
 milestone: v7.0
 milestone_name: Security & Dependency Hardening
-status: milestone_complete
-last_updated: 2026-12-21T06:27:59.275Z
-last_activity: 2026-12-20
+status: Awaiting next milestone
+last_updated: "2026-12-29T19:46:30.227Z"
+last_activity: 2026-12-29 — Milestone v7.0 completed and archived
 progress:
   total_phases: 10
   completed_phases: 10
   total_plans: 133
   completed_plans: 133
   percent: 100
-stopped_at: Milestone complete (Phase 50 was final phase)
 ---
 
 # State
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-12-06)
+See: `.planning/PROJECT.md` (updated 2026-12-29)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Milestone complete
+**Current focus:** Dependency batch, then planning the next milestone
 
 ## Current Position
 
-Phase: 50
-Plan: Not started
-Status: Milestone complete
-Last activity: 2026-12-21
+Phase: Milestone v7.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-29 — Milestone v7.0 completed and archived
 
 ## What's Done
 
 - v5.0 shipped 2026-06-03 (tag `v5.0`) — 24/24 REQs, phases 32-36 complete
-- v6.0 milestone scoped: requirements defined (FEAT-01..04, COLL-01..03, PHOTOS-01..03, VIS-01..02)
-- v6.0 roadmap written: phases 37-40, 100% coverage
-- v7.0 Security & Dependency Hardening: phases 41-49 complete (Phase 49 merged in PR #43 as 4bcddbc; human UAT approved by the owner 2026-12-20); 61/61 requirements Complete
+- v6.0 Photo Management Overhaul shipped 2026-06-27: 12/12 REQs, phases 37-40
+- v7.0 Security & Dependency Hardening shipped 2026-12-29 (tag `v7.0`): 61/61 REQs, phases 41-50, PRs #27-#39 and #41-#46
 
 ## What's Next
 
-Plan and execute Phase 50 (tech debt from `.planning/v7.0-MILESTONE-AUDIT.md`, status tech_debt, 61/61 requirements), then complete-milestone (archive and tag). Earlier Phase 46 branch notes are history: that phase shipped as part of v7.0.
-
-- Phase 41 Auth & Access Lockdown: complete 2026-12-08 (PR #27)
-- Phase 42 Security deps & package hygiene: complete 2026-12-10 (PR A #28, PR B #29; verification passed, HUMAN-UAT 2/2). Follow-ups 07443bf (oauth-proxy errorURL re-check) and 5ad681f (review fixes) are in main (reachable from the main ref, checked 2026-12-20).
-- Dependabot on main: happy-dom (high) and vitest (moderate) are resolved by Phase 46 (happy-dom 21.0.4, vitest and @vitest/mocker 5.1.2 on the phase branch; `bun audit` no longer lists them). The alerts close when the Phase 46 PR merges to main
-
-v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45 Account/email -> 46 Remaining deps -> 47 Data integrity -> 48 Tests/CI/automation -> 49 A11y/alt text/monitoring/docs
+Dependency batch from the owner-edited `package.json` (branch `chore/deps-next-batch`), then `/gsd-new-milestone`.
 
 ## Accumulated Context
 
@@ -67,14 +59,17 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 | tech-debt | 43 IN-03: `Photo_uploadedById_idx` is redundant with the new `(uploadedById, createdAt)` composite index | RESOLVED 2026-12-14 in 47-15: M2 dropped it in production |
 | a11y | Keyboard reorder never saves: `src/components/ui/sortable.tsx` `onDragEnd` returns when `event.activatorEvent.defaultPrevented`, and dnd-kit's KeyboardSensor always preventDefaults the start key, so keyboard drops are discarded (pointer drags work). Pre-existing since 0491e6e; found in 47-19 UAT | RESOLVED in 39b3ee2 (owner go to fix in Phase 47); regression test added; keyboard re-check on the preview PASS (47-19 summary) |
 | perf | 43 IN-09: the browser decodes the full-resolution photo before resizing (canvas memory on large phone photos); UAT passed on a real iPhone | revisit if devices fail |
-| ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | optional orphan sweep later |
+| ops | 43 UPL-05 accepted limit: R2 objects left behind when best-effort cleanup fails are logged by key but never reconciled | RESOLVED in Phase 50 (a2b63a3): the daily cron retries and sweeps R2 orphans |
 | security | Enforce the CSP after a clean Report-Only period (Phase 44 shipped Report-Only) | backlog |
 | security | Switch prepare-image.ts to the heic-to/csp entry before CSP enforcement (HEIC conversion needs eval today) | with CSP enforcement |
 | ops | Browser copies of thumbnails cached under the pre-44 one-year immutable header expire on their own | accepted (D-12) |
+| ops | Cron purge health is not monitored: a missing or wrong `CRON_SECRET` returns 401 with no alert (DATA-06) | backlog |
+| security | Invite revocation (49 IN-B06) | backlog |
+| security | Owner: rotate the Aikido API key | owner |
 | seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | RESOLVED 2026-12-14 in 47-02 (16cae35, 6da0744): www via `src/lib/site.ts` SITE_URL (D-01); production check in 47-21 |
-| bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | quick task + one-off cleanup SQL (owner runs) |
-| bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | quick task |
-| bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | quick task (pre-existing) |
+| bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | RESOLVED in Phase 50 (f9e450a, 0441ce0) |
+| bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | RESOLVED in Phase 50 (71e1b3b, 300a69b) |
+| bug | 44 WR-05: clearing an album description is a silent no-op (form sends nothing) | RESOLVED (confirmed in code by the v7.0 milestone audit, 2026-12-20) |
 | deps | Remove the `mysql2` 3.27.0 override when prisma moves off 7.10.1 (GHSA-f763-mv98-7rv9; owner-approved exception to 48 D-09, 2026-12-29) | when Prisma ships a stable release with mysql2 > 3.24.6 |
 | deps | Re-check eslint 10.17.0 when eslint-plugin-react, eslint-plugin-import and eslint-plugin-jsx-a11y (via eslint-config-next) declare eslint ^10 peer support; blocked 2026-12-14 by eslint-plugin-react@7.37.5 `eslint ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7 \|\| ^8 \|\| ^9.7`, eslint-plugin-import@2.32.0 `eslint ^2 \|\| ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7.2.0 \|\| ^8 \|\| ^9`, eslint-plugin-jsx-a11y@6.10.2 `eslint ^3 \|\| ^4 \|\| ^5 \|\| ^6 \|\| ^7 \|\| ^8 \|\| ^9` (46-07; eslint stays 9.39.4) | re-checked 2026-12-18: still blocked (eslint-plugin-react 7.37.5 `^9.7`, eslint-plugin-import 2.32.0 `^9`, eslint-plugin-jsx-a11y 6.10.2 `^9` unchanged; latest eslint-config-next 16.5.3 and typescript-eslint 8.76.0 do admit eslint 10); next milestone |
 | deps | Re-check typescript 7.0.2 when eslint-config-next and typescript-eslint peer ranges allow >=7; blocked 2026-12-14 by eslint-config-next 16.5.1 `typescript >=4.8.4 <6.1.0` and typescript-eslint 8.75.0 `typescript >=4.8.4 <6.1.0` (installed 8.74.0 same range; canary 16.6.0-canary.18 / 8.75.1-alpha.19 unchanged) (46-07; typescript stays ^6.0.3) | re-checked 2026-12-18: still blocked (eslint-config-next 16.5.3 and typescript-eslint 8.76.0 peer `typescript >=4.8.4 <6.1.0`); next milestone |
@@ -183,4 +178,4 @@ v7.0 order: 41 Auth -> 42 Security deps -> 43 Uploads -> 44 HTTP hardening -> 45
 
 ## Operator Next Steps
 
-- Review roadmap, then /gsd:plan-phase 41
+- Start the next milestone with /gsd-new-milestone

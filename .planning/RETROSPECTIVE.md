@@ -41,6 +41,35 @@
 
 ---
 
+## Milestone: v7.0 — Security & Dependency Hardening
+
+**Shipped:** 2026-12-29
+**Phases:** 10 (41-50) | **Plans:** 133
+
+### What Was Built
+- **Access locked down:** invite-only signup enforced on the server, Better Auth admin endpoints blocked, Memorial and Featured owner-only, and bans or role changes end sessions at once.
+- **Uploads that work from a phone:** HEIC conversion and resize in the browser, file-type and size validation, rate limits, and atomic upload and delete.
+- **Safer responses:** security headers with a Report-Only CSP, private caching for unpublished photos, published-only public queries, and environment checks at startup.
+- **Account lifecycle:** email verification, password reset and emailed invites through Resend; owner promotion requires a verified email.
+- **Data integrity:** foreign keys and enums, a 30-day Trash with daily purge and R2 orphan sweep, and album locking verified on real Postgres.
+- **Quality gates:** lint, typecheck, tests, build and `bun audit` required on main, plus a daily production hydration check and reviewed AI alt text.
+
+### What Worked
+- Shipping phase by phase through 19 PRs, so production was never far behind main (the v5.0 lesson).
+- Running the old lock order as a control in the Phase 50 deadlock test: the old order deadlocked and the new one did not, which proved the fix.
+- Making policies executable. The overrides test caught the `mysql2` change and forced an explicit owner decision.
+
+### What Was Inefficient
+- The daily audit failed on main from 2026-12-22 to 2026-12-29 before anyone acted on it, while the required check would have blocked every merge.
+- STATE.md kept listing fixed bugs as open, and v6.0 stayed "In Progress" in the roadmap until this close.
+
+### Key Lessons
+1. Check scheduled workflow results on main before starting work, not only PR checks.
+2. Run `bun audit` against a scratch lockfile before recommending an upgrade. Prisma 8.0.1 cleared one advisory and added 21.
+3. Give every temporary pin a test that fails when it is no longer needed.
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -49,6 +78,7 @@
 |-----------|----------|--------|------------|
 | v4.0 | — | 3 (29-31) | Cloud re-platform; GSD milestone tooling |
 | v5.0 | 1 | 5 (32-36) | Per-phase code-review→fix gate; live-prod verification gap surfaced |
+| v7.0 | — | 10 (41-50) | One PR or more per phase; required CI, build and audit checks |
 
 ### Cumulative Quality
 
@@ -56,6 +86,7 @@
 |-----------|-------|-------|-------------------|
 | v4.0 | 245 | green | aged-pinned only |
 | v5.0 | 233 | 1036 pages, exit 0 | 0 new packages |
+| v7.0 | 2343 | green | see v7.0-ROADMAP.md |
 
 *(v5.0 test count is lower than v4.0 because pruning Blog/Family removed their test suites.)*
 

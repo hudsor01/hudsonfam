@@ -35,23 +35,21 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 
 ## Current State
 
-**Shipped:** **v6.0 Photo Management Overhaul — closed 2026-06-27.** Owner-curated photos: a 3×3 featured homepage grid driven by a `featured` surface collection (dashboard manager with live preview + drag + capped add-from-library), collections as the single organizing unit (a photo lives in ≤1 collection; everything else is "All Photos"), public /photos = collection cards + All Photos, no rendered filenames, and no publish step (every upload is public). 12/12 REQs across 4 phases (37–40). Shipped to production + gated live-DB setup (featured + 3 starter collections seeded, "Moving to Dallas" removed keeping its photos, all photos visible); verified live. _(Prior: v5.0 Site Consolidation — closed 2026-06-03, tag `v5.0`.)_
+**Shipped:** **v7.0 Security & Dependency Hardening, closed 2026-12-29 (tag `v7.0`).** 61/61 requirements across 10 phases (41-50), live in production. _(Prior: v6.0 Photo Management Overhaul, closed 2026-06-27.)_
 
-**Current milestone:** v7.0 Security & Dependency Hardening (started 2026-12-06) — see below. Progress: Phase 41 (auth lockdown) complete 2026-12-08; Phase 42 (security deps + bun-only hygiene: next 16.5.0, sharp 0.35.6, better-auth 1.7.29, zod 4.6.7, prisma 7.10.1, postcss 8.5.34, vulnerable overrides removed, image optimizer off) complete 2026-12-10; Phase 43 (upload pipeline) complete; Phase 44 (HTTP hardening & exposure: security headers + Report-Only CSP, bounded/private photo caching, published-only public queries, robots/sitemap/noindex, per-page role checks, zod-validated actions + upload fields, server-only guards, boot env validation, DB rate limiting, stored Google tokens stripped) complete 2026-12-12 — SEC-02/03/04/06/07, AUTHZ-07/08 validated. Phases 45-48 complete (account lifecycle and email, remaining dependency targets, data integrity with soft-delete Trash and a 30-day purge cron, tests/CI/automation with a bun audit gate). Phase 49 (accessibility, alt text, monitoring, docs) in progress: keyboard-visible photo actions, reviewed alt text (alt-text worker plus dashboard review queue), hydration monitor, dead-code removal, docs sync.
+**Current milestone:** none. Next up is a dependency batch from the owner-edited `package.json` (branch `chore/deps-next-batch`); start the next milestone with `/gsd-new-milestone`.
 **Re-platform context:** K3s homelab offline indefinitely (flood; equipment in storage). Data is safe but disconnected — recoverable later via FUTURE-01.
 
-## Last Milestone: v6.0 Photo Management Overhaul (shipped 2026-06-27)
+## Last Milestone: v7.0 Security & Dependency Hardening (shipped 2026-12-29)
 
-**Goal:** Give the owner real control over the photo experience — a curated homepage grid, collection-based organization, and a friction-free dashboard — without re-uploading anything.
+- **Access locked down:** invite-only signup enforced on the server, Better Auth admin endpoints blocked, Memorial and Featured owner-only, and bans or role changes end sessions at once.
+- **Uploads that work from a phone:** HEIC conversion and resize in the browser, file-type and size validation, rate limits, and atomic upload and delete.
+- **Safer responses:** security headers with a Report-Only CSP, private caching for unpublished photos, published-only public queries, and environment checks at startup.
+- **Account lifecycle:** email verification, password reset and emailed invites through Resend; owner promotion requires a verified email.
+- **Data integrity:** foreign keys and enums, a 30-day Trash with daily purge and R2 orphan sweep, and album locking verified on real Postgres.
+- **Quality gates:** lint, typecheck, tests, build and `bun audit` required on main, plus a daily production hydration check and reviewed AI alt text.
 
-**Target features:**
-- **Featured homepage grid** — a 3×3 (up to 9) curated set, managed in the dashboard with a live preview + add-from-library + drag-to-arrange (a "surface" collection drives it, mirroring how `memorial` works). Fewer than 9 → fewer tiles, no empty slots.
-- **Collections as the organizing unit** — a photo belongs to at most one collection; adding it to one removes it from All Photos / any other. Per-collection manage page (add from library, reorder). Delete the "Moving to Dallas" collection (keep its photos); seed three empty starter collections ("Extending 1407 Judy Driveway", "Richard Jr's 38th Birthday Dinner", "Dad's Trips to Japan").
-- **Public /photos = collections (cards) on top, then All Photos** (= photos in no collection). Homepage shows the featured grid only.
-- **No publish step** — every uploaded photo is public (in All Photos or its collection); the homepage is controlled solely by the featured grid. Existing photos all set visible; new uploads default visible; the publish toggle UI is removed.
-- **No filenames rendered publicly** anywhere (photos page, lightbox, homepage).
-
-**Reuse:** `Collection`/`CollectionPhoto` (surface vs album `kind`), `SortablePhotoGrid` + `PhotoLibraryPicker` (dashboard memorial/media pattern), `AlbumPhotoGrid` + `Lightbox`. Migrations are deliberate, owner-confirmed steps (not auto-applied on deploy).
+Details: `.planning/milestones/v7.0-ROADMAP.md`.
 
 ### Validated (all milestones)
 - v1.0: Core site, auth, CRUD, homelab dashboard, K8s deployment, memorial
@@ -66,22 +64,9 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 - **v4.0 (2026-06-02):** Cloud re-platform (Vercel + Neon + Cloudflare R2; Redis dropped) · job-search + homelab admin deleted · recipes UX layer · global theme (light-only since v5.0) · 21/21 REQs, audit PASSED.
 - **v5.0 (2026-06-03):** Blog + Family Updates pruned end-to-end (routes, MDX, `BlogPost`/`FamilyUpdate` models + migration, dashboard CRUD, redirects, prune-guard test) · recipes-first homepage · R2 photo pipeline fixed (album-less auth-gate D-01 data fix + `R2_ENDPOINT` normalization) · navbar/footer rebuilt to surviving IA (Home, Recipes, Photos, Events, In Memory at the time; Events was removed later) with active-route + a11y · quality gate (lint 0, 233 tests, build 1036 pages). 24/24 REQs (PRUNE/HOME/PHOTO/NAV/FOOT/DASH/QUAL). Shipped + verified live.
 - **v6.0 (2026-06-27):** Photo Management Overhaul — `featured` surface collection drives a 3×3 homepage grid curated from a dashboard manager (live preview + drag + max-9 add-from-library); collections are the single organizing unit (album-exclusive membership, "All Photos" = uncollected); public /photos = collection cards + All Photos; no rendered filenames; no publish step (all uploads public). 3 starter collections seeded, "Moving to Dallas" removed (photos kept). 12/12 REQs (FEAT/COLL/PHOTOS/VIS) across phases 37–40. Shipped + verified live. _(Note: the Events feature and the theme switcher were also removed in standalone work between v5.0 and v6.0; nav is now Home · Recipes · Photos · In Memory, light-only.)_
+- **v7.0 (2026-12-29):** Security & Dependency Hardening: invite-only signup and role lockdown, upload pipeline, HTTP hardening, account email lifecycle, data integrity with Trash, required CI and audit gates, accessibility and AI alt text. 61/61 REQs (AUTHZ/SEC/DEPS/UPL/ACCT/DATA/QUAL) across phases 41-50. Shipped + verified live.
 
-## Current Milestone: v7.0 Security & Dependency Hardening
-
-**Goal:** Close every issue found by the 2026-12-06 codebase audit (`.planning/v7.0-AUDIT.md` — 47 canonical issues: 1 critical, 6 high) and land every dependency version in the owner-edited `package.json` target manifest, without regressing the live site.
-
-**Target features:**
-- **Auth & access lockdown** — server-side invite-gated signup (atomic token consume, invite role/email applied), Better Auth admin-plugin endpoints locked to owner, owner-only surface collections (memorial/featured) incl. upload path + FEATURED_MAX, role/ban validation with session revocation, placeholder SVG XSS removed.
-- **Security dependency upgrades** — next 16.5.0, sharp 0.35.6, better-auth 1.7.29, zod 4.6.7, postcss 8.5.34; vulnerable `resolutions` pins removed; bun-only package-manager hygiene; working Renovate security automation + CI `bun audit` gate.
-- **Upload pipeline** — browser-side resize/re-encode before upload (fixes Vercel 4.5 MB limit + HEIC), magic-byte sniffing, pixel limits, single decode, per-user rate limit, EXIF `takenAt` actually extracted, atomic upload/delete.
-- **HTTP hardening & exposure** — site-wide security headers + Report-Only CSP, private caching for auth-gated photos, `published` filter on every public query, unused Image Optimizer disabled, raw recipe `_inbox` photos out of `public/`.
-- **Account lifecycle** — email verification + password reset via an email provider; OWNER_EMAIL promotion only on verified email; account linking; branded auth errors.
-- **Remaining dependency targets** — every minor/patch and major in `package.json` (react 19.3, radix-ui 1.8.3, prisma 7.10.1, @tanstack/react-table 9, vitest 5, msw 3, jest-dom 8, happy-dom 21, @types/node 26, eslint 10, TypeScript 7) landed one-per-plan, or explicitly deferred if peer deps still block; unused `motion`/`date-fns`/`@tanstack/zod-form-adapter` removed.
-- **Correctness & data integrity** — sortOrder collisions, dashboard pagination, collection form errors/slugs, FK + enum schema hygiene, surface collections seeded by migration, soft-delete, recovery runbook, canonical host, `'use cache'` on public queries.
-- **Quality, a11y, tests, CI, docs** — behavioral tests for security-critical paths, build + `prisma validate` CI gates, token-only colors, TanStack Form everywhere, accessibility fixes, AI-generated photo alt text (SEED-002), hydration synthetic check (SEED-007), docs drift fixed.
-
-**Constraints:** `package.json` stays as the target manifest (owner directive) — each phase commits `package.json` + `bun.lock` together for the packages it lands; Aikido Safe Chain 48h min-age is never bypassed; bun is the only package manager. Owner decisions locked at scoping: remove unused `motion`/`date-fns`/`@tanstack/zod-form-adapter`; fix uploads with browser-side resize (not presigned R2).
+## Backlog
 
 **Carried forward (FUTURE backlog):**
 - **FUTURE-01:** Restore homelab Postgres → migrate data into Neon once equipment is back online (data safe but disconnected).
@@ -120,6 +105,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 - **(v7.0, Phase 44)** Google OAuth tokens are never stored (account create/update hooks null them); rate limiting is DB-backed via the `rateLimit` table
 - **(v7.0, Phase 44)** Published photos cache `public, max-age=300` (CDN 55 min), never `immutable`; unpublished photos are `private, no-store`
 - **(v7.0, Phase 45)** No `.env.example`. This is a private family project, not open source, so no env template is kept. The env var names are documented in the CLAUDE.md "Environment Variables" section, and values live only in `.env.local` and Vercel. New env vars (e.g. `RESEND_API_KEY`) are added to CLAUDE.md and `src/lib/env.ts`, never to a template file.
+- **(v7.0, close)** Stay on Prisma 7 for now (2026-12-29): Prisma 8 needs a full data-layer rewrite, and 8.0.1 fails `bun audit` through `tar` 7.5.24. Prisma 7 is maintained until 2028-06-22. Until a stable 7.x ships a patched `mysql2`, an owner-approved override pins it to 3.27.0
 
 ## Evolution
 
@@ -137,4 +123,4 @@ This document evolves at phase transitions and milestone boundaries.
 3. Audit Out of Scope — reasons still valid?
 4. Update Context with current state
 
-Last updated: 2026-12-18 — Phase 49 docs sync (QUAL-08); v7.0 phases 41-48 complete, Phase 49 in progress
+Last updated: 2026-12-29 after v7.0 milestone
