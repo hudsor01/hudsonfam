@@ -37,7 +37,7 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 
 **Shipped:** **v7.0 Security & Dependency Hardening, closed 2026-12-29 (tag `v7.0`).** 61/61 requirements across 10 phases (41-50), live in production. _(Prior: v6.0 Photo Management Overhaul, closed 2026-06-27.)_
 
-**Current milestone:** none. Next up is a dependency batch from the owner-edited `package.json` (branch `chore/deps-next-batch`); start the next milestone with `/gsd-new-milestone`.
+**Current milestone:** none. The dependency batch and recipe search by ingredient followed v7.0; start the next milestone with `/gsd-new-milestone`.
 **Re-platform context:** K3s homelab offline indefinitely (flood; equipment in storage). Data is safe but disconnected — recoverable later via FUTURE-01.
 
 ## Last Milestone: v7.0 Security & Dependency Hardening (shipped 2026-12-29)
@@ -72,7 +72,7 @@ Details: `.planning/milestones/v7.0-ROADMAP.md`.
 - **FUTURE-01:** Restore homelab Postgres → migrate data into Neon once equipment is back online (data safe but disconnected).
 - **FUTURE-02:** Re-enable live homelab monitoring (un-park the CLOUD-04 admin dashboard) when the cluster returns. (`src/proxy.ts` deleted in Phase 44; site-wide headers now live in `next.config.ts` `headers()`.)
 - **FUTURE-03:** Remaining recipe back-matter from the physical book — Menu Making prose, the ~100-menu Menus section (pairs with build-your-own-menu), Table Service.
-- **FUTURE-04:** Recipe full-text search across ingredients/steps (search is name-only).
+- **FUTURE-04:** Recipe full-text search across ingredients/steps. Done 2026-12-29.
 
 **Tech debt / deferred (from v5.0 close):**
 - (resolved) the old `tsc --noEmit` errors in test files are gone; `bun run typecheck` is clean and runs as a CI gate.

@@ -314,6 +314,23 @@ export async function getChapterNeighbors(slug: string): Promise<{
   return computeChapterNeighbors(recipes, slug);
 }
 
+/** What the search looks through besides names; downloaded when search opens. */
+export type RecipeSearchText = {
+  slug: string;
+  ingredients: string[];
+  instructions: string[];
+};
+
+/** Ingredients and steps of published recipes only, with no other fields. */
+export async function getRecipeSearchText(): Promise<RecipeSearchText[]> {
+  const recipes = await getPublishedRecipes();
+  return recipes.map(({ slug, frontmatter: { ingredients, instructions } }) => ({
+    slug,
+    ingredients,
+    instructions,
+  }));
+}
+
 /** Categories in book order (first appearance), since recipes are order-sorted. */
 export async function getAllCategories(): Promise<string[]> {
   const recipes = await getPublishedRecipes();

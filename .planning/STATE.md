@@ -20,7 +20,7 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-12-29)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Dependency batch, then planning the next milestone
+**Current focus:** Planning the next milestone
 
 ## Current Position
 
@@ -37,7 +37,7 @@ Last activity: 2026-12-29 — Milestone v7.0 completed and archived
 
 ## What's Next
 
-Dependency batch from the owner-edited `package.json` (branch `chore/deps-next-batch`), then `/gsd-new-milestone`.
+The dependency batch (PR #48), the search fixes (PR #49) and recipe search by ingredient are done. Next: pick the next milestone with `/gsd-new-milestone`.
 
 ## Accumulated Context
 
@@ -52,7 +52,7 @@ Dependency batch from the owner-edited `package.json` (branch `chore/deps-next-b
 | future | FUTURE-01: Restore homelab Postgres → migrate data into Neon | when cluster returns |
 | future | FUTURE-02: Re-enable live homelab monitoring (un-park CLOUD-04 dashboard) | when cluster returns |
 | future | FUTURE-03: Remaining recipe back-matter (Menu Making, Menus section ~100, Table Service) | post-v5.0 |
-| future | FUTURE-04: Recipe full-text search (ingredients/steps) | post-v4.0 |
+| future | FUTURE-04: Recipe full-text search (ingredients/steps) | RESOLVED 2026-12-29: `src/lib/recipe-search.ts`, text served from `/api/recipes/search-text` |
 | ops | Owner: clean up Vercel `R2_ENDPOINT` env var (drop `/hudsonfam-photos` suffix) | optional — code guard already active |
 | ops | Owner: set Vercel project Node.js Version 24.x -> 26.x (engines.node 26.x already overrides it; builds warn) | optional (46-06) |
 | security | 43 WR-04: count failed upload attempts per account so decode cost on `POST /api/photos` is bounded (limits count only stored `Photo` rows; AUTHZ-08 covers Better Auth endpoints only, not this route). Mitigated by the 2400×2400 `limitInputPixels` cap | needs its own requirement |
@@ -65,7 +65,7 @@ Dependency batch from the owner-edited `package.json` (branch `chore/deps-next-b
 | ops | Browser copies of thumbnails cached under the pre-44 one-year immutable header expire on their own | accepted (D-12) |
 | ops | Cron purge health is not monitored: a missing or wrong `CRON_SECRET` returns 401 with no alert (DATA-06) | backlog |
 | security | Invite revocation (49 IN-B06) | backlog |
-| security | Owner: rotate the Aikido API key | owner |
+| security | Owner: rotate the Aikido API key | RESOLVED 2026-12-29: old token revoked and removed from local settings; the plugin now signs in through the browser |
 | seo | 44 WR-01: sitemap/robots/metadataBase/memorial canonical use the apex host, which 308s to www | RESOLVED 2026-12-14 in 47-02 (16cae35, 6da0744): www via `src/lib/site.ts` SITE_URL (D-01); production check in 47-21 |
 | bug | 44 WR-02: public album card can show a cover photo no longer in that album (cover not cleared on remove/move) | RESOLVED in Phase 50 (f9e450a, 0441ce0) |
 | bug | 44 WR-04: my-menu drops all recipe details if the slug list has >500 entries or one bad slug | RESOLVED in Phase 50 (71e1b3b, 300a69b) |
