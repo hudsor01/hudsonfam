@@ -53,7 +53,7 @@ export default function AlbumPhotoGrid({ photos, from = 0, className }: AlbumPho
               alt={photo.alt ?? GENERIC_ALT}
               width={400}
               height={300}
-              className="w-full h-full object-cover group-hover:scale-105 group-hover:rotate-y-1 hover:brightness-110 hover:saturate-110 transition-all duration-500"
+              className="w-full h-full photo-crop group-hover:scale-105 group-hover:rotate-y-1 hover:brightness-110 hover:saturate-110 transition-all duration-500"
               loading="lazy"
               unoptimized
             />

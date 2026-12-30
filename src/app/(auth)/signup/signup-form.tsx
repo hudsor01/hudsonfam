@@ -179,6 +179,7 @@ export function SignupForm({
                 <Label htmlFor="signup-name">Name</Label>
                 <Input
                   id="signup-name"
+                  className="h-11"
                   ref={nameRef}
                   type="text"
                   name="name"
@@ -203,7 +204,7 @@ export function SignupForm({
             autoComplete="email"
             value={email}
             readOnly
-            className="bg-muted"
+            className="h-11 bg-muted"
           />
         </div>
         <form.Field name="password">
@@ -218,6 +219,7 @@ export function SignupForm({
                 <Label htmlFor="signup-password">Password</Label>
                 <Input
                   id="signup-password"
+                  className="h-11"
                   ref={passwordRef}
                   type="password"
                   name="password"

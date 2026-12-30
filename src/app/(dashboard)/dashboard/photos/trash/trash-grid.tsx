@@ -249,7 +249,7 @@ function TrashCard({ item, onRemoved, onRefresh }: TrashCardProps) {
           alt={item.alt}
           width={400}
           height={400}
-          className="h-full w-full object-cover"
+          className="h-full w-full photo-crop"
           loading="lazy"
           unoptimized
         />

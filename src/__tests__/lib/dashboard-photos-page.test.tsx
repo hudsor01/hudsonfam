@@ -93,6 +93,11 @@ function setup(total: number, pageRows = Math.min(total, 48)) {
   prismaMock.collection.findMany.mockResolvedValue([]);
 }
 
+vi.mock('@/app/(dashboard)/dashboard/photos/my-photos', async (original) => ({
+  ...(await original<object>()),
+  MyWaitingPhotos: () => null,
+}));
+
 async function renderPage(page?: string | string[], alt?: string | string[]) {
   const searchParams = Promise.resolve({
     ...(page === undefined ? {} : { page }),
@@ -120,13 +125,13 @@ describe('dashboard Photos page pagination (DATA-02)', () => {
     expect(prismaMock.photo.findMany).toHaveBeenCalledTimes(1);
     expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { deletedAt: null },
+        where: { published: true, deletedAt: null },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: 48,
         take: 48,
       }),
     );
-    expect(prismaMock.photo.count).toHaveBeenCalledWith({ where: { deletedAt: null } });
+    expect(prismaMock.photo.count).toHaveBeenCalledWith({ where: { published: true, deletedAt: null } });
   });
 
   it('never uses the old 60-photo cap', async () => {
@@ -205,8 +210,8 @@ describe('dashboard Photos page Trash entry point (DATA-06, D-08)', () => {
     calls.length = 0;
   });
 
-  it.each([['owner', 2], ['admin', 0], ['member', 0]] as const)(
-    'lets only the owner write photo details: %s sees %i buttons',
+  it.each([['owner', 2], ['admin', 0]] as const)(
+    'lets only the owner write details of what is on the site: %s sees %i buttons',
     async (role, buttons) => {
       setupRole(role, 2, 0);
       await renderPage();
@@ -233,8 +238,8 @@ describe('dashboard Photos page Trash entry point (DATA-06, D-08)', () => {
     expect(trash.compareDocumentPosition(upload) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it.each(['admin', 'member'] as const)('shows %s no Trash link and never counts the Trash', async (role) => {
-    setupRole(role, 5, 3);
+  it('shows an admin no Trash link and never counts the Trash', async () => {
+    setupRole('admin', 5, 3);
     await renderPage();
     expect(screen.queryByRole('link', { name: /^Trash/ })).toBeNull();
     expect(document.querySelector('a[href="/dashboard/photos/trash"]')).toBeNull();
@@ -406,7 +411,7 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
   it('filters the list and total by altFilterWhere for an owner, unscoped', async () => {
     setupAlt('owner', [row('a')]);
     await renderPage(undefined, 'review');
-    const where = { deletedAt: null, altReviewedAt: null, altText: { not: null } };
+    const where = { published: true, deletedAt: null, altReviewedAt: null, altText: { not: null } };
     expect(prismaMock.photo.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
     expect(prismaMock.photo.count).toHaveBeenCalledWith({ where });
   });
@@ -420,41 +425,11 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
     expect(screen.queryByRole('button', { name: 'Review one by one' })).toBeNull();
   });
 
-  it('scopes filtered views and counts to the member own uploads', async () => {
-    setupAlt('member', [row('a', { uploadedById: 'member-1' })]);
-    await renderPage(undefined, 'queued');
-    const where = {
-      deletedAt: null,
-      uploadedById: 'member-1',
-      altReviewedAt: null,
-      altText: null,
-      altRequestedAt: { not: null },
-    };
-    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
-    expect(prismaMock.photo.count).toHaveBeenCalledWith({ where });
-    for (const f of [
-      { altReviewedAt: null, altText: { not: null } },
-      { altReviewedAt: null, altText: null, altRequestedAt: null },
-    ]) {
-      expect(prismaMock.photo.count).toHaveBeenCalledWith({
-        where: { deletedAt: null, uploadedById: 'member-1', ...f },
-      });
-    }
-  });
-
-  it('does not scope the all view for a member', async () => {
-    setupAlt('member', [row('a')]);
-    await renderPage();
-    expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { deletedAt: null } }),
-    );
-  });
-
   it('treats an invalid ?alt as all', async () => {
     setupAlt('owner', [row('a')]);
     await renderPage(undefined, 'x');
     expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { deletedAt: null } }),
+      expect.objectContaining({ where: { published: true, deletedAt: null } }),
     );
     expect(screen.getByRole('link', { name: 'All photos' })).toHaveAttribute('aria-current', 'page');
   });
@@ -487,24 +462,6 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
       const trash = screen.getByRole('link', { name: /^Trash/ });
       expect(trash.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-  });
-
-  it('hides Queue missing from members', async () => {
-    setupAlt('member', [row('a', { uploadedById: 'member-1' })]);
-    await renderPage();
-    expect(screen.queryByTestId('queue-missing')).toBeNull();
-  });
-
-  it('renders the review badge only on photos the actor can edit', async () => {
-    setupAlt('member', [
-      row('mine', { uploadedById: 'member-1', title: 'Mine' }),
-      row('theirs', { uploadedById: 'someone-else', title: null }),
-    ]);
-    await renderPage();
-    const badges = screen.getAllByTestId('alt-review');
-    expect(badges).toHaveLength(1);
-    expect(badges[0]).toHaveAttribute('data-photo-id', 'mine');
-    expect(badges[0]).toHaveAttribute('data-photo-name', 'Mine');
   });
 
   it('lets an admin review any photo, naming untitled ones by alt text or position (IN-B05)', async () => {

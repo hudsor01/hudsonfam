@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { TEXT_LIMITS } from "@/lib/schemas";
+import { cn } from "@/lib/utils";
 import { UPLOAD_BURST_WINDOW_MS, UPLOAD_COPY } from "@/lib/upload-constants";
 import {
   PrepareError,
@@ -84,7 +85,14 @@ function photoTitle(name: string): string {
   return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
-export function UploadForm({ collections }: { collections: Collection[] }) {
+interface UploadFormProps {
+  /** The collections the owner can put the photos straight into. */
+  collections?: Collection[];
+  /** The photos wait for the owner's approval. */
+  waits?: boolean;
+}
+
+export function UploadForm({ collections = [], waits = false }: UploadFormProps) {
   const [selectedCollection, setSelectedCollection] = useState("");
   const [picked, setPicked] = useState<Picked[]>([]);
   const [states, setStates] = useState<Record<string, EntryState>>({});
@@ -233,7 +241,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
         if (selectedCollection && selectedCollection !== "__none__") {
           body.append("collectionId", selectedCollection);
         }
-        body.append("published", "true");
+        if (!waits) body.append("published", "true");
         body.append("title", photoTitle(entry.file.name));
         if (prepared.takenAt) body.append("takenAt", prepared.takenAt);
       } catch (err) {
@@ -293,7 +301,8 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
     });
     setBusy(false);
 
-    if (uploadedCount > 0) {
+    // A relative reads it on the page; on a phone this would cover their next button.
+    if (uploadedCount > 0 && !waits) {
       toast.success(`${uploadedCount} photo${plural(uploadedCount)} uploaded`);
     }
     if (failedCount > 0) {
@@ -312,11 +321,11 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
 
   const buttonLabel = busy
     ? anyUploading
-      ? "Uploading..."
+      ? waits ? "Sending..." : "Uploading..."
       : "Preparing..."
     : pending.length > 0
-      ? `Upload ${pending.length} Photo${plural(pending.length)}`
-      : "Upload Photos";
+      ? `${waits ? "Send" : "Upload"} ${pending.length} ${waits ? "photo" : "Photo"}${plural(pending.length)}`
+      : waits ? "Send photos" : "Upload Photos";
 
   const dailyFailed = failed.filter((p) => stateOf(p.id).reason === "daily_limit");
   const collapseDaily = dailyFailed.length > 1;
@@ -325,33 +334,35 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
   return (
     <div className="max-w-2xl space-y-5">
       {/* Collection selector */}
-      <div className="space-y-1.5">
-        <Label htmlFor="upload-collection" className="block text-sm font-medium text-muted-foreground">
-          Collection (optional)
-        </Label>
-        <Select
-          value={selectedCollection}
-          onValueChange={setSelectedCollection}
-          disabled={busy}
-        >
-          <SelectTrigger id="upload-collection">
-            <SelectValue placeholder="— None —" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__none__">— None —</SelectItem>
-            {collections.map((collection) => (
-              <SelectItem key={collection.id} value={collection.id}>
-                {collection.title}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {!waits && (
+        <div className="space-y-1.5">
+          <Label htmlFor="upload-collection" className="block text-sm font-medium text-muted-foreground">
+            Collection (optional)
+          </Label>
+          <Select
+            value={selectedCollection}
+            onValueChange={setSelectedCollection}
+            disabled={busy}
+          >
+            <SelectTrigger id="upload-collection">
+              <SelectValue placeholder="— None —" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none__">— None —</SelectItem>
+              {collections.map((collection) => (
+                <SelectItem key={collection.id} value={collection.id}>
+                  {collection.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {/* File input */}
       <div className="space-y-1.5">
         <Label htmlFor="upload-files" className="block text-sm font-medium text-muted-foreground">
-          Select Photos
+          {waits ? "Your photos" : "Select Photos"}
         </Label>
         <input
           id="upload-files"
@@ -361,7 +372,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
           disabled={busy}
           accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
           onChange={handleFileChange}
-          className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer"
+          className="block w-full text-sm text-muted-foreground file:mr-4 file:min-h-11 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer"
         />
         {previewEntries.length > 0 ? (
           <p className="text-xs text-muted-foreground">
@@ -369,7 +380,9 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            JPEG, PNG, WebP, GIF or iPhone HEIC. Large photos are resized automatically.
+            {waits
+              ? "You can choose several at once."
+              : "JPEG, PNG, WebP, GIF or iPhone HEIC. Large photos are resized automatically."}
           </p>
         )}
       </div>
@@ -398,7 +411,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
                     alt={entry.file.name}
                     width={400}
                     height={300}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full photo-crop"
                     unoptimized
                     onError={() => handlePreviewError(entry.id, url)}
                   />
@@ -442,6 +455,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
         <Button
           onClick={() => runBatch(pending)}
           disabled={pending.length === 0 || busy}
+          className={cn(waits && "h-12 px-6 text-base")}
         >
           {buttonLabel}
         </Button>
@@ -450,6 +464,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
             variant="outline"
             onClick={() => runBatch(failed)}
             disabled={busy}
+            className={cn(waits && "h-12")}
           >
             {failed.length > 1 ? `Retry failed (${failed.length})` : "Retry failed"}
           </Button>
@@ -480,9 +495,11 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
           {doneEntries.length > 0 && (
             <div
               role="status"
-              className="bg-success/10 border border-success/25 text-success rounded-lg px-4 py-4 text-sm"
+              className="bg-success/10 border border-success/25 text-foreground rounded-lg px-4 py-4 text-sm"
             >
-              {doneEntries.length} photo{plural(doneEntries.length)} uploaded successfully.
+              {waits
+                ? `${doneEntries.length} photo${plural(doneEntries.length)} sent. ${doneEntries.length === 1 ? "It appears" : "They appear"} on the site once Richard has looked at ${doneEntries.length === 1 ? "it" : "them"}.`
+                : `${doneEntries.length} photo${plural(doneEntries.length)} uploaded successfully.`}
             </div>
           )}
           {failed.length > 0 && (
@@ -525,7 +542,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
                       alt=""
                       width={400}
                       height={300}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full photo-crop"
                       unoptimized
                     />
                   </div>
@@ -534,12 +551,20 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
             </div>
           )}
 
-          <Link
-            href="/dashboard/photos"
-            className="inline-block text-sm text-primary hover:text-primary/80 transition-colors"
-          >
-            View all photos
-          </Link>
+          {waits ? (
+            doneEntries.length > 0 && (
+              <Button asChild className="h-12 px-6 text-base">
+                <Link href="/dashboard/photos">Next: say who is in {doneEntries.length === 1 ? "it" : "them"}</Link>
+              </Button>
+            )
+          ) : (
+            <Link
+              href="/dashboard/photos"
+              className="inline-block text-sm text-primary hover:text-primary/80 transition-colors"
+            >
+              View all photos
+            </Link>
+          )}
         </div>
       )}
     </div>

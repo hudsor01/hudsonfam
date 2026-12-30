@@ -34,10 +34,6 @@ const session = (id: string, role: string) => ({
 });
 const owner = session('owner-1', 'owner');
 const admin = session('admin-1', 'admin');
-const member = session('member-1', 'member');
-
-const live = (uploadedById: string) => ({ uploadedById, deletedAt: null });
-const trashed = (uploadedById: string) => ({ uploadedById, deletedAt: new Date('2026-12-01T00:00:00Z') });
 
 const input = { photoId: 'p1', altText: '  a dog on a porch ' };
 
@@ -45,6 +41,18 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockRequireRole.mockResolvedValue(owner);
   prismaMock.photo.updateMany.mockResolvedValue({ count: 1 });
+});
+
+// The text is public at once, so what a member sends waits instead (INVITE-01).
+it.each([
+  ['reviewAltText', () => reviewAltText(input)],
+  ['retryAltText', () => retryAltText('p1')],
+  ['queueMissingAltText', () => queueMissingAltText()],
+])('%s is for the owner and admins', async (_n, act) => {
+  mockRequireRole.mockRejectedValue(new Error('NEXT_REDIRECT'));
+  await expect(act()).rejects.toThrow('NEXT_REDIRECT');
+  expect(mockRequireRole).toHaveBeenCalledWith(['owner', 'admin']);
+  expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
 });
 
 describe('reviewAltText', () => {
@@ -56,36 +64,19 @@ describe('reviewAltText', () => {
     expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
   });
 
-  it('denies a member who did not upload the photo', async () => {
-    mockRequireRole.mockResolvedValue(member);
-    prismaMock.photo.findUnique.mockResolvedValue(live('someone-else'));
-    expect(await reviewAltText(input)).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('returns NOT_FOUND for a trashed or missing photo', async () => {
-    mockRequireRole.mockResolvedValue(member);
-    prismaMock.photo.findUnique.mockResolvedValue(trashed('member-1'));
-    expect(await reviewAltText(input)).toEqual({ ok: false, error: 'NOT_FOUND' });
-    prismaMock.photo.findUnique.mockResolvedValue(null);
-    expect(await reviewAltText(input)).toEqual({ ok: false, error: 'NOT_FOUND' });
-    expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-  });
-
   it('returns NOT_FOUND when no row matched the guarded write', async () => {
     prismaMock.photo.updateMany.mockResolvedValue({ count: 0 });
     expect(await reviewAltText(input)).toEqual({ ok: false, error: 'NOT_FOUND' });
     expect(mockUpdateTag).not.toHaveBeenCalled();
   });
 
-  it('lets the uploader review, writes the public fields and expires the public cache', async () => {
-    mockRequireRole.mockResolvedValue(member);
-    prismaMock.photo.findUnique.mockResolvedValue(live('member-1'));
+  it.each([['owner', owner], ['admin', admin]])('%s reviews: writes the public fields and expires the public cache', async (_n, s) => {
+    mockRequireRole.mockResolvedValue(s);
     expect(await reviewAltText(input)).toEqual({ ok: true });
 
     expect(prismaMock.photo.updateMany).toHaveBeenCalledTimes(1);
     expect(prismaMock.photo.updateMany).toHaveBeenCalledWith({
-      where: { id: 'p1', deletedAt: null },
+      where: { id: 'p1', published: true, deletedAt: null },
       data: {
         altText: 'a dog on a porch',
         altReviewedAt: expect.any(Date),
@@ -103,11 +94,6 @@ describe('reviewAltText', () => {
     expect(Object.keys(prismaMock.photo.updateMany.mock.calls[0][0].data).join()).not.toMatch(/caption/i);
   });
 
-  it.each([['owner', owner], ['admin', admin]])('%s skips the ownership lookup', async (_n, s) => {
-    mockRequireRole.mockResolvedValue(s);
-    expect(await reviewAltText(input)).toEqual({ ok: true });
-    expect(prismaMock.photo.findUnique).not.toHaveBeenCalled();
-  });
 });
 
 describe('retryAltText', () => {
@@ -116,25 +102,12 @@ describe('retryAltText', () => {
     expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
   });
 
-  it('denies a member who did not upload the photo', async () => {
-    mockRequireRole.mockResolvedValue(member);
-    prismaMock.photo.findUnique.mockResolvedValue(live('someone-else'));
-    expect(await retryAltText('p1')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-  });
-
-  it('returns NOT_FOUND for a trashed photo', async () => {
-    mockRequireRole.mockResolvedValue(member);
-    prismaMock.photo.findUnique.mockResolvedValue(trashed('member-1'));
-    expect(await retryAltText('p1')).toEqual({ ok: false, error: 'NOT_FOUND' });
-  });
-
   it('queues without touching altText or caption, and is idempotent', async () => {
     expect(await retryAltText('p1')).toEqual({ ok: true });
     expect(await retryAltText('p1')).toEqual({ ok: true });
     for (const [arg] of prismaMock.photo.updateMany.mock.calls) {
       expect(arg).toEqual({
-        where: { id: 'p1', deletedAt: null, altReviewedAt: null },
+        where: { id: 'p1', published: true, deletedAt: null, altReviewedAt: null },
         data: { altRequestedAt: expect.any(Date) },
       });
       expect(Object.keys(arg.data)).not.toContain('altReviewedAt');
@@ -173,18 +146,12 @@ describe('retryAltText', () => {
 });
 
 describe('queueMissingAltText', () => {
-  it('denies a member', async () => {
-    mockRequireRole.mockResolvedValue(member);
-    expect(await queueMissingAltText()).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expect(prismaMock.photo.updateMany).not.toHaveBeenCalled();
-  });
-
   it.each([['owner', owner], ['admin', admin]])('%s queues every live unreviewed photo with no suggestion', async (_n, s) => {
     mockRequireRole.mockResolvedValue(s);
     prismaMock.photo.updateMany.mockResolvedValue({ count: 7 });
     expect(await queueMissingAltText()).toEqual({ ok: true, queued: 7 });
     expect(prismaMock.photo.updateMany).toHaveBeenCalledWith({
-      where: { deletedAt: null, altReviewedAt: null, altRequestedAt: null, altText: null },
+      where: { published: true, deletedAt: null, altReviewedAt: null, altRequestedAt: null, altText: null },
       data: { altRequestedAt: expect.any(Date) },
     });
     expect(mockRevalidatePath.mock.calls).toEqual([['/dashboard/photos']]);

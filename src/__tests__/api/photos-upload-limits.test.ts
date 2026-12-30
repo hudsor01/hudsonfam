@@ -216,7 +216,7 @@ describe('POST /api/photos upload limits (UPL-03)', () => {
   });
 
   it('404 for a missing collection without counting', async () => {
-    getSessionMock.mockResolvedValue(session('member'));
+    getSessionMock.mockResolvedValue(session('owner'));
     prismaMock.collection.findUnique.mockResolvedValue(null);
     const res = await POST(request('nope'));
     expect(res.status).toBe(404);

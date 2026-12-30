@@ -62,6 +62,7 @@ function makeRequest(o: Opts = {}) {
   return { req, formData };
 }
 
+const owner = { user: { id: 'owner-1', role: 'owner', banned: false }, session: { id: 's' } };
 const member = { user: { id: 'member-1', role: 'member', banned: false }, session: { id: 's' } };
 
 describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
@@ -121,6 +122,7 @@ describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
     }
 
     it('404 for an oversized file to a missing collection', async () => {
+      getSessionMock.mockResolvedValue(owner);
       prismaMock.collection.findUnique.mockResolvedValue(null);
       const res = await POST(oversized('nope'));
       expect(res.status).toBe(404);
@@ -157,6 +159,7 @@ describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
     });
 
     it('413 for an oversized file to an allowed collection, before the limit check', async () => {
+      getSessionMock.mockResolvedValue(owner);
       prismaMock.collection.findUnique.mockResolvedValue({
         id: 'album-1',
         kind: 'album',
@@ -223,6 +226,7 @@ describe('POST /api/photos validation (UPL-01, UPL-02, UPL-04)', () => {
   });
 
   it('404 for a missing collection before sniffing HEIC bytes', async () => {
+    getSessionMock.mockResolvedValue(owner);
     prismaMock.collection.findUnique.mockResolvedValue(null);
     const { req } = makeRequest({ bytes: HEIC, type: 'image/heic', collectionId: 'nope' });
     const res = await POST(req);

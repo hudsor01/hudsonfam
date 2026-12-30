@@ -43,7 +43,7 @@ describe('VerifyPage', () => {
     renderVerify();
     expect(screen.getByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
     expect(
-      screen.getByText('We sent a verification link to kid@example.com. It expires in 24 hours.'),
+      screen.getByText('We sent a link to kid@example.com. Open that email and tap the link to finish. It works for 24 hours.'),
     ).toBeInTheDocument();
     expect(screen.getByText("Can't find it? Check your spam folder.")).toBeInTheDocument();
     const button = screen.getByRole('button', { name: /Resend in\s*60\s*s/ });
@@ -54,7 +54,7 @@ describe('VerifyPage', () => {
   it('without an email shows the generic sentence and no resend button', () => {
     renderVerify('');
     expect(
-      screen.getByText('We sent you a verification link. It expires in 24 hours.'),
+      screen.getByText('We sent you a link. Open that email and tap the link to finish. It works for 24 hours.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });

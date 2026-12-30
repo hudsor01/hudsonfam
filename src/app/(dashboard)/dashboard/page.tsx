@@ -5,21 +5,24 @@ import { connection } from "next/server";
 import { requireRole } from "@/lib/session";
 import { actorFromSession } from "@/lib/permissions";
 import { waitingCount } from "@/lib/shared-items";
-import { NOT_DELETED } from "@/lib/soft-delete";
+import { PUBLIC_PHOTO } from "@/lib/soft-delete";
 import { Card } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/section-header";
 import { CollapsibleCard } from "@/components/dashboard/collapsible-card";
+import { RelativeHome } from "./relative-home";
 
 export default async function DashboardPage() {
   await connection();
   // AUTHZ-07: own check; the layout's check runs inside Suspense, concurrently with this page.
   const session = await requireRole(["owner", "admin", "member"]);
-  const isOwner = actorFromSession(session).role === "owner";
+  const actor = actorFromSession(session);
+  if (actor.role === "member") return <RelativeHome userId={actor.id} name={session.user.name} />;
+  const isOwner = actor.role === "owner";
   const [photoCount, collectionCount, recentPhotos, waiting] = await Promise.all([
-    prisma.photo.count({ where: NOT_DELETED }),
+    prisma.photo.count({ where: PUBLIC_PHOTO }),
     prisma.collection.count({ where: { kind: "album" } }),
     prisma.photo.findMany({
-      where: NOT_DELETED,
+      where: PUBLIC_PHOTO,
       orderBy: { createdAt: "desc" },
       take: 4,
       select: { id: true, title: true },
@@ -111,7 +114,7 @@ export default async function DashboardPage() {
                       width={200}
                       height={200}
                       loading="eager"
-                      className="w-full h-full object-cover hover:opacity-80 transition-opacity"
+                      className="w-full h-full photo-crop hover:opacity-80 transition-opacity"
                       unoptimized
                     />
                   </a>

@@ -40,7 +40,7 @@ export default function PersonPhotos({
                 alt={photo.alt ?? GENERIC_ALT}
                 width={240}
                 height={240}
-                className="size-full object-cover"
+                className="size-full photo-crop"
                 loading="lazy"
                 unoptimized
               />

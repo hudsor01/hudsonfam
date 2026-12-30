@@ -26,7 +26,7 @@ export function PhotoGridPreview({ photos }: PhotoGridPreviewProps) {
               alt={photo.alt ?? GENERIC_ALT}
               width={400}
               height={400}
-              className="w-full h-full object-cover transition-opacity duration-200 group-hover:opacity-80"
+              className="w-full h-full photo-crop transition-opacity duration-200 group-hover:opacity-80"
               unoptimized
             />
           </div>

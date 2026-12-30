@@ -7,9 +7,8 @@ import { requireRole } from "@/lib/session";
 import { FEATURED_SLUG, FEATURED_MAX } from "@/lib/featured";
 import {
   actorFromSession,
-  isAdminish,
   canMutateCollection,
-  canEditPhoto,
+  canPublish,
 } from "@/lib/permissions";
 import { actionOk, actionError } from "@/lib/action-result";
 import type { ActionResult } from "@/lib/action-result";
@@ -29,15 +28,15 @@ import { slugify, isReservedSlug, pickSlug } from "@/lib/slug";
 
 // Phase 41: every action below re-checks authorization server-side.
 // - Surface collections (memorial, featured) are owner-only (D-06).
-// - Members mutate only albums they created and photos they uploaded (D-07).
-// - Admins and the owner mutate any album and photo outside surfaces (D-09).
+// - Admins and the owner change any album (D-09). Members change none: albums
+//   are public at once, and what a member sends waits for the owner (INVITE-01).
 // Expected failures, including bad input and stale ids, are RETURNED as
 // ActionResult codes (D-19, AUTHZ-07) because Next.js redacts thrown
 // server-action messages in production. requireRole always runs first, then zod
 // parses the arguments. Unexpected failures (unmapped Prisma errors, requireRole
 // redirects) are left to throw.
 
-const EDIT_ROLES = ["owner", "admin", "member"];
+const EDIT_ROLES = ["owner", "admin"];
 
 // DATA-03: bounded retry for a slug lost to a concurrent create (P2002).
 const SLUG_ATTEMPTS = 10;
@@ -55,7 +54,7 @@ async function revalidateSurfaces() {
 function loadCollection(id: string) {
   return prisma.collection.findUnique({
     where: { id },
-    select: { kind: true, slug: true, createdById: true },
+    select: { kind: true, slug: true },
   });
 }
 
@@ -63,7 +62,7 @@ function loadCollection(id: string) {
 function loadPhoto(id: string) {
   return prisma.photo.findUnique({
     where: { id },
-    select: { uploadedById: true, deletedAt: true },
+    select: { published: true, deletedAt: true },
   });
 }
 
@@ -110,11 +109,8 @@ export async function addPhotoToCollection(
   // D-06: a missing or trashed photo cannot be filed, for every role.
   const photo = await loadPhoto(photoId);
   if (!photo || photo.deletedAt !== null) return actionError("NOT_FOUND");
-  // A member may only file photos they uploaded, so the exclusivity
-  // deleteMany below never touches another user's photo memberships.
-  if (target.kind === "album" && !isAdminish(actor) && !canEditPhoto(actor, photo)) {
-    return actionError("PERMISSION_DENIED");
-  }
+  // Filing a photo publishes it (below), so one that waits is the owner's to file.
+  if (!photo.published && !canPublish(actor)) return actionError("PERMISSION_DENIED");
 
   // FEAT-04: the featured surface collection cannot exceed FEATURED_MAX photos.
   // Reject before any row is created; duplicates remain blocked by the existing

@@ -3,20 +3,97 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { actionError, actionOk, type ActionErrorCode, type ActionResult } from "@/lib/action-result";
 import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
+import { writeDetails } from "@/lib/photo-details-write";
 import prisma from "@/lib/prisma";
 import { isTransactionConflict } from "@/lib/prisma-errors";
 import { idSchema } from "@/lib/schemas";
 import { requireRole } from "@/lib/session";
-import { reviewSchema, shownSchema, type ReviewValues } from "@/lib/shared-item";
+import {
+  approvedPhotosSchema,
+  reviewSchema,
+  shownSchema,
+  type ApprovedPhoto,
+  type ReviewValues,
+} from "@/lib/shared-item";
 import { purgeShared } from "@/lib/shared-items";
+import { WAITING_PHOTO } from "@/lib/soft-delete";
 import { nextSortOrder } from "@/lib/sort-order";
+import type { Prisma } from "../../generated/prisma/client";
 
 // What the owner does with things sent in from /share. Owner only, every one.
+
+class PersonGoneError extends Error {}
 
 function refresh() {
   updateTag(PUBLIC_PHOTOS_TAG);
   for (const path of ["/", "/photos", "/richard-hudson-sr", "/family-tree"]) revalidatePath(path);
   revalidatePath("/dashboard", "layout");
+}
+
+/** Where approved photos go: null = the Photos page, otherwise the collection and its next free place. */
+async function openTarget(
+  tx: Prisma.TransactionClient,
+  goesTo: string,
+): Promise<{ id: string; next: number } | null | "gone"> {
+  if (goesTo === "photos") return null;
+  const collection = await tx.collection.findFirst({
+    where: goesTo === "memorial" ? { slug: "memorial" } : { id: goesTo, kind: "album" },
+    select: { id: true },
+  });
+  if (!collection) return "gone";
+  await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collection.id} FOR UPDATE`;
+  const { _max } = await tx.collectionPhoto.aggregate({
+    where: { collectionId: collection.id },
+    _max: { sortOrder: true },
+  });
+  return { id: collection.id, next: nextSortOrder(_max.sortOrder) };
+}
+
+/**
+ * Puts photos from signed-in relatives on the site, all or none. Each comes with
+ * the details the owner was looking at, and those are what is published: the
+ * sender can still be writing.
+ */
+export async function approvePhotos(photos: ApprovedPhoto[], goesTo: string): Promise<ActionResult> {
+  await requireRole(["owner"]);
+  const parsed = approvedPhotosSchema.safeParse(photos);
+  if (!parsed.success || !idSchema.safeParse(goesTo).success) return actionError("INVALID_INPUT");
+
+  try {
+    const refused = await prisma.$transaction(
+      async (tx): Promise<ActionErrorCode | null> => {
+        const rows = await tx.photo.findMany({
+          where: { id: { in: parsed.data.map((p) => p.id) }, ...WAITING_PHOTO },
+          select: { id: true, people: { select: { personId: true, name: true } } },
+        });
+        const waiting = new Map(rows.map((row) => [row.id, row]));
+        if (waiting.size !== parsed.data.length) return "CONCURRENT_CHANGE";
+        const target = await openTarget(tx, goesTo);
+        if (target === "gone") return "NOT_FOUND";
+
+        for (const [i, { id, details }] of parsed.data.entries()) {
+          // Thrown, so the photos before this one are not published either.
+          if (!(await writeDetails(tx, waiting.get(id)!, details))) throw new PersonGoneError();
+          await tx.photo.update({
+            where: { id },
+            data: {
+              published: true,
+              ...(target && { collections: { create: { collectionId: target.id, sortOrder: target.next + i } } }),
+            },
+          });
+        }
+        return null;
+      },
+      { isolationLevel: "Serializable", timeout: 15_000 },
+    );
+    if (refused) return actionError(refused);
+  } catch (err) {
+    if (err instanceof PersonGoneError) return actionError("NOT_FOUND");
+    if (isTransactionConflict(err)) return actionError("CONCURRENT_CHANGE");
+    throw err;
+  }
+  refresh();
+  return actionOk();
 }
 
 /**
@@ -54,20 +131,8 @@ export async function approveShared(id: string, input: ReviewValues, shown: stri
         const names = new Map(inTree.map((p) => [p.id, p.name]));
         if (kept.length > 0 && !ids.every((personId) => names.has(personId))) return "NOT_FOUND";
 
-        let target: { id: string; next: number } | null = null;
-        if (kept.length > 0 && goesTo !== "photos") {
-          const collection = await tx.collection.findFirst({
-            where: goesTo === "memorial" ? { slug: "memorial" } : { id: goesTo, kind: "album" },
-            select: { id: true },
-          });
-          if (!collection) return "NOT_FOUND";
-          await tx.$queryRaw`SELECT 1 FROM "Collection" WHERE "id" = ${collection.id} FOR UPDATE`;
-          const { _max } = await tx.collectionPhoto.aggregate({
-            where: { collectionId: collection.id },
-            _max: { sortOrder: true },
-          });
-          target = { id: collection.id, next: nextSortOrder(_max.sortOrder) };
-        }
+        const target = kept.length > 0 ? await openTarget(tx, goesTo) : null;
+        if (target === "gone") return "NOT_FOUND";
 
         const now = new Date();
         for (const photo of item.photos) {

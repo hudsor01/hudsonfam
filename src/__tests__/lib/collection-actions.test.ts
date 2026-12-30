@@ -76,7 +76,6 @@ const memberSession = {
 const ownerAlbum = { kind: 'album', slug: 'a', createdById: 'user-1' };
 const memberAlbum = { kind: 'album', slug: 'mine', createdById: 'member-1' };
 const otherAlbum = { kind: 'album', slug: 'theirs', createdById: 'someone-else' };
-const legacyAlbum = { kind: 'album', slug: 'legacy', createdById: null };
 const memorialSurface = { kind: 'surface', slug: 'memorial', createdById: null };
 const featuredSurface = { kind: 'surface', slug: 'featured', createdById: null };
 
@@ -95,7 +94,7 @@ function useTransactionPassthrough() {
   passthroughTransaction();
 }
 
-const livePhoto = (uploadedById: string) => ({ uploadedById, deletedAt: null });
+const livePhoto = (uploadedById: string) => ({ uploadedById, published: true, deletedAt: null });
 const trashedPhoto = (uploadedById: string) => ({
   uploadedById,
   deletedAt: new Date('2026-12-01T00:00:00Z'),
@@ -130,7 +129,7 @@ function expectCollectionLookup(id: string) {
   expect(prismaMock.collection.findUnique).toHaveBeenCalledTimes(1);
   expect(prismaMock.collection.findUnique).toHaveBeenCalledWith({
     where: { id },
-    select: { kind: true, slug: true, createdById: true },
+    select: { kind: true, slug: true },
   });
 }
 
@@ -1003,46 +1002,17 @@ describe('addPhotoToCollection — surface and ownership rules', () => {
     expect(prismaMock.collectionPhoto.create).toHaveBeenCalledTimes(1);
   });
 
-  it('member + own album + own photo succeeds', async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
-    prismaMock.photo.findUnique.mockResolvedValue(livePhoto('member-1'));
-
-    expect(await addPhotoToCollection('mine', 'p1')).toEqual({ ok: true });
-    expectCollectionLookup('mine');
-    expect(prismaMock.photo.findUnique).toHaveBeenCalledWith({
-      where: { id: 'p1' },
-      select: { uploadedById: true, deletedAt: true },
-    });
-    expect(prismaMock.collectionPhoto.create).toHaveBeenCalledTimes(1);
-  });
-
-  it("member + other's album gets PERMISSION_DENIED", async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
+  // INVITE-01: filing a photo publishes it, so a waiting one is the owner's to file.
+  it.each([
+    ['admin', adminSession, { ok: false, error: 'PERMISSION_DENIED' }],
+    ['owner', fakeSession, { ok: true }],
+  ])('%s files a photo that waits for approval: %o', async (_label, session, result) => {
+    mockRequireRole.mockResolvedValue(session);
     prismaMock.collection.findUnique.mockResolvedValue(otherAlbum);
-    prismaMock.photo.findUnique.mockResolvedValue(livePhoto('member-1'));
+    prismaMock.photo.findUnique.mockResolvedValue({ ...livePhoto('member-1'), published: false });
 
-    expect(await addPhotoToCollection('theirs', 'p1')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expectCollectionLookup('theirs');
-    expectNoCollectionWrites();
-  });
-
-  it("member + own album + other's photo gets PERMISSION_DENIED", async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
-    prismaMock.photo.findUnique.mockResolvedValue(livePhoto('someone-else'));
-
-    expect(await addPhotoToCollection('mine', 'p1')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expectNoCollectionWrites();
-  });
-
-  it('member + album with null createdById gets PERMISSION_DENIED', async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.collection.findUnique.mockResolvedValue(legacyAlbum);
-    prismaMock.photo.findUnique.mockResolvedValue(livePhoto('member-1'));
-
-    expect(await addPhotoToCollection('legacy', 'p1')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expectNoCollectionWrites();
+    expect(await addPhotoToCollection('theirs', 'p1')).toEqual(result);
+    if (!result.ok) expectNoCollectionWrites();
   });
 
   it("admin on any album files another user's photo (existence check only, no ownership rule)", async () => {
@@ -1060,15 +1030,6 @@ describe('addPhotoToCollection — surface and ownership rules', () => {
     prismaMock.collection.findUnique.mockResolvedValue(null);
 
     expect(await addPhotoToCollection('missing', 'p1')).toEqual(NOT_FOUND);
-    expectNoCollectionWrites();
-  });
-
-  it('missing photo for a member returns NOT_FOUND', async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
-    prismaMock.photo.findUnique.mockResolvedValue(null);
-
-    expect(await addPhotoToCollection('mine', 'missing')).toEqual(NOT_FOUND);
     expectNoCollectionWrites();
   });
 
@@ -1090,7 +1051,6 @@ describe('addPhotoToCollection — surface and ownership rules', () => {
     ['owner', fakeSession, featuredSurface, 'feat1', 'user-1'],
     ['owner', fakeSession, ownerAlbum, 'col1', 'user-1'],
     ['admin', adminSession, otherAlbum, 'theirs', 'someone-else'],
-    ['member', memberSession, memberAlbum, 'mine', 'member-1'],
   ])('D-06: a trashed photo for %s returns NOT_FOUND before any write', async (_label, session, target, id, uploader) => {
     mockRequireRole.mockResolvedValue(session);
     prismaMock.collection.findUnique.mockResolvedValue(target);
@@ -1119,22 +1079,13 @@ describe('removePhotoFromCollection — surface and ownership rules', () => {
     expectNoCollectionWrites();
   });
 
-  it("member on other's album gets PERMISSION_DENIED", async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.collection.findUnique.mockResolvedValue(otherAlbum);
-
-    expect(await removePhotoFromCollection('theirs', 'p1')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expectCollectionLookup('theirs');
-    expectNoCollectionWrites();
-  });
-
-  it('member on own album succeeds', async () => {
+  it('member on an album they made gets PERMISSION_DENIED: albums are public at once', async () => {
     mockRequireRole.mockResolvedValue(memberSession);
     prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
 
-    expect(await removePhotoFromCollection('mine', 'p1')).toEqual({ ok: true });
+    expect(await removePhotoFromCollection('mine', 'p1')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
     expectCollectionLookup('mine');
-    expect(prismaMock.collectionPhoto.delete).toHaveBeenCalledTimes(1);
+    expectNoCollectionWrites();
   });
 
   it('owner on a surface succeeds', async () => {
@@ -1170,21 +1121,13 @@ describe('setPhotoLayout — surface and ownership rules', () => {
     expectNoCollectionWrites();
   });
 
-  it("member on other's album gets PERMISSION_DENIED", async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.collection.findUnique.mockResolvedValue(otherAlbum);
-
-    expect(await setPhotoLayout('theirs', 'p1', 'wide')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expectCollectionLookup('theirs');
-    expectNoCollectionWrites();
-  });
-
-  it('member on own album succeeds', async () => {
+  it('member on an album they made gets PERMISSION_DENIED: albums are public at once', async () => {
     mockRequireRole.mockResolvedValue(memberSession);
     prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
 
-    expect(await setPhotoLayout('mine', 'p1', 'wide')).toEqual({ ok: true });
+    expect(await setPhotoLayout('mine', 'p1', 'wide')).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
     expectCollectionLookup('mine');
+    expectNoCollectionWrites();
   });
 
   it('missing collection returns NOT_FOUND', async () => {
@@ -1223,22 +1166,13 @@ describe('reorderCollectionPhoto — surface, ownership, and membership rules', 
     expectNoCollectionWrites();
   });
 
-  it("member on other's album gets PERMISSION_DENIED", async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.collection.findUnique.mockResolvedValue(otherAlbum);
-
-    expect(await reorderCollectionPhoto('theirs', ['pA'])).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expectCollectionLookup('theirs');
-    expectNoCollectionWrites();
-  });
-
-  it('member on own album succeeds', async () => {
+  it('member on an album they made gets PERMISSION_DENIED: albums are public at once', async () => {
     mockRequireRole.mockResolvedValue(memberSession);
     prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
 
-    expect(await reorderCollectionPhoto('mine', ['pA', 'pB'])).toEqual({ ok: true });
+    expect(await reorderCollectionPhoto('mine', ['pA', 'pB'])).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
     expectCollectionLookup('mine');
-    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expectNoCollectionWrites();
   });
 
   it('owner on a surface succeeds', async () => {
@@ -1274,7 +1208,6 @@ describe('createCollection — records the creator (D-08)', () => {
   });
 
   it.each([
-    ['member', memberSession, 'member-1'],
     ['admin', adminSession, 'admin-1'],
     ['owner', fakeSession, 'user-1'],
   ])('%s-created album records createdById and kind album', async (_label, session, id) => {
@@ -1293,30 +1226,13 @@ describe('updateCollection — surface, ownership, and cover rules', () => {
     prismaMock.collection.update.mockResolvedValue({});
   });
 
-  it("member on other's album gets PERMISSION_DENIED", async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.collection.findUnique.mockResolvedValue(otherAlbum);
-
-    expect(await updateCollection('theirs', { title: 'Mine now' })).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expectCollectionLookup('theirs');
-    expectNoCollectionWrites();
-  });
-
-  it('member on legacy (null createdById) album gets PERMISSION_DENIED', async () => {
-    mockRequireRole.mockResolvedValue(memberSession);
-    prismaMock.collection.findUnique.mockResolvedValue(legacyAlbum);
-
-    expect(await updateCollection('legacy', { title: 'X' })).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
-    expectNoCollectionWrites();
-  });
-
-  it('member on own album succeeds', async () => {
+  it('member on an album they made gets PERMISSION_DENIED: albums are public at once', async () => {
     mockRequireRole.mockResolvedValue(memberSession);
     prismaMock.collection.findUnique.mockResolvedValue(memberAlbum);
 
-    expect(await updateCollection('mine', { title: 'Renamed' })).toEqual({ ok: true });
+    expect(await updateCollection('mine', { title: 'Renamed' })).toEqual({ ok: false, error: 'PERMISSION_DENIED' });
     expectCollectionLookup('mine');
-    expect(prismaMock.collection.update).toHaveBeenCalledTimes(1);
+    expectNoCollectionWrites();
   });
 
   it.each([
@@ -1924,4 +1840,18 @@ describe('public photo cache invalidation (DATA-08)', () => {
     expect(mockUpdateTag).not.toHaveBeenCalled();
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
+});
+
+it.each([
+  ['addPhotoToCollection', () => addPhotoToCollection('c', 'p')],
+  ['removePhotoFromCollection', () => removePhotoFromCollection('c', 'p')],
+  ['reorderCollectionPhoto', () => reorderCollectionPhoto('c', ['p'])],
+  ['setPhotoLayout', () => setPhotoLayout('c', 'p', 'wide')],
+  ['createCollection', () => createCollection({ title: 'Trip' })],
+  ['updateCollection', () => updateCollection('c', { title: 'Trip' })],
+])('%s is closed to members (INVITE-01)', async (_name, act) => {
+  vi.clearAllMocks();
+  mockRequireRole.mockRejectedValue(new Error('NEXT_REDIRECT'));
+  await expect(act()).rejects.toThrow('NEXT_REDIRECT');
+  expect(mockRequireRole).toHaveBeenCalledWith(['owner', 'admin']);
 });

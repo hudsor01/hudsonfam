@@ -14,6 +14,9 @@ export const NOT_DELETED = { deletedAt: null } as const;
 /** Photos visible to the public: published and not in the Trash. */
 export const PUBLIC_PHOTO = { published: true, deletedAt: null } as const;
 
+/** Sent by someone other than the owner, and not approved yet: only the two of them can see it. */
+export const WAITING_PHOTO = { published: false, deletedAt: null } as const;
+
 /** Rows that are in the Trash. */
 export const TRASHED = { deletedAt: { not: null } } as const;
 

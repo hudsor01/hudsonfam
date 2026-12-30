@@ -62,7 +62,7 @@ export default async function PhotosPage() {
                           alt={collection.title}
                           width={800}
                           height={400}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          className="w-full h-full photo-crop group-hover:scale-105 transition-transform duration-500"
                           unoptimized
                         />
                       ) : (

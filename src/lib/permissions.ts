@@ -22,31 +22,23 @@ export function isAdminish(actor: Actor): boolean {
 }
 
 /**
- * Surface collections (memorial, featured) are owner-only (D-06).
- * Admins and the owner can mutate any album (D-09).
- * Members can mutate only albums they created (D-07); a null createdById is
- * treated as owner-created (D-08), so members are denied.
+ * Albums and their titles are public at once, so members can't change them:
+ * what a member sends waits for the owner (INVITE-01). Surface collections
+ * (memorial, featured) are owner-only (D-06).
  */
-export function canMutateCollection(
-  actor: Actor,
-  collection: { kind: string; createdById: string | null }
-): boolean {
-  if (collection.kind === "surface") return actor.role === "owner";
-  if (isAdminish(actor)) return true;
-  return collection.createdById !== null && collection.createdById === actor.id;
+export function canMutateCollection(actor: Actor, collection: { kind: string }): boolean {
+  return collection.kind === "surface" ? actor.role === "owner" : isAdminish(actor);
 }
 
-/** Admins and the owner can edit any photo; members only photos they uploaded (D-07, D-09). */
-export function canEditPhoto(actor: Actor, photo: { uploadedById: string }): boolean {
-  return isAdminish(actor) || photo.uploadedById === actor.id;
-}
+/** Only the owner puts a photo on the site. Everyone else's waits for the owner. */
+export const canPublish = (actor: Actor): boolean => actor.role === "owner";
 
-export function canAddPhotoToCollection(
+/** Caption, date, place and people: the sender's to write until the owner has approved the photo. */
+export function canWriteDetails(
   actor: Actor,
-  collection: { kind: string; createdById: string | null },
-  photo: { uploadedById: string }
+  photo: { uploadedById: string; published: boolean },
 ): boolean {
-  return canMutateCollection(actor, collection) && canEditPhoto(actor, photo);
+  return actor.role === "owner" || (photo.uploadedById === actor.id && !photo.published);
 }
 
 /** Photo deletion stays owner/admin only. */

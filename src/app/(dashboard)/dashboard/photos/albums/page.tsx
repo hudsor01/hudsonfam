@@ -9,7 +9,7 @@ import { NOT_DELETED } from "@/lib/soft-delete";
 
 export default async function CollectionsPage() {
   await connection();
-  const session = await requireRole(["owner", "admin", "member"]);
+  const session = await requireRole(["owner", "admin"]);
   const actor = actorFromSession(session);
   const collections = await prisma.collection.findMany({
     orderBy: { createdAt: "desc" },

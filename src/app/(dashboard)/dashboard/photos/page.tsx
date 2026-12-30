@@ -19,7 +19,7 @@ import {
   toAltReviewPhoto,
   type AltFilter,
 } from "@/lib/alt-text-state";
-import { NOT_DELETED, TRASHED } from "@/lib/soft-delete";
+import { PUBLIC_PHOTO, TRASHED } from "@/lib/soft-delete";
 import {
   DASHBOARD_PAGE_SIZE,
   pageHref,
@@ -29,13 +29,11 @@ import {
 import { photoLabel, plural } from "@/lib/utils";
 import {
   actorFromSession,
-  canAddPhotoToCollection,
-  canDeletePhoto,
-  canEditPhoto,
-  isAdminish,
+  canMutateCollection,
 } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { AltTextReview } from "./alt-text-review";
+import { MyPhotos, MyWaitingPhotos } from "./my-photos";
 import { PhotoActions } from "./photo-actions";
 import { PhotoDetails } from "./photo-details";
 import { QueueMissingButton } from "./queue-missing-button";
@@ -65,23 +63,17 @@ export default async function PhotosPage({
   await connection();
   const session = await requireRole(["owner", "admin", "member"]);
   const actor = actorFromSession(session);
-  const canDelete = canDeletePhoto(actor);
-  const isOwner = actor.role === "owner";
   const sp = await searchParams;
   const page = parsePageParam(sp.page);
+  if (actor.role === "member") return <MyPhotos userId={actor.id} page={page} />;
+  const isOwner = actor.role === "owner";
   // T-49-48: ?alt is whitelisted; anything else is "all".
   const filter = parseAltFilter(sp.alt);
   const basePath = filter === "all" ? BASE_PATH : `${BASE_PATH}?alt=${filter}`;
-  const admin = isAdminish(actor);
-  // Members can only act on their own photos, so the filtered views and
-  // their counts are scoped to their uploads; "All photos" stays unscoped.
-  const scope = admin ? {} : { uploadedById: actor.id };
-  const listWhere = {
-    ...NOT_DELETED,
-    ...altFilterWhere(filter),
-    ...(filter === "all" ? {} : scope),
-  };
-  const countWhere = (f: AltFilter) => ({ ...NOT_DELETED, ...scope, ...altFilterWhere(f) });
+  // What waits for approval is on the Shared page, so nothing here can put it on
+  // the site unseen.
+  const listWhere = { ...PUBLIC_PHOTO, ...altFilterWhere(filter) };
+  const countWhere = (f: AltFilter) => ({ ...PUBLIC_PHOTO, ...altFilterWhere(f) });
 
   // D-08: the Trash is owner-only, so its count is queried (and its link
   // rendered) only for the owner.
@@ -99,7 +91,7 @@ export default async function PhotosPage({
     prisma.photo.count({ where: countWhere("missing") }),
     prisma.collection.findMany({
       orderBy: { title: "asc" },
-      select: { id: true, title: true, kind: true, createdById: true },
+      select: { id: true, title: true, kind: true },
     }),
     isOwner ? prisma.photo.count({ where: TRASHED }) : Promise.resolve(0),
   ]);
@@ -185,7 +177,7 @@ export default async function PhotosPage({
             {trashCount > 0 ? `Trash (${trashCount})` : "Trash"}
           </Link>
         )}
-        {admin && <QueueMissingButton count={missingCount} />}
+        <QueueMissingButton count={missingCount} />
         <a
           href="/dashboard/photos/upload"
           className="text-sm text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg px-4 py-2 transition-colors"
@@ -193,6 +185,8 @@ export default async function PhotosPage({
           Upload Photos
         </a>
       </div>
+
+      {!isOwner && <MyWaitingPhotos userId={actor.id} />}
 
       <nav
         id="alt-filter-nav"
@@ -279,7 +273,7 @@ export default async function PhotosPage({
                     alt={photo.altText || photo.title || "Photo"}
                     width={400}
                     height={300}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full photo-crop"
                     loading="lazy"
                     unoptimized
                   />
@@ -293,25 +287,23 @@ export default async function PhotosPage({
                   {isOwner && photo.sharedBy && (
                     <p className="text-xs text-muted-foreground truncate">Shared by {photo.sharedBy}</p>
                   )}
-                  {canEditPhoto(actor, photo) && (
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <AltTextReview
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <AltTextReview
+                      photoId={photo.id}
+                      photoName={photoName}
+                      review={toAltReviewPhoto(photo)}
+                    />
+                    {isOwner && (
+                      <PhotoDetails
                         photoId={photo.id}
                         photoName={photoName}
-                        review={toAltReviewPhoto(photo)}
+                        initial={values}
+                        saved={saved}
+                        suggestion={suggestion}
+                        people={treePeople}
                       />
-                      {isOwner && (
-                        <PhotoDetails
-                          photoId={photo.id}
-                          photoName={photoName}
-                          initial={values}
-                          saved={saved}
-                          suggestion={suggestion}
-                          people={treePeople}
-                        />
-                      )}
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
                 <div
                   data-slot="photo-actions"
@@ -321,17 +313,14 @@ export default async function PhotosPage({
                     photoId={photo.id}
                     photoName={photoName}
                     role={actor.role}
-                    isPhotoOwner={photo.uploadedById === actor.id}
                     collections={collections
-                      .filter((c) => canAddPhotoToCollection(actor, c, photo))
+                      .filter((c) => canMutateCollection(actor, c))
                       .map(({ id, title, kind }) => ({ id, title, kind }))}
                     memberCollectionIds={photo.collections.map((c) => c.collectionId)}
-                    {...(canDelete && {
-                      deleteAction: async () => {
-                        "use server";
-                        return deletePhoto(photo.id);
-                      },
-                    })}
+                    deleteAction={async () => {
+                      "use server";
+                      return deletePhoto(photo.id);
+                    }}
                   />
                 </div>
               </div>

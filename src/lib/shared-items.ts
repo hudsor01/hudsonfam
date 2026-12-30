@@ -3,7 +3,7 @@ import { capSourceFromRequest } from "@/lib/email";
 import { errorSummary } from "@/lib/error-summary";
 import { deleteImageFiles } from "@/lib/images";
 import prisma from "@/lib/prisma";
-import { trashCutoff } from "@/lib/soft-delete";
+import { trashCutoff, WAITING_PHOTO } from "@/lib/soft-delete";
 import { nextChicagoDayStart } from "@/lib/upload-limits";
 import { bumpWindowCounter } from "@/lib/window-counter";
 
@@ -14,7 +14,14 @@ export const WAITING = {
   OR: [{ memory: { not: null } }, { photos: { some: {} } }],
 };
 
-export const waitingCount = () => prisma.sharedItem.count({ where: WAITING });
+/** Everything the owner has to look at: items from /share, and photos from signed-in relatives. */
+export async function waitingCount(): Promise<number> {
+  const [items, photos] = await Promise.all([
+    prisma.sharedItem.count({ where: WAITING }),
+    prisma.photo.count({ where: WAITING_PHOTO }),
+  ]);
+  return items + photos;
+}
 
 const HOUR_MS = 3_600_000;
 

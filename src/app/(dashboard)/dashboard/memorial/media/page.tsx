@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { connection } from "next/server";
 import { requireRole } from "@/lib/session";
-import { NOT_DELETED } from "@/lib/soft-delete";
+import { NOT_DELETED, PUBLIC_PHOTO } from "@/lib/soft-delete";
 import { SectionHeader } from "@/components/ui/section-header";
 import { DashboardBreadcrumbs } from "@/components/dashboard/breadcrumbs";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +27,7 @@ export default async function MemorialMediaPage() {
   // Fetch all library photos not already in the memorial collection
   const memorialPhotoIds = new Set(memorial?.photos.map((cp) => cp.photoId) ?? []);
   const allPhotos = await prisma.photo.findMany({
-    where: NOT_DELETED,
+    where: PUBLIC_PHOTO,
     orderBy: { createdAt: "desc" },
     select: { id: true, title: true, caption: true, altText: true },
   });

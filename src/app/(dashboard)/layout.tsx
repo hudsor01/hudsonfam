@@ -33,11 +33,19 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
   const userEmail = session.user.email;
   const userRole = (session.user as { role?: string }).role || "member";
 
-  const navLinks = [
-    { href: "/dashboard", label: "Overview" },
-    { href: "/dashboard/photos", label: "Photos" },
-    { href: "/family-tree", label: "Hudson Family Tree" },
-  ];
+  const navLinks =
+    userRole === "member"
+      ? [
+          { href: "/dashboard", label: "Welcome" },
+          { href: "/dashboard/photos/upload", label: "Add photos" },
+          { href: "/dashboard/photos", label: "Your photos" },
+          { href: "/family-tree", label: "Hudson Family Tree" },
+        ]
+      : [
+          { href: "/dashboard", label: "Overview" },
+          { href: "/dashboard/photos", label: "Photos" },
+          { href: "/family-tree", label: "Hudson Family Tree" },
+        ];
 
   if (userRole === "owner") {
     navLinks.push({ href: "/dashboard/shared", label: "Shared" });
@@ -50,7 +58,7 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
       <AppSidebar navLinks={navLinks} userName={userName} userEmail={userEmail} userRole={userRole} />
       <SidebarInset>
         <header className="flex items-center gap-2 p-4 border-b border-border">
-          <SidebarTrigger />
+          <SidebarTrigger className="size-11 md:size-7" />
         </header>
         <div className="flex-1 p-6">{children}</div>
       </SidebarInset>

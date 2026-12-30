@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 // ============================================================
 // Mock setup (must be before imports of modules under test)
@@ -32,9 +32,8 @@ import { prismaMock } from '../mocks/prisma';
 import UploadPage from '@/app/(dashboard)/dashboard/photos/upload/page';
 
 const collections = [
-  { id: 'c-album-own', title: 'Beach', kind: 'album', createdById: 'member-1' },
-  { id: 'c-album-other', title: 'Camping', kind: 'album', createdById: 'someone-else' },
-  { id: 'c-memorial', title: 'In Memory', kind: 'surface', createdById: null },
+  { id: 'c-album', title: 'Beach' },
+  { id: 'c-memorial', title: 'In Memory' },
 ];
 
 function sessionFor(role: string) {
@@ -54,19 +53,16 @@ describe('UploadPage collection selector data', () => {
     vi.clearAllMocks();
   });
 
-  it('passes the owner every collection, as { id, title } only', async () => {
-    expect(await renderedCollections('owner')).toEqual([
-      { id: 'c-album-own', title: 'Beach' },
-      { id: 'c-album-other', title: 'Camping' },
-      { id: 'c-memorial', title: 'In Memory' },
-    ]);
+  it('passes the owner every collection, reading { id, title } only', async () => {
+    expect(await renderedCollections('owner')).toEqual(collections);
+    expect(prismaMock.collection.findMany.mock.calls[0][0].select).toEqual({ id: true, title: true });
   });
 
-  it('passes a member only their own albums, with no kind or createdById leaked to the client', async () => {
-    const result = await renderedCollections('member');
-    expect(result).toEqual([{ id: 'c-album-own', title: 'Beach' }]);
-    for (const c of result) {
-      expect(Object.keys(c as object).sort()).toEqual(['id', 'title']);
-    }
+  it.each(['member', 'admin'])('offers a %s no collection, says the photos wait, and reads none', async (role) => {
+    mockRequireRole.mockResolvedValue(sessionFor(role));
+    render(await UploadPage());
+    expect(uploadFormProps.mock.calls).toEqual([[{ waits: true }]]);
+    expect(prismaMock.collection.findMany).not.toHaveBeenCalled();
+    expect(screen.getByText(/Richard looks at them before they appear on the site/)).toBeInTheDocument();
   });
 });

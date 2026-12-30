@@ -2,7 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import prisma from "@/lib/prisma";
 import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import { FEATURED_SLUG, FEATURED_MAX } from "@/lib/featured";
-import { NOT_DELETED, PUBLIC_PHOTO } from "@/lib/soft-delete";
+import { PUBLIC_PHOTO } from "@/lib/soft-delete";
 import { yearOf } from "@/lib/family-tree/tree";
 import { toPublicPhoto, toStoryPhoto } from "@/lib/public-photo";
 import type { PublicPhoto, PublicAlbumCard, StoryRow } from "@/lib/public-photo";
@@ -75,12 +75,12 @@ export async function getFeaturedPhotos(): Promise<PublicPhoto[]> {
  *
  * A photo is uncollected when it has ZERO memberships in album-kind
  * collections; surface-only photos (memorial, featured) are still returned.
- * Trashed photos are excluded (D-06).
+ * Trashed and waiting photos are excluded (D-06).
  */
 export async function getUncollectedPhotos() {
   return prisma.photo.findMany({
     where: {
-      ...NOT_DELETED,
+      ...PUBLIC_PHOTO,
       collections: {
         none: {
           collection: {

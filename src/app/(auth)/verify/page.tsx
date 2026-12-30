@@ -16,10 +16,10 @@ function VerifyContent() {
       <h1 className="text-xl font-serif text-foreground mb-2">Check your email</h1>
       <p className="text-sm text-muted-foreground">
         {email
-          ? `We sent a verification link to ${email}. It expires in 24 hours.`
-          : "We sent you a verification link. It expires in 24 hours."}
+          ? `We sent a link to ${email}. Open that email and tap the link to finish. It works for 24 hours.`
+          : "We sent you a link. Open that email and tap the link to finish. It works for 24 hours."}
       </p>
-      <p className="text-xs text-muted-foreground mt-2">Can&apos;t find it? Check your spam folder.</p>
+      <p className="text-sm text-muted-foreground mt-2">Can&apos;t find it? Check your spam folder.</p>
 
       {/* Always mounted so the status region inside persists (WR-C08). */}
       <div className={alert ? "mt-4" : undefined}>

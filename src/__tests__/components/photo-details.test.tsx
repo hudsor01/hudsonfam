@@ -8,6 +8,8 @@ const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 const savePhotoDetails = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/photo-details-actions', () => ({ savePhotoDetails }));
+const approvePhotos = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/shared-actions', () => ({ approvePhotos }));
 vi.mock('@/lib/photo-alt-actions', () => ({ reviewAltText: vi.fn(), retryAltText: vi.fn() }));
 
 import { PhotoDetails } from '@/app/(dashboard)/dashboard/photos/photo-details';
@@ -81,5 +83,28 @@ describe('PhotoDetails', () => {
     save();
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(screen.getByLabelText<HTMLTextAreaElement>('Caption').value).toBe('Out fishing');
+  });
+
+  // INVITE-04
+  it('tells the sender when the photo was approved meanwhile', async () => {
+    savePhotoDetails.mockResolvedValue({ ok: false, error: 'PERMISSION_DENIED' });
+    open({ mode: 'waiting' });
+    save();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/on the site already/)));
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('approves with what the owner put right', async () => {
+    approvePhotos.mockResolvedValue({ ok: true });
+    render(
+      <PhotoDetails mode="approve" photoId="p1" photoName="photo 1 from Ann" initial={{ ...EMPTY, caption: 'Teh lake' }} saved suggestion={null} people={people} albums={[]} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Review photo 1 from Ann' }));
+    type('Caption', 'The lake');
+    expect(screen.getByLabelText('Show it in')).toHaveTextContent('Photos page');
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(approvePhotos).toHaveBeenCalledWith([{ id: 'p1', details: { ...EMPTY, caption: 'The lake' } }], 'photos'));
+    expect(savePhotoDetails).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

@@ -100,6 +100,7 @@ describe('getUncollectedPhotos', () => {
     expect(prismaMock.photo.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          published: true,
           deletedAt: null,
           collections: {
             none: {

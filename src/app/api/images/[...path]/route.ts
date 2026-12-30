@@ -75,7 +75,7 @@ export async function GET(
   // Look up photo in database
   const photo = await prisma.photo.findUnique({
     where: { id: photoId },
-    select: { id: true, published: true, originalPath: true, deletedAt: true },
+    select: { published: true, originalPath: true, deletedAt: true, uploadedById: true },
   });
 
   // Sent in from /share and not approved: for the owner only, like the Trash.
@@ -113,15 +113,9 @@ export async function GET(
     }
   }
 
-  // Auth check: photos with published=true are public; unpublished photos
-  // require an authenticated session. A banned user's residual session is
-  // treated as no session (and revoked) via getActiveSession (D-14/D-15).
-  //
-  // INTENTIONAL DESIGN (single-trusted-family model): this gate is
-  // authentication-only, not per-user authorization. Any logged-in family
-  // member can fetch any unpublished photo by id — there is no owner/ACL check.
-  // This is by design for the single-trusted-family threat model and should not
-  // be flagged as an authorization gap.
+  // Published photos are public. One waiting for approval is for the owner and
+  // the person who sent it; to anyone else signed in it does not exist. A banned
+  // user's residual session counts as none (and is revoked) via getActiveSession.
   // A trashed photo already passed the stricter owner check above.
   const requiresAuth = !ownerOnly && !photo.published;
 
@@ -131,6 +125,13 @@ export async function GET(
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+    const actor = actorFromSession(session);
+    if (actor.role !== "owner" && actor.id !== photo.uploadedById) {
+      return NextResponse.json(
+        { error: "Photo not found" },
+        { status: 404, headers: NO_STORE_HEADERS }
       );
     }
   }
