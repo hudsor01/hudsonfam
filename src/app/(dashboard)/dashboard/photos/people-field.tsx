@@ -71,7 +71,7 @@ export function PeopleField({ id, value, options, error, onChange }: PeopleField
       {/* modal: otherwise the list can't be scrolled inside a dialog. */}
       <Popover modal open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button id={id} type="button" variant="outline" size="sm" className="gap-2">
+          <Button id={id} type="button" variant="outline" className="h-11 gap-2">
             <UserPlus className="size-4" aria-hidden="true" />
             Add someone
           </Button>

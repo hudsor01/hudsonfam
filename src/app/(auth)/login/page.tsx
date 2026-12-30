@@ -156,6 +156,7 @@ function LoginForm() {
                 <Label htmlFor="login-email">Email</Label>
                 <Input
                   id="login-email"
+                  className="h-11"
                   ref={emailRef}
                   type="email"
                   name="email"
@@ -187,6 +188,7 @@ function LoginForm() {
                 <Label htmlFor="login-password">Password</Label>
                 <Input
                   id="login-password"
+                  className="h-11"
                   ref={passwordRef}
                   type="password"
                   name="password"

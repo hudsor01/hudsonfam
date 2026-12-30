@@ -5,7 +5,7 @@ import { CONTACT_MESSAGE, hasContact } from "@/lib/contact-details";
 import { dateProblem } from "@/lib/family-tree/dates";
 import { idSchema } from "@/lib/schemas";
 
-// What the owner can say about a photo. Shared by the form and the action.
+// What can be said about a photo. Shared by the form and the action.
 const text = (max: number) =>
   z
     .string()
@@ -44,19 +44,23 @@ type DetailsRow = {
   people: { personId: string | null; name: string }[];
 };
 
+/** Exactly what is written about the photo, with nothing filled in. */
+export const writtenDetails = (row: Omit<DetailsRow, "takenAt" | "caption" | "captionSuggestion">): PhotoDetailsValues => ({
+  caption: row.storyCaption ?? "",
+  date: row.storyDate ?? "",
+  place: row.storyPlace ?? "",
+  people: row.people.map(({ personId, name }) => ({ personId, name })),
+});
+
 /** What the form starts from. The camera's date fills an empty date, for the owner to keep or change. */
 export function toPhotoDetails(row: DetailsRow): {
   values: PhotoDetailsValues;
   saved: boolean;
   suggestion: string | null;
 } {
+  const written = writtenDetails(row);
   return {
-    values: {
-      caption: row.storyCaption ?? "",
-      date: row.storyDate ?? (row.takenAt ? cameraDay(row.takenAt) : ""),
-      place: row.storyPlace ?? "",
-      people: row.people.map(({ personId, name }) => ({ personId, name })),
-    },
+    values: { ...written, date: written.date || (row.takenAt ? cameraDay(row.takenAt) : "") },
     saved: Boolean(row.storyCaption || row.storyDate || row.storyPlace || row.people.length),
     // Neither was written for visitors, so they are offered, never filled in.
     suggestion: row.caption || row.captionSuggestion || null,

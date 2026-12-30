@@ -17,7 +17,7 @@ const SCAN_DIRS = ['src/app', 'src/lib'];
 const PHOTO_READ = /prisma\.(photo|collectionPhoto)\.|photos:\s*(\{|true)|photo:\s*\{/;
 
 /** Any of the soft-delete filters from src/lib/soft-delete.ts, or the column itself. */
-const SOFT_DELETE_TOKEN = /NOT_DELETED|PUBLIC_PHOTO|TRASHED|deletedAt/;
+const SOFT_DELETE_TOKEN = /NOT_DELETED|PUBLIC_PHOTO|WAITING_PHOTO|TRASHED|deletedAt/;
 
 const PHASE_DIR = '.planning/milestones/v7.0-phases/47-correctness-data-integrity';
 
@@ -28,6 +28,8 @@ const PHASE_DIR = '.planning/milestones/v7.0-phases/47-correctness-data-integrit
  * be gone, so nothing stays exempt by accident.
  */
 export const ALLOWLIST: Record<string, string> = {
+  'src/lib/photo-details-write.ts':
+    'Writes the details of a photo its two callers have already loaded with a filter, no photo read.',
   'src/lib/prepare-image.ts':
     'Browser-side upload helper; `photo: {` is the upload response object, no database access.',
   'src/lib/permissions.ts':
@@ -45,6 +47,9 @@ const MUST_FILTER = [
   'src/lib/photo-queries.ts',
   'src/app/sitemap.ts',
   'src/lib/dashboard-actions.ts',
+  'src/app/(dashboard)/dashboard/relative-home.tsx',
+  'src/app/(dashboard)/dashboard/photos/my-photos.tsx',
+  'src/app/(dashboard)/dashboard/shared/page.tsx',
   'src/app/(dashboard)/dashboard/page.tsx',
   'src/app/(dashboard)/dashboard/photos/page.tsx',
   'src/app/(dashboard)/dashboard/photos/featured/page.tsx',

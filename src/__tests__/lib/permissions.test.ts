@@ -4,8 +4,8 @@ import {
   actorFromSession,
   isAdminish,
   canMutateCollection,
-  canEditPhoto,
-  canAddPhotoToCollection,
+  canPublish,
+  canWriteDetails,
   canDeletePhoto,
   type Actor,
 } from '@/lib/permissions';
@@ -18,9 +18,6 @@ const surface = { kind: 'surface', createdById: null };
 const ownAlbum = { kind: 'album', createdById: 'member-1' };
 const otherAlbum = { kind: 'album', createdById: 'someone-else' };
 const nullAlbum = { kind: 'album', createdById: null };
-
-const ownPhoto = { uploadedById: 'member-1' };
-const otherPhoto = { uploadedById: 'someone-else' };
 
 describe('toRole', () => {
   it('passes owner and admin through', () => {
@@ -79,48 +76,31 @@ describe('canMutateCollection', () => {
     expect(canMutateCollection(owner, otherAlbum)).toBe(true);
   });
 
-  it('members can mutate only albums they created', () => {
-    expect(canMutateCollection(member, ownAlbum)).toBe(true);
-    expect(canMutateCollection(member, otherAlbum)).toBe(false);
-  });
-
-  it('null createdById counts as owner-created for members', () => {
-    expect(canMutateCollection(member, nullAlbum)).toBe(false);
+  it('members change no album, not even one they made: albums are public at once', () => {
+    for (const album of [ownAlbum, otherAlbum, nullAlbum]) {
+      expect(canMutateCollection(member, album)).toBe(false);
+    }
   });
 });
 
-describe('canEditPhoto', () => {
-  it('members can edit only their own photos', () => {
-    expect(canEditPhoto(member, ownPhoto)).toBe(true);
-    expect(canEditPhoto(member, otherPhoto)).toBe(false);
-  });
-
-  it('admin and owner can edit any photo', () => {
-    expect(canEditPhoto(admin, otherPhoto)).toBe(true);
-    expect(canEditPhoto(owner, otherPhoto)).toBe(true);
+describe('canPublish (INVITE-01)', () => {
+  it('is the owner alone', () => {
+    expect([owner, admin, member].map(canPublish)).toEqual([true, false, false]);
   });
 });
 
-describe('canAddPhotoToCollection', () => {
-  it('member + own album + own photo is allowed', () => {
-    expect(canAddPhotoToCollection(member, ownAlbum, ownPhoto)).toBe(true);
+describe('canWriteDetails (INVITE-04)', () => {
+  const waiting = { uploadedById: 'member-1', published: false };
+
+  it('the sender writes until the photo is approved', () => {
+    expect(canWriteDetails(member, waiting)).toBe(true);
+    expect(canWriteDetails(member, { ...waiting, published: true })).toBe(false);
   });
 
-  it("member + own album + other's photo is denied", () => {
-    expect(canAddPhotoToCollection(member, ownAlbum, otherPhoto)).toBe(false);
-  });
-
-  it("member + other's album + own photo is denied", () => {
-    expect(canAddPhotoToCollection(member, otherAlbum, ownPhoto)).toBe(false);
-  });
-
-  it('admin can add any photo to any album but not to a surface', () => {
-    expect(canAddPhotoToCollection(admin, otherAlbum, otherPhoto)).toBe(true);
-    expect(canAddPhotoToCollection(admin, surface, otherPhoto)).toBe(false);
-  });
-
-  it('owner can add to a surface', () => {
-    expect(canAddPhotoToCollection(owner, surface, otherPhoto)).toBe(true);
+  it("nobody else's photo, whatever the role; the owner always", () => {
+    expect(canWriteDetails(member, { ...waiting, uploadedById: 'someone-else' })).toBe(false);
+    expect(canWriteDetails(admin, waiting)).toBe(false);
+    expect(canWriteDetails(owner, { ...waiting, published: true })).toBe(true);
   });
 });
 

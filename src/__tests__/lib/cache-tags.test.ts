@@ -225,7 +225,8 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
       'src/lib/dashboard-actions.ts',
       'src/lib/family-tree/actions.ts',
       'src/lib/photo-alt-actions.ts',
-      'src/lib/photo-details-actions.ts',
+      // Called inside savePhotoDetails and approvePhotos, which both invalidate.
+      'src/lib/photo-details-write.ts',
       'src/lib/shared-actions.ts',
       'src/lib/trash-actions.ts',
       // The purge helper: invalidated by its only callers (below).

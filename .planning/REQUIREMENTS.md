@@ -49,10 +49,10 @@
 
 ### Inviting Relatives — INVITE
 
-- [ ] **INVITE-01**: Photos from every signed-in person except the owner wait for the owner's approval, and the person who sent them sees "Waiting for approval" on their own.
-- [ ] **INVITE-02**: An invited relative can go from the invite email to their first photo on a phone without help. The whole path is tested as a new member.
-- [ ] **INVITE-03**: A signed-in relative lands on a page that says in plain words what they can do, and doesn't show controls they can't use.
-- [ ] **INVITE-04**: A signed-in relative can add a caption, date, place and people to their own photos before the owner approves them.
+- [x] **INVITE-01**: Photos from every signed-in person except the owner wait for the owner's approval, and the person who sent them sees "Waiting for approval" on their own.
+- [x] **INVITE-02**: An invited relative can go from the invite email to their first photo on a phone without help. The whole path is tested as a new member.
+- [x] **INVITE-03**: A signed-in relative lands on a page that says in plain words what they can do, and doesn't show controls they can't use.
+- [x] **INVITE-04**: A signed-in relative can add a caption, date, place and people to their own photos before the owner approves them.
 
 ### Home Page — HOME
 
@@ -113,10 +113,10 @@ Only the owner can do these. Only the first one is needed to finish a phase (FIX
 | REVIEW-03 | Phase 53 | Complete |
 | REVIEW-04 | Phase 53 | Complete |
 | REVIEW-05 | Phase 53 | Complete |
-| INVITE-01 | Phase 55 | Pending |
-| INVITE-02 | Phase 55 | Pending |
-| INVITE-03 | Phase 55 | Pending |
-| INVITE-04 | Phase 55 | Pending |
+| INVITE-01 | Phase 55 | Complete |
+| INVITE-02 | Phase 55 | Complete |
+| INVITE-03 | Phase 55 | Complete |
+| INVITE-04 | Phase 55 | Complete |
 | HOME-04 | Phase 54 | Complete |
 | HOME-05 | Phase 54 | Complete |
 | FIX-01 | Phase 51 | Complete |

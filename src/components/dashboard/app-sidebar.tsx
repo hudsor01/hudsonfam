@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Image,
+  ImagePlus,
   Users,
   Heart,
   Inbox,
@@ -35,6 +36,9 @@ import { authClient } from "@/lib/auth-client";
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Overview: LayoutDashboard,
   Photos: Image,
+  Welcome: Home,
+  "Add photos": ImagePlus,
+  "Your photos": Image,
   "Hudson Family Tree": TreeDeciduous,
   Shared: Inbox,
   Members: Users,
@@ -55,6 +59,11 @@ interface AppSidebarProps {
 
 export function AppSidebar({ navLinks, userName, userEmail, userRole }: AppSidebarProps) {
   const pathname = usePathname();
+
+  // The closest match: Add photos is inside Photos.
+  const current = navLinks
+    .filter(({ href }) => pathname === href || (href !== "/dashboard" && pathname.startsWith(`${href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0];
 
   const userInitial = userName.charAt(0).toUpperCase();
 
@@ -79,10 +88,7 @@ export function AppSidebar({ navLinks, userName, userEmail, userRole }: AppSideb
           <SidebarMenu>
             {navLinks.map((link) => {
               const Icon = iconMap[link.label];
-              const isActive =
-                link.href === "/dashboard"
-                  ? pathname === "/dashboard"
-                  : pathname.startsWith(link.href);
+              const isActive = link === current;
 
               return (
                 <SidebarMenuItem key={link.href}>

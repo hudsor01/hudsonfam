@@ -14,7 +14,7 @@ import {
 } from "@/lib/images";
 import { randomUUID } from "crypto";
 import { PERMISSION_DENIED_MESSAGE } from "@/lib/action-result";
-import { actorFromSession, canMutateCollection } from "@/lib/permissions";
+import { actorFromSession, canPublish } from "@/lib/permissions";
 import {
   FEATURED_SLUG,
   FEATURED_MAX,
@@ -58,9 +58,9 @@ export function resolvePublished(
  * POST /api/photos
  *
  * Upload a photo via multipart form data.
- * Auth required (owner, admin, member; not banned). collectionId requires
- * permission to change that collection: surfaces owner-only, albums
- * creator/admin/owner. Featured capped at FEATURED_MAX.
+ * Auth required (owner, admin, member; not banned). Only the owner's photos are
+ * published here, and only the owner can put one straight into a collection;
+ * everyone else's wait for approval (INVITE-01). Featured capped at FEATURED_MAX.
  *
  * Form fields:
  *   - file: image file (required)
@@ -160,22 +160,17 @@ export async function POST(request: NextRequest) {
   // Validate collectionId if provided. All checks run before the buffer read and
   // processImage so a rejected request never creates R2 objects.
   if (collectionId) {
+    if (!canPublish(actor)) {
+      return NextResponse.json({ error: PERMISSION_DENIED_MESSAGE }, { status: 403 });
+    }
     const collection = await prisma.collection.findUnique({
       where: { id: collectionId },
-      select: { id: true, kind: true, slug: true, createdById: true },
+      select: { slug: true },
     });
     if (!collection) {
       return NextResponse.json(
         { error: "Collection not found" },
         { status: 404 }
-      );
-    }
-
-    // Surfaces are owner-only; albums require creator/admin/owner (D-06, D-07)
-    if (!canMutateCollection(actor, collection)) {
-      return NextResponse.json(
-        { error: PERMISSION_DENIED_MESSAGE },
-        { status: 403 }
       );
     }
 
@@ -215,8 +210,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Resolve published flag (VIS-01 / VIS-02 default-public behavior)
-  const finalPublished = resolvePublished(publishedRaw, collectionId);
+  // The owner's photos are public by default (VIS-01 / VIS-02); others wait.
+  const finalPublished = canPublish(actor) && resolvePublished(publishedRaw, collectionId);
 
   // Generate photo ID
   const photoId = randomUUID();

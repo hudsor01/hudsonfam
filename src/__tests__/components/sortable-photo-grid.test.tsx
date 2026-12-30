@@ -39,7 +39,6 @@ describe('SortablePhotoGrid thumbnail alt (IN-B04)', () => {
           { photoId: 'p2', caption: 'Lake day', altText: '', layout: 'auto' },
           { photoId: 'p3', caption: '', altText: null, layout: 'auto' },
         ]}
-        readOnly
       />,
     );
     expect(screen.getAllByRole('img').map((img) => img.getAttribute('alt'))).toEqual([
@@ -76,22 +75,12 @@ describe('SortablePhotoGrid control names (IN-B05)', () => {
   });
 });
 
-describe('SortablePhotoGrid readOnly', () => {
-  it('renders one thumbnail per item and no controls', () => {
-    render(<SortablePhotoGrid collectionId="c1" items={items} readOnly />);
-    expect(screen.getAllByRole('img')).toHaveLength(2);
-    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
-    expect(screen.queryByText(/to reorder$/)).toBeNull();
-    expect(screen.queryByRole('combobox')).toBeNull();
-  });
-
+describe('SortablePhotoGrid editable', () => {
   it('renders the empty state with zero items', () => {
-    render(<SortablePhotoGrid collectionId="c1" items={[]} readOnly />);
+    render(<SortablePhotoGrid collectionId="c1" items={[]} />);
     expect(screen.getByText('No photos in this collection yet')).toBeDefined();
   });
-});
 
-describe('SortablePhotoGrid editable', () => {
   it('renders a Remove button per item by default', () => {
     render(<SortablePhotoGrid collectionId="c1" items={items} />);
     expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(2);

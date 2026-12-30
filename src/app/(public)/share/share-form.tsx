@@ -299,7 +299,7 @@ export function ShareForm({ about }: { about: SharedAbout }) {
                         width={400}
                         height={400}
                         unoptimized
-                        className="size-full object-cover"
+                        className="size-full photo-crop"
                         onError={() => patch(photo.id, { url: null })}
                       />
                     ) : (

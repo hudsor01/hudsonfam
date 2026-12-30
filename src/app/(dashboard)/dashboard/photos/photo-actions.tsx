@@ -37,7 +37,6 @@ interface PhotoActionsProps {
   photoId: string;
   photoName: string;
   role: Role;
-  isPhotoOwner: boolean;
   collections: MenuCollection[];
   memberCollectionIds: string[];
   /** Passed only when the viewer may delete (owner/admin); omitted hides Move to Trash. */
@@ -48,7 +47,6 @@ export function PhotoActions({
   photoId,
   photoName,
   role,
-  isPhotoOwner,
   collections,
   memberCollectionIds,
   deleteAction,
@@ -58,8 +56,7 @@ export function PhotoActions({
 
   const menu = buildPhotoMenu({
     role,
-    isPhotoOwner,
-    collections,
+      collections,
     canDelete: Boolean(deleteAction),
   });
 

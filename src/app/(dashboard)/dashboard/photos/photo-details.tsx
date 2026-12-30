@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useSelector } from "@tanstack/react-form";
@@ -23,6 +23,9 @@ import { ACTION_FALLBACK_MESSAGE, actionErrorMessage } from "@/lib/action-result
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
 import { photoDetailsSchema, type PhotoDetailsValues } from "@/lib/photo-details";
 import { savePhotoDetails } from "@/lib/photo-details-actions";
+import { approvePhotos } from "@/lib/shared-actions";
+import { focusTop } from "../shared/focus-top";
+import { GoesTo, type AlbumOption } from "../shared/goes-to";
 import { EDIT_TRIGGER } from "./alt-text-review";
 import { PeopleField } from "./people-field";
 
@@ -30,28 +33,87 @@ interface PhotoDetailsProps {
   photoId: string;
   photoName: string;
   initial: PhotoDetailsValues;
-  /** Something is already shown to visitors. */
+  /** Something has been written already. */
   saved: boolean;
   /** A caption written for the dashboard only, offered here. */
   suggestion: string | null;
   people: PersonOption[];
+  /**
+   * "live": the owner changes what visitors see. "waiting": the sender writes it
+   * before the photo is approved. "approve": the owner puts it right and approves.
+   */
+  mode?: "live" | "waiting" | "approve";
+  /** For "approve": the albums it can go in. */
+  albums?: AlbumOption[];
 }
 
-/** Caption, date, place and people: what visitors see with the photo. Owner only. */
+const COPY = {
+  live: {
+    title: "Photo details",
+    text: "Visitors see these when they open the photo. Leave out anything you don\u2019t know.",
+    save: "Save details",
+    saving: "Saving...",
+    done: "Photo details saved",
+  },
+  waiting: {
+    title: "About this photo",
+    text: "Visitors see these with the photo once it\u2019s approved. Leave out anything you don\u2019t know.",
+    save: "Save details",
+    saving: "Saving...",
+    done: "Photo details saved",
+  },
+  approve: {
+    title: "Review photo",
+    text: "Put anything right, then approve it. It appears on the site at once.",
+    save: "Approve",
+    saving: "Approving...",
+    done: "Approved. It\u2019s on the site now.",
+  },
+} as const;
+const ALREADY_APPROVED = "This photo is on the site already, so its details can\u2019t be changed here any more.";
+const ALREADY_DECIDED = "This photo isn\u2019t waiting any more.";
+
+/** Caption, date, place and people: what visitors see with the photo. */
 export function PhotoDetails({ photoName, saved, ...form }: PhotoDetailsProps) {
+  const { mode = "live" } = form;
   const [open, setOpen] = useState(false);
-  const label = saved ? "Edit details" : "Add details";
+  const approved = useRef(false);
+  const label = mode === "approve" ? "Review" : saved ? "Edit details" : "Add details";
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger aria-label={`${label} for ${photoName}`} className={EDIT_TRIGGER}>
-        {label}
-      </DialogTrigger>
+      {mode === "live" ? (
+        <DialogTrigger aria-label={`${label} for ${photoName}`} className={EDIT_TRIGGER}>
+          {label}
+        </DialogTrigger>
+      ) : (
+        <DialogTrigger asChild>
+          <Button
+            variant={mode === "approve" ? "default" : "outline"}
+            className="h-11 w-full"
+            aria-label={mode === "approve" ? `Review ${photoName}` : `${label} for ${photoName}`}
+          >
+            {label}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent
         className="sm:max-w-lg max-h-[90dvh] overflow-y-auto"
         // A tap beside the form must not lose what was typed.
         onInteractOutside={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => {
+          if (!approved.current) return;
+          e.preventDefault();
+          focusTop();
+        }}
       >
-        <DetailsForm {...form} onClose={() => setOpen(false)} />
+        <DetailsForm
+          {...form}
+          mode={mode}
+          onClose={(done) => {
+            approved.current = done && mode === "approve";
+            setOpen(false);
+          }}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -62,23 +124,40 @@ function DetailsForm({
   initial,
   suggestion,
   people,
+  mode,
+  albums,
   onClose,
-}: Omit<PhotoDetailsProps, "photoName" | "saved"> & { onClose: () => void }) {
+}: Omit<PhotoDetailsProps, "photoName" | "saved" | "mode"> & {
+  mode: keyof typeof COPY;
+  onClose: (done: boolean) => void;
+}) {
   const router = useRouter();
   const fieldId = (name: string) => `photo-${name}-${photoId}`;
+  const [goesTo, setGoesTo] = useState("photos");
+  const copy = COPY[mode];
 
   const form = useZodForm({
     defaultValues: initial,
     schema: photoDetailsSchema,
     onSubmit: async ({ value }) => {
       try {
-        const result = await savePhotoDetails(photoId, value);
+        const result =
+          mode === "approve"
+            ? await approvePhotos([{ id: photoId, details: value }], goesTo)
+            : await savePhotoDetails(photoId, value);
         if (!result.ok) {
-          toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
+          const decided =
+            mode === "waiting" && result.error === "PERMISSION_DENIED"
+              ? ALREADY_APPROVED
+              : mode === "approve" && result.error === "CONCURRENT_CHANGE"
+                ? ALREADY_DECIDED
+                : null;
+          if (decided) router.refresh();
+          toast.error(decided ?? actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
           return;
         }
-        toast.success("Photo details saved");
-        onClose();
+        toast.success(copy.done);
+        onClose(true);
         router.refresh();
       } catch {
         toast.error(ACTION_FALLBACK_MESSAGE);
@@ -105,10 +184,8 @@ function DetailsForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>Photo details</DialogTitle>
-        <DialogDescription>
-          Visitors see these when they open the photo. Leave out anything you don&rsquo;t know.
-        </DialogDescription>
+        <DialogTitle>{copy.title}</DialogTitle>
+        <DialogDescription>{copy.text}</DialogDescription>
       </DialogHeader>
 
       <Image
@@ -171,6 +248,7 @@ function DetailsForm({
             <Input
               id={fieldId("date")}
               label="When"
+              className="h-11"
               placeholder="about 1985, Summer 1992"
               value={field.state.value}
               onChange={(e) => field.handleChange(e.target.value)}
@@ -184,6 +262,7 @@ function DetailsForm({
             <Input
               id={fieldId("place")}
               label="Where"
+              className="h-11"
               placeholder="Corpus Christi, Texas"
               value={field.state.value}
               onChange={(e) => field.handleChange(e.target.value)}
@@ -206,14 +285,18 @@ function DetailsForm({
         )}
       </form.Field>
 
+      {mode === "approve" && (
+        <GoesTo id={fieldId("goesTo")} value={goesTo} onChange={setGoesTo} albums={albums} />
+      )}
+
       <form.Subscribe selector={(s) => s.isSubmitting}>
         {(saving) => (
           <DialogFooter className="gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            <Button type="button" variant="ghost" className="h-11" onClick={() => onClose(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={saving}>
-              {saving ? "Saving..." : "Save details"}
+            <Button type="submit" className="h-11" disabled={saving}>
+              {saving ? copy.saving : copy.save}
             </Button>
           </DialogFooter>
         )}

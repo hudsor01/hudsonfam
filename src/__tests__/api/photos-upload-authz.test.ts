@@ -31,10 +31,11 @@ function session(role: Role, id = `${role}-1`, banned: boolean | null = false) {
   return { user: { id, role, banned }, session: { id: 'sess-1' } };
 }
 
-function request(collectionId?: string): NextRequest {
+function request(collectionId?: string, published?: string): NextRequest {
   const fd = new FormData();
   fd.set('file', new File([new Uint8Array([0xff, 0xd8, 0xff])], 'a.jpg', { type: 'image/jpeg' }));
   if (collectionId) fd.set('collectionId', collectionId);
+  if (published) fd.set('published', published);
   return { headers: new Headers(), formData: async () => fd } as unknown as NextRequest;
 }
 
@@ -169,45 +170,42 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
     });
   });
 
-  it('accepts a member upload into an album they created', async () => {
-    getSessionMock.mockResolvedValue(session('member', 'member-1'));
+  it('puts an owner upload straight into an album, published', async () => {
+    getSessionMock.mockResolvedValue(session('owner'));
     prismaMock.collection.findUnique.mockResolvedValue(album('member-1'));
-    prismaMock.collectionPhoto.count.mockResolvedValue(0);
     const res = await POST(request('album-1'));
     expect(res.status).toBe(201);
-    expect(processImageMock).toHaveBeenCalledTimes(1);
-    expect(prismaMock.photo.create.mock.calls[0][0].data.uploadedById).toBe('member-1');
-    expect(prismaMock.photo.create.mock.calls[0][0].data.collections.create).toEqual({
-      collectionId: 'album-1',
-      sortOrder: 0,
+    expect(prismaMock.photo.create.mock.calls[0][0].data).toMatchObject({
+      published: true,
+      uploadedById: 'owner-1',
+      collections: { create: { collectionId: 'album-1', sortOrder: 0 } },
     });
   });
 
-  it("returns 403 when a member uploads into another member's album", async () => {
-    getSessionMock.mockResolvedValue(session('member', 'member-1'));
-    prismaMock.collection.findUnique.mockResolvedValue(album('member-2'));
-    const res = await POST(request('album-1'));
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: PERMISSION_DENIED_MESSAGE });
-    expect(processImageMock).not.toHaveBeenCalled();
-  });
+  it.each<Role>(['member', 'admin'])(
+    'returns 403 when a %s uploads into an album, even their own: an album is public (INVITE-01)',
+    async (role) => {
+      getSessionMock.mockResolvedValue(session(role));
+      prismaMock.collection.findUnique.mockResolvedValue(album(`${role}-1`));
+      const res = await POST(request('album-1'));
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: PERMISSION_DENIED_MESSAGE });
+      expect(processImageMock).not.toHaveBeenCalled();
+      expect(prismaMock.photo.create).not.toHaveBeenCalled();
+    },
+  );
 
-  it('returns 403 when a member uploads into an owner-created album (createdById null)', async () => {
-    getSessionMock.mockResolvedValue(session('member', 'member-1'));
-    prismaMock.collection.findUnique.mockResolvedValue(album(null));
-    const res = await POST(request('album-1'));
-    expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: PERMISSION_DENIED_MESSAGE });
-    expect(processImageMock).not.toHaveBeenCalled();
-  });
-
-  it("accepts an admin upload into any album", async () => {
-    getSessionMock.mockResolvedValue(session('admin'));
-    prismaMock.collection.findUnique.mockResolvedValue(album('member-2'));
-    prismaMock.collectionPhoto.count.mockResolvedValue(3);
-    const res = await POST(request('album-1'));
+  it.each([
+    ['owner', undefined, true],
+    ['owner', 'false', false],
+    ['admin', 'true', false],
+    ['member', 'true', false],
+    ['member', undefined, false],
+  ] as const)('a %s photo sent with published=%s is published: %s (INVITE-01)', async (role, asked, published) => {
+    getSessionMock.mockResolvedValue(session(role));
+    const res = await POST(request(undefined, asked));
     expect(res.status).toBe(201);
-    expect(processImageMock).toHaveBeenCalledTimes(1);
+    expect(prismaMock.photo.create.mock.calls[0][0].data.published).toBe(published);
   });
 
   it('returns 404 for an unknown collectionId', async () => {
@@ -219,14 +217,14 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
     expect(processImageMock).not.toHaveBeenCalled();
   });
 
-  it('loads only the fields needed for the permission check', async () => {
+  it('loads only the field the Featured cap needs', async () => {
     getSessionMock.mockResolvedValue(session('owner'));
     prismaMock.collection.findUnique.mockResolvedValue(album(null));
     prismaMock.collectionPhoto.count.mockResolvedValue(0);
     await POST(request('album-1'));
     expect(prismaMock.collection.findUnique).toHaveBeenCalledWith({
       where: { id: 'album-1' },
-      select: { id: true, kind: true, slug: true, createdById: true },
+      select: { slug: true },
     });
   });
 

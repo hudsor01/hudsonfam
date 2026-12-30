@@ -25,7 +25,7 @@ const all = [memorial, featured, albumA];
 
 describe('buildPhotoMenu', () => {
   it('gives the owner surfaces first, then albums, with a separator and Delete', () => {
-    const menu = buildPhotoMenu({ role: 'owner', isPhotoOwner: false, collections: all, canDelete: true });
+    const menu = buildPhotoMenu({ role: 'owner', collections: all, canDelete: true });
     expect(menu.surfaceItems).toEqual([memorial, featured]);
     expect(menu.albumItems).toEqual([albumA]);
     expect(menu.showCollections).toBe(true);
@@ -34,41 +34,32 @@ describe('buildPhotoMenu', () => {
   });
 
   it('drops surfaces for an admin even when they are passed in', () => {
-    const menu = buildPhotoMenu({ role: 'admin', isPhotoOwner: false, collections: all, canDelete: true });
+    const menu = buildPhotoMenu({ role: 'admin', collections: all, canDelete: true });
     expect(menu.surfaceItems).toEqual([]);
     expect(menu.albumItems).toEqual([albumA]);
     expect(menu.showSeparatorBetweenGroups).toBe(false);
     expect(menu.showDelete).toBe(true);
   });
 
-  it("leaves a member on someone else's photo with View Full Size only", () => {
-    const menu = buildPhotoMenu({ role: 'member', isPhotoOwner: false, collections: all, canDelete: false });
+  it('leaves a member with View Full Size only', () => {
+    const menu = buildPhotoMenu({ role: 'member', collections: all, canDelete: false });
     expect(menu.surfaceItems).toEqual([]);
     expect(menu.albumItems).toEqual([]);
     expect(menu.showCollections).toBe(false);
     expect(menu.showDelete).toBe(false);
   });
 
-  it('offers a member their own albums for their own photo, never Delete', () => {
-    const own: MenuCollection = { id: 'c-own', title: 'My Album', kind: 'album' };
-    const menu = buildPhotoMenu({ role: 'member', isPhotoOwner: true, collections: [memorial, own], canDelete: false });
-    expect(menu.surfaceItems).toEqual([]);
-    expect(menu.albumItems).toEqual([own]);
-    expect(menu.showCollections).toBe(true);
-    expect(menu.showDelete).toBe(false);
-  });
-
   it('hides the collection sub-menu when nothing is eligible', () => {
-    const menu = buildPhotoMenu({ role: 'owner', isPhotoOwner: true, collections: [], canDelete: true });
+    const menu = buildPhotoMenu({ role: 'owner', collections: [], canDelete: true });
     expect(menu.showCollections).toBe(false);
     expect(menu.showSeparatorBetweenGroups).toBe(false);
   });
 
   it('hides Delete whenever canDelete is false, regardless of role', () => {
     for (const role of ['owner', 'admin', 'member'] as const) {
-      expect(buildPhotoMenu({ role, isPhotoOwner: true, collections: all, canDelete: false }).showDelete).toBe(false);
+      expect(buildPhotoMenu({ role, collections: all, canDelete: false }).showDelete).toBe(false);
     }
-    expect(buildPhotoMenu({ role: 'member', isPhotoOwner: true, collections: all, canDelete: true }).showDelete).toBe(false);
+    expect(buildPhotoMenu({ role: 'member', collections: all, canDelete: true }).showDelete).toBe(false);
   });
 });
 
@@ -93,7 +84,6 @@ function renderOwner(deleteAction = vi.fn()) {
       photoId="p-1"
       photoName="IMG_1.jpg"
       role="owner"
-      isPhotoOwner={false}
       collections={all}
       memberCollectionIds={[]}
       deleteAction={deleteAction}
@@ -130,13 +120,12 @@ describe('PhotoActions', () => {
     expect(document.body.textContent).not.toMatch(/publish/i);
   });
 
-  it("shows only View Full Size to a member on someone else's photo", async () => {
+  it('shows only View Full Size to a member', async () => {
     render(
       <PhotoActions
         photoId="p-1"
         photoName="IMG_1.jpg"
         role="member"
-        isPhotoOwner={false}
         collections={[]}
         memberCollectionIds={[]}
       />
@@ -199,7 +188,6 @@ describe('PhotoActions', () => {
         photoId="p-1"
         photoName="IMG_1.jpg"
         role="admin"
-        isPhotoOwner={false}
         collections={[albumA]}
         memberCollectionIds={[]}
         deleteAction={deleteAction}
@@ -297,7 +285,6 @@ describe('PhotoActions trigger naming and focus (QUAL-06)', () => {
         photoId="p1"
         photoName="IMG_1.jpg"
         role="member"
-        isPhotoOwner={false}
         collections={[]}
         memberCollectionIds={[]}
       />

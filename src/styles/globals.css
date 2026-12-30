@@ -436,3 +436,10 @@
     border-radius: 0 !important;
   }
 }
+
+/* A photo cropped to fill its box. Faces are near the top of a tall photo, so more
+   of the top is kept than of the bottom. Wide photos are not affected. */
+@utility photo-crop {
+  object-fit: cover;
+  object-position: 50% 15%;
+}

@@ -63,7 +63,7 @@ describe('GET /api/images/[...path] auth gate', () => {
   });
 
   it('returns 401 for an unpublished photo with no session', async () => {
-    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: false, originalPath: null } as never);
+    prismaMock.photo.findUnique.mockResolvedValue({ uploadedById: 'user-1', published: false, originalPath: null } as never);
     mockGetSession.mockResolvedValue(null);
 
     const res = await call('p1');
@@ -73,7 +73,7 @@ describe('GET /api/images/[...path] auth gate', () => {
   });
 
   it('returns 401 and revokes sessions for a banned user requesting an unpublished photo', async () => {
-    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: false, originalPath: null } as never);
+    prismaMock.photo.findUnique.mockResolvedValue({ uploadedById: 'user-1', published: false, originalPath: null } as never);
     mockGetSession.mockResolvedValue(makeSession({ banned: true }));
 
     const res = await call('p1');
@@ -83,8 +83,8 @@ describe('GET /api/images/[...path] auth gate', () => {
     expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
   });
 
-  it.each([false, null, undefined])('serves an unpublished photo when banned is %s', async (banned) => {
-    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: false, originalPath: null } as never);
+  it.each([false, null, undefined])('serves a waiting photo to its sender when banned is %s', async (banned) => {
+    prismaMock.photo.findUnique.mockResolvedValue({ uploadedById: 'user-1', published: false, originalPath: null } as never);
     mockGetSession.mockResolvedValue(makeSession({ banned }));
 
     const res = await call('p1');
@@ -135,7 +135,7 @@ describe('cache headers (SEC-02)', () => {
   });
 
   it('unpublished photo with a session is private, no-store, noindex', async () => {
-    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: false, originalPath: null } as never);
+    prismaMock.photo.findUnique.mockResolvedValue({ uploadedById: 'user-1', published: false, originalPath: null } as never);
     mockGetSession.mockResolvedValue(makeSession({}));
     const res = await call('p1');
     expect(res.status).toBe(200);
@@ -146,7 +146,7 @@ describe('cache headers (SEC-02)', () => {
   });
 
   it('401 is no-store', async () => {
-    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: false, originalPath: null } as never);
+    prismaMock.photo.findUnique.mockResolvedValue({ uploadedById: 'user-1', published: false, originalPath: null } as never);
     mockGetSession.mockResolvedValue(null);
     const res = await call('p1');
     expect(res.status).toBe(401);
@@ -366,13 +366,22 @@ describe('trashed photos (DATA-06 / D-18)', () => {
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
   });
 
-  it('keeps a live unpublished photo behind any active session (deletedAt null)', async () => {
-    prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published: false, originalPath: null, deletedAt: null } as never);
-    mockGetSession.mockResolvedValue(makeSession({ role: 'member' }));
+  // INVITE-01: a waiting photo is for the owner and the person who sent it.
+  it.each([
+    ['the sender', { id: 'sender' }, 200],
+    ['the owner', { id: 'someone', role: 'owner' }, 200],
+    ['another relative', { id: 'someone', role: 'member' }, 404],
+    ['an admin who did not send it', { id: 'someone', role: 'admin' }, 404],
+  ])('a waiting photo for %s', async (_who, user, status) => {
+    prismaMock.photo.findUnique.mockResolvedValue({
+      uploadedById: 'sender', published: false, originalPath: null, deletedAt: null,
+    } as never);
+    mockGetSession.mockResolvedValue(makeSession(user));
 
     const res = await call('p1');
 
-    expect(res.status).toBe(200);
-    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(res.status).toBe(status);
+    expect(res.headers.get('Cache-Control')).toMatch(/no-store/);
+    expect(mockSend).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
   });
 });

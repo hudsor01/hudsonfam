@@ -10,9 +10,9 @@ const deleteImageFiles = vi.fn();
 vi.mock('@/lib/images', () => ({ deleteImageFiles: (...a: unknown[]) => deleteImageFiles(...a) }));
 
 import { passthroughTransaction, prismaMock } from '../mocks/prisma';
-import { approveShared, eraseShared, removeShared, restoreShared } from '@/lib/shared-actions';
+import { approvePhotos, approveShared, eraseShared, removeShared, restoreShared } from '@/lib/shared-actions';
 import { reviewSchema, toReview, type ReviewValues } from '@/lib/shared-item';
-import { purgeExpiredShared } from '@/lib/shared-items';
+import { purgeExpiredShared, waitingCount } from '@/lib/shared-items';
 
 const VALUES: ReviewValues = {
   name: 'Ann', memory: 'He taught me to fish.', caption: '', date: 'about 1985', place: '', people: [], goesTo: 'memorial', leftOut: [],
@@ -109,6 +109,74 @@ describe('approveShared', () => {
   });
 });
 
+describe('approvePhotos: photos from signed-in relatives (INVITE-01)', () => {
+  const details = { caption: 'At the lake', date: '1985', place: '', people: [{ personId: 'ann', name: 'stale' }] };
+  const bare = { caption: '', date: '', place: '', people: [] };
+  const both = [{ id: 'p1', details }, { id: 'p2', details: bare }];
+  const waiting = (...ids: string[]) =>
+    prismaMock.photo.findMany.mockResolvedValue(ids.map((id) => ({ id, people: [] })));
+  const published = () =>
+    prismaMock.photo.update.mock.calls.map((c) => c[0]).filter((c) => c.data.published);
+
+  beforeEach(() => {
+    waiting('p1', 'p2');
+    prismaMock.familyPerson.findMany.mockResolvedValue([{ id: 'ann', name: 'Ann Hudson' }]);
+  });
+
+  it('publishes them in order, with the details the owner saw', async () => {
+    expect(await approvePhotos(both, 'c1')).toEqual({ ok: true });
+    expect(prismaMock.photo.findMany.mock.calls[0][0].where).toEqual({
+      id: { in: ['p1', 'p2'] }, published: false, deletedAt: null,
+    });
+    expect(prismaMock.photo.update.mock.calls[0][0].data).toEqual({
+      storyCaption: 'At the lake', storyDate: '1985', storyPlace: null,
+    });
+    expect(prismaMock.photoPerson.createMany.mock.calls[0][0].data).toEqual([
+      { photoId: 'p1', personId: 'ann', name: 'Ann Hudson', position: 0 },
+    ]);
+    expect(published()).toEqual([
+      { where: { id: 'p1' }, data: { published: true, collections: { create: { collectionId: 'c1', sortOrder: 5 } } } },
+      { where: { id: 'p2' }, data: { published: true, collections: { create: { collectionId: 'c1', sortOrder: 6 } } } },
+    ]);
+    expect(updateTag).toHaveBeenCalledWith('public-photos');
+  });
+
+  it('photos for the Photos page join no album', async () => {
+    await approvePhotos(both, 'photos');
+    expect(published()[0].data).toEqual({ published: true });
+    expect(prismaMock.collection.findFirst).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['one that is not waiting any more', () => waiting('p1'), both, 'c1', 'CONCURRENT_CHANGE'],
+    ['an album that is gone', () => prismaMock.collection.findFirst.mockResolvedValue(null), both, 'x', 'NOT_FOUND'],
+    ['the same photo twice', () => {}, [both[0], both[0]], 'c1', 'INVALID_INPUT'],
+    ['no photo at all', () => {}, [], 'c1', 'INVALID_INPUT'],
+    ['contact details', () => {}, [{ id: 'p1', details: { ...bare, caption: 'Call 214-555-0100' } }], 'c1', 'INVALID_INPUT'],
+  ])('refuses %s, and publishes nothing', async (_what, arrange, photos, goesTo, code) => {
+    arrange();
+    expect(await approvePhotos(photos, goesTo)).toEqual({ ok: false, error: code });
+    expect(prismaMock.photo.update).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it('undoes the ones before it when a person is gone from the tree', async () => {
+    prismaMock.familyPerson.findMany.mockResolvedValue([]);
+    let outcome = 'committed';
+    prismaMock.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+      try {
+        return await fn(prismaMock);
+      } catch (err) {
+        outcome = 'rolled back';
+        throw err;
+      }
+    });
+    expect(await approvePhotos([both[1], both[0]], 'photos')).toEqual({ ok: false, error: 'NOT_FOUND' });
+    expect(outcome).toBe('rolled back');
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+});
+
 describe('decline, take down, put back, erase', () => {
   it('declining or taking down moves it to the Trash and off the site', async () => {
     expect(await removeShared('i1')).toEqual({ ok: true });
@@ -135,6 +203,7 @@ describe('decline, take down, put back, erase', () => {
 
   it.each([
     ['approveShared', () => approveShared('i1', VALUES, SHOWN)],
+    ['approvePhotos', () => approvePhotos([{ id: 'p1', details: { caption: '', date: '', place: '', people: [] } }], 'photos')],
     ['removeShared', () => removeShared('i1')],
     ['restoreShared', () => restoreShared('i1')],
     ['eraseShared', () => eraseShared('i1')],
@@ -145,6 +214,13 @@ describe('decline, take down, put back, erase', () => {
     expect(prismaMock.sharedItem.updateMany).not.toHaveBeenCalled();
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
+});
+
+it('waitingCount adds what was sent in and what relatives uploaded', async () => {
+  prismaMock.sharedItem.count.mockResolvedValue(2);
+  prismaMock.photo.count.mockResolvedValue(3);
+  expect(await waitingCount()).toBe(5);
+  expect(prismaMock.photo.count).toHaveBeenCalledWith({ where: { published: false, deletedAt: null } });
 });
 
 describe('purgeExpiredShared', () => {

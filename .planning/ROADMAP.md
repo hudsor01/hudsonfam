@@ -187,7 +187,7 @@
 - [ ] **Phase 51: In Memory Gallery and Audit Fixes** - All his photos on the In Memory page, links to and from the family tree, and the six smaller fixes. No database change
 - [x] **Phase 52: Photo Stories** - Photos show who, when and where, and link to the family tree. Database change
 - [x] **Phase 53: Sharing and Owner Approval** - Anyone can send a photo or memory without an account, and the owner approves it first. Database change
-- [ ] **Phase 54: Home Page** - The newest photos and memories, with direct links to the family tree and the In Memory page
+- [x] **Phase 54: Home Page** - The newest photos and memories, with direct links to the family tree and the In Memory page
 - [ ] **Phase 55: Inviting Relatives** - An invited relative can add a first photo on a phone without help, and it waits for approval
 
 ### Phase Details
@@ -254,7 +254,7 @@
   2. With no new photos or memories to show, a visitor sees no empty section or heading
   3. A visitor can go from the home page to the family tree and to the In Memory page without opening the menu, on a phone and on a computer
 
-**Plans**: 1/1 built (54-01); waiting for the owner to merge
+**Plans**: 1/1 live (54-01, #65, 2026-12-30)
 **Notes**: The "Share a photo or memory" button added to the home page in Phase 53 stays.
 **UI hint**: yes
 
@@ -270,7 +270,7 @@
   3. A signed-in relative sees "Waiting for approval" on their own photos, and can add a caption, date, place and people to them before the owner approves them
   4. The owner finds photos from every other signed-in person in the same approval list, and none is public before it is approved
 
-**Plans**: TBD
+**Plans**: 1/1 built (55-01); waiting for the owner to merge
 **Notes**: Until this phase is live, a signed-in relative's upload is public straight away, so the owner sends the invites after it.
 **UI hint**: yes
 
@@ -281,5 +281,5 @@
 | 51. In Memory Gallery and Audit Fixes | 1/1 | Live, owner review pending (FIX-03) | - |
 | 52. Photo Stories | 1/1 | Live (#63) | 2026-12-30 |
 | 53. Sharing and Owner Approval | 1/1 | Live (#64) | 2026-12-30 |
-| 54. Home Page | 1/1 | Built, waiting for the merge | - |
-| 55. Inviting Relatives | 0/TBD | Not started | - |
+| 54. Home Page | 1/1 | Live (#65) | 2026-12-30 |
+| 55. Inviting Relatives | 1/1 | Built, waiting for the merge | - |

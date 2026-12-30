@@ -1,9 +1,9 @@
 // Replaces the prod-readiness Phase 39 page-identifier scans (QUAL-01, D-10):
 // the Featured and album edit dashboard pages are rendered, and the props they
-// hand to SortablePhotoGrid / PhotoLibraryPicker are asserted. T-48-25: a member
-// on another user's album gets a read-only grid, no picker and no library read.
+// hand to SortablePhotoGrid / PhotoLibraryPicker are asserted. The
+// album pages are for the owner and admins only (INVITE-03).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 
 // ============================================================
 // Mock setup (must be before imports of modules under test)
@@ -86,7 +86,7 @@ function member(photoId: string, sortOrder: number) {
   };
 }
 
-function sessionFor(role: 'owner' | 'admin' | 'member', id: string) {
+function sessionFor(role: 'owner' | 'admin', id: string) {
   return { user: { id, role }, session: { id: 's-1' } };
 }
 
@@ -152,7 +152,7 @@ describe('dashboard album edit page wiring', () => {
     };
   }
 
-  it('gives an owner a writable grid and the picker with the uncollected photos', async () => {
+  it('gives an owner the grid and the picker with the uncollected photos', async () => {
     mockRequireRole.mockResolvedValue(sessionFor('owner', 'owner-1'));
     prismaMock.collection.findUnique.mockResolvedValue(album('member-9'));
     mockGetUncollectedPhotos.mockResolvedValue([
@@ -165,21 +165,18 @@ describe('dashboard album edit page wiring', () => {
     expect((pickerProps[0].photos as Array<{ altText: string | null }>).map((p) => p.altText)).toEqual(['Alt u-1', null]);
     expect((gridProps[0].items as Array<{ altText: string }>)[0].altText).toBe('Alt p-1');
     expect(gridProps[0].collectionId).toBe('col-album');
-    expect(gridProps[0].readOnly).toBe(false);
     expect(pickerProps).toHaveLength(1);
     expect((pickerProps[0].photos as Array<{ id: string }>).map((p) => p.id)).toEqual(['u-1', 'u-2']);
     expect(pickerProps[0].label).toBe('Synthetic Album');
   });
 
-  it("gives a member on another user's album a read-only grid, no picker and no library read", async () => {
-    mockRequireRole.mockResolvedValue(sessionFor('member', 'member-1'));
-    prismaMock.collection.findUnique.mockResolvedValue(album('member-9'));
+  it('is closed to members, before anything is read', async () => {
+    mockRequireRole.mockRejectedValue(new Error('NEXT_REDIRECT'));
 
-    render(await EditCollectionPage({ params }));
+    await expect(EditCollectionPage({ params })).rejects.toThrow('NEXT_REDIRECT');
 
-    expect(gridProps[0].readOnly).toBe(true);
-    expect(pickerProps).toHaveLength(0);
-    expect(screen.queryByTestId('library-picker')).toBeNull();
+    expect(mockRequireRole).toHaveBeenCalledWith(['owner', 'admin']);
+    expect(prismaMock.collection.findUnique).not.toHaveBeenCalled();
     expect(mockGetUncollectedPhotos).not.toHaveBeenCalled();
   });
 

@@ -20,7 +20,9 @@ import { Button } from "@/components/ui/button";
 import { ACTION_FALLBACK_MESSAGE, actionErrorMessage, type ActionResult } from "@/lib/action-result";
 import { eraseShared, removeShared, restoreShared } from "@/lib/shared-actions";
 import type { ReviewValues } from "@/lib/shared-item";
-import { focusTop, ReviewDialog } from "./review-dialog";
+import { focusTop } from "./focus-top";
+import type { AlbumOption } from "./goes-to";
+import { ReviewDialog } from "./review-dialog";
 
 export interface SharedCardItem {
   id: string;
@@ -37,7 +39,7 @@ export interface SharedCardItem {
 
 interface SharedCardProps {
   item: SharedCardItem;
-  albums: { id: string; title: string }[];
+  albums: AlbumOption[];
   people: PersonOption[];
 }
 
@@ -81,7 +83,7 @@ export function SharedCard({ item, albums, people }: SharedCardProps) {
                   width={112}
                   height={112}
                   unoptimized
-                  className="size-28 rounded-md bg-muted object-cover"
+                  className="size-28 rounded-md bg-muted photo-crop"
                 />
               </a>
             </li>

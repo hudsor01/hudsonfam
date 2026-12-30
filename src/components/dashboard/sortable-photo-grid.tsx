@@ -44,8 +44,6 @@ function thumbAlt(item: Pick<PhotoItem, "altText" | "caption"> | undefined): str
 interface SortablePhotoGridProps {
   collectionId: string;
   items: PhotoItem[];
-  /** When true, renders thumbnails only: no drag handles, remove buttons or layout selects. */
-  readOnly?: boolean;
 }
 
 const LAYOUT_OPTIONS = ["auto", "wide", "tall", "feature"] as const;
@@ -53,7 +51,6 @@ const LAYOUT_OPTIONS = ["auto", "wide", "tall", "feature"] as const;
 export function SortablePhotoGrid({
   collectionId,
   items: initialItems,
-  readOnly = false,
 }: SortablePhotoGridProps) {
   const [items, setItems] = useState<PhotoItem[]>(initialItems);
 
@@ -132,30 +129,6 @@ export function SortablePhotoGrid({
     );
   }
 
-  if (readOnly) {
-    return (
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-        {items.map((item) => (
-          <div
-            key={item.photoId}
-            className="flex flex-col overflow-hidden rounded-lg border border-border bg-card"
-          >
-            <div className="aspect-square w-full overflow-hidden">
-              <Image
-                src={`/api/images/${item.photoId}?size=thumbnail`}
-                alt={thumbAlt(item)}
-                width={400}
-                height={400}
-                className="h-full w-full object-cover"
-                unoptimized
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   return (
     <Sortable
       value={items}
@@ -198,7 +171,7 @@ export function SortablePhotoGrid({
                   alt={thumbAlt(item)}
                   width={400}
                   height={400}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full photo-crop"
                   draggable={false}
                   unoptimized
                 />
@@ -238,7 +211,7 @@ export function SortablePhotoGrid({
                   alt={thumbAlt(item)}
                   width={400}
                   height={400}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full photo-crop"
                   draggable={false}
                   unoptimized
                 />

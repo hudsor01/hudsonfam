@@ -11,7 +11,7 @@ const COLLECTIONS_HREF = "/dashboard/photos/albums";
 export default async function NewCollectionPage() {
   await connection();
   // AUTHZ-07: own check; the layout's check runs inside Suspense, concurrently with this page.
-  await requireRole(["owner", "admin", "member"]);
+  await requireRole(["owner", "admin"]);
 
   async function handleCreate(input: {
     title: string;

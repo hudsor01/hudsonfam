@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ACTION_FALLBACK_MESSAGE, actionErrorMessage } from "@/lib/action-result";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
@@ -26,17 +25,16 @@ import { approveShared } from "@/lib/shared-actions";
 import { reviewSchema } from "@/lib/shared-item";
 import { cn } from "@/lib/utils";
 import { PeopleField } from "../photos/people-field";
+import { focusTop } from "./focus-top";
+import { GoesTo, type AlbumOption } from "./goes-to";
 import type { SharedCardItem } from "./shared-card";
 
 interface ReviewDialogProps {
   item: SharedCardItem;
-  albums: { id: string; title: string }[];
+  albums: AlbumOption[];
   people: PersonOption[];
   disabled: boolean;
 }
-
-/** The card is about to leave the list, and the button that had the focus with it. */
-export const focusTop = () => document.getElementById("shared-top")?.focus();
 
 /** The owner puts the words right, says where it goes, and approves it. */
 export function ReviewDialog({ item, albums, people, disabled }: ReviewDialogProps) {
@@ -248,24 +246,12 @@ function ReviewForm({
       <form.Field name="goesTo">
         {(field) => (
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId("goesTo")} className={LABEL}>
-              Show it in
-            </Label>
-            <Select value={field.state.value} onValueChange={field.handleChange}>
-              <SelectTrigger id={fieldId("goesTo")} className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="memorial">In Memory page</SelectItem>
-                <SelectItem value="photos">Photos page</SelectItem>
-                {hasPhotos &&
-                  albums.map((album) => (
-                    <SelectItem key={album.id} value={album.id}>
-                      Album: {album.title}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
+            <GoesTo
+              id={fieldId("goesTo")}
+              value={field.state.value}
+              onChange={field.handleChange}
+              albums={hasPhotos ? albums : undefined}
+            />
             {hasPhotos && item.memory && !["memorial", "photos"].includes(field.state.value) && (
               <p className="text-xs text-muted-foreground">
                 The photos go in the album. The memory shows on the Photos page.

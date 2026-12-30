@@ -11,7 +11,7 @@ import { updateCollection } from "@/lib/collection-actions";
 import { getUncollectedPhotos } from "@/lib/photo-queries";
 import { requireRole } from "@/lib/session";
 import { NOT_DELETED } from "@/lib/soft-delete";
-import { actorFromSession, canMutateCollection } from "@/lib/permissions";
+import { actorFromSession } from "@/lib/permissions";
 import type { ActionResult } from "@/lib/action-result";
 
 interface Props {
@@ -21,7 +21,7 @@ interface Props {
 export default async function EditCollectionPage({ params }: Props) {
   await connection();
   const { id } = await params;
-  const session = await requireRole(["owner", "admin", "member"]);
+  const session = await requireRole(["owner", "admin"]);
   const actor = actorFromSession(session);
 
   const collection = await prisma.collection.findUnique({
@@ -43,9 +43,7 @@ export default async function EditCollectionPage({ params }: Props) {
   // Surface collections (memorial, featured) reached by id are owner-only (D-06).
   if (collection.kind === "surface") await requireRole(["owner"]);
 
-  // Creator, admins and the owner manage an album; other members get a read-only view (D-07, D-09).
-  const canManage = canMutateCollection(actor, collection);
-  const showPicker = collection.kind === "album" && canManage;
+  const showPicker = collection.kind === "album";
 
   const photoItems = collection.photos.map((cp) => ({
     photoId: cp.photoId,
@@ -54,17 +52,15 @@ export default async function EditCollectionPage({ params }: Props) {
     layout: cp.layout,
   }));
 
-  // Album picker library: uncollected photos; members only see photos they uploaded (D-07).
+  // Album picker library: uncollected photos.
   const uncollectedPhotos = showPicker ? await getUncollectedPhotos() : [];
 
-  const libraryPhotos = uncollectedPhotos
-    .filter((p) => actor.role !== "member" || p.uploadedById === actor.id)
-    .map((p) => ({
-      id: p.id,
-      title: p.title,
-      caption: p.caption,
-      altText: p.altText,
-    }));
+  const libraryPhotos = uncollectedPhotos.map((p) => ({
+    id: p.id,
+    title: p.title,
+    caption: p.caption,
+    altText: p.altText,
+  }));
 
   async function handleUpdate(input: {
     title: string;
@@ -77,9 +73,7 @@ export default async function EditCollectionPage({ params }: Props) {
   const title =
     collection.kind === "surface"
       ? `${collection.title} (Surface)`
-      : canManage
-        ? "Edit Collection"
-        : collection.title;
+      : "Edit Collection";
 
   return (
     <div>
@@ -105,17 +99,15 @@ export default async function EditCollectionPage({ params }: Props) {
         )}
       </div>
 
-      {canManage && (
-        <div className="mt-6">
-          <CollectionForm
-            action={handleUpdate}
-            initial={{
-              title: collection.title,
-              description: collection.description,
-            }}
-          />
-        </div>
-      )}
+      <div className="mt-6">
+        <CollectionForm
+          action={handleUpdate}
+          initial={{
+            title: collection.title,
+            description: collection.description,
+          }}
+        />
+      </div>
 
       <div className="mt-8">
         <h3 className="text-xs font-sans font-semibold tracking-[3px] text-primary uppercase mb-4">
@@ -124,7 +116,6 @@ export default async function EditCollectionPage({ params }: Props) {
         <SortablePhotoGrid
           collectionId={collection.id}
           items={photoItems}
-          readOnly={!canManage}
         />
       </div>
 

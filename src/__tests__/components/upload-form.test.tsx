@@ -742,3 +742,19 @@ describe('UploadForm accessible names', () => {
     expect(screen.getByLabelText('Select Photos')).toHaveAttribute('type', 'file');
   });
 });
+// INVITE-01, INVITE-03: a relative's photos wait for the owner.
+describe('UploadForm for a relative', () => {
+  it('offers no collection, says the photos wait, and leads to saying who is in them', async () => {
+    fetchMock.mockImplementation(async () => created('p1'));
+    render(<UploadForm waits />);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Your photos'), { target: { files: [jpeg('a.jpg')] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1 photo' }));
+
+    expect(await screen.findByText('1 photo sent. It appears on the site once Richard has looked at it.')).toBeInTheDocument();
+    // It would cover the next button on a phone.
+    expect(toast.success).not.toHaveBeenCalled();
+    expect((fetchMock.mock.calls[0][1].body as FormData).has('published')).toBe(false);
+    expect(screen.getByRole('link', { name: 'Next: say who is in it' })).toHaveAttribute('href', '/dashboard/photos');
+  });
+});

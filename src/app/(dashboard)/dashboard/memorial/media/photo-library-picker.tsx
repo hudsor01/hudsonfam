@@ -77,7 +77,7 @@ export function PhotoLibraryPicker({
               alt={photo.altText || photo.caption || "Photo"}
               width={400}
               height={400}
-              className="w-full h-full object-cover"
+              className="w-full h-full photo-crop"
               loading="lazy"
               unoptimized
             />

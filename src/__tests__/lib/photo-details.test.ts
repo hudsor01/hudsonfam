@@ -63,16 +63,27 @@ describe('savePhotoDetails', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     passthroughTransaction();
-    requireRole.mockResolvedValue({});
-    prismaMock.photo.findFirst.mockResolvedValue({ people: [{ personId: 'gone', name: 'Bob' }] });
+    requireRole.mockResolvedValue({ user: { id: 'owner-1', role: 'owner' } });
+    prismaMock.photo.findFirst.mockResolvedValue({ id: 'p1', people: [{ personId: 'gone', name: 'Bob' }] });
     prismaMock.familyPerson.findMany.mockResolvedValue([{ id: 'ann', name: 'Ann Hudson' }]);
   });
 
-  it('is for the owner only', async () => {
+  it('needs someone signed in', async () => {
     requireRole.mockRejectedValue(new Error('redirect'));
     await expect(savePhotoDetails('p1', EMPTY)).rejects.toThrow('redirect');
-    expect(requireRole).toHaveBeenCalledWith(['owner']);
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  // INVITE-04
+  it.each([
+    ['the sender of a waiting photo', 'ann', { uploadedById: 'ann', published: false }, true],
+    ['the sender once it is approved', 'ann', { uploadedById: 'ann', published: true }, false],
+    ["someone else's waiting photo", 'bob', { uploadedById: 'ann', published: false }, false],
+  ])('%s', async (_what, id, photo, allowed) => {
+    requireRole.mockResolvedValue({ user: { id, role: 'member' } });
+    prismaMock.photo.findFirst.mockResolvedValue({ id: 'p1', people: [], ...photo });
+    expect(await savePhotoDetails('p1', EMPTY)).toEqual(allowed ? { ok: true } : { ok: false, error: 'PERMISSION_DENIED' });
+    expect(prismaMock.photo.update).toHaveBeenCalledTimes(allowed ? 1 : 0);
   });
 
   it('names people from the tree, keeps someone since deleted, and stores typed names', async () => {

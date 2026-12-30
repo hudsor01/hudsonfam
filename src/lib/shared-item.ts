@@ -43,6 +43,17 @@ export const reviewSchema = photoDetailsSchema.extend({
   leftOut: z.array(idSchema).max(SHARED_PHOTOS_MAX),
 });
 export type ReviewValues = z.infer<typeof reviewSchema>;
+/** How many waiting photos the owner sees, and can approve, at once. */
+export const WAITING_SHOWN_MAX = 100;
+
+/** Photos from signed-in relatives, each with the details the owner saw. */
+export const approvedPhotosSchema = z
+  .array(z.object({ id: idSchema, details: photoDetailsSchema }))
+  .min(1)
+  .max(WAITING_SHOWN_MAX)
+  .refine((photos) => new Set(photos.map((p) => p.id)).size === photos.length);
+export type ApprovedPhoto = { id: string; details: PhotoDetailsValues };
+
 export const shownSchema = z.array(idSchema).max(SHARED_PHOTOS_MAX);
 
 /** "Ann, Bob and Uncle Joe" as separate names. */
