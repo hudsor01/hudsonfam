@@ -3,7 +3,14 @@ import { cacheLife, cacheTag } from "next/cache";
 import type { FamilyPerson, Prisma } from "../../../generated/prisma/client";
 import { FAMILY_TREE_TAG } from "@/lib/cache-tags";
 import prisma from "@/lib/prisma";
-import { canonical, samePerson, type People, type PersonChange } from "./edit";
+import {
+  canonical,
+  describeChange,
+  undoableChanges,
+  type People,
+  type PersonChange,
+  type SavedChange,
+} from "./edit";
 import type { Person, SourceRef } from "./people";
 import { ROOT_ID, type FamilyData } from "./tree";
 
@@ -72,18 +79,35 @@ export async function getFamilyTree(): Promise<FamilyData> {
   return { people, rootId: ROOT_ID };
 }
 
-/** The latest edits. One can be undone while nobody in it has changed since. */
-export async function recentChanges(people: People) {
-  const rows = await prisma.familyChange.findMany({
+/** The latest edits, newest first. */
+export async function loadChanges(db: Prisma.TransactionClient = prisma) {
+  const rows = await db.familyChange.findMany({
     orderBy: { createdAt: "desc" },
     take: RECENT_CHANGES,
   });
-  return rows.map((row) => ({
-    id: row.id,
-    summary: row.summary,
-    when: WHEN.format(row.createdAt),
-    canUndo: (row.people as unknown as PersonChange[]).every((c) => samePerson(people[c.id], c.after)),
-  }));
+  return rows.map(
+    (row): SavedChange & { createdAt: Date } => ({
+      id: row.id,
+      summary: row.summary,
+      people: row.people as unknown as PersonChange[],
+      createdAt: row.createdAt,
+    }),
+  );
+}
+
+export async function recentChanges(people: People) {
+  const changes = await loadChanges();
+  const undoable = undoableChanges(changes, people);
+  return changes.map((change) => {
+    const described = describeChange(change);
+    return {
+      ...described,
+      changeId: change.id,
+      when: WHEN.format(change.createdAt),
+      inTree: Object.hasOwn(people, described.id),
+      canUndo: undoable.has(change.id),
+    };
+  });
 }
 
 export type RecentChange = Awaited<ReturnType<typeof recentChanges>>[number];

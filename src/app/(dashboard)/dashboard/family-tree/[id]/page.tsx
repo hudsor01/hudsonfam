@@ -6,7 +6,7 @@ import { DashboardBreadcrumbs } from "@/components/dashboard/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/section-header";
 import { requireFamilyTreeEditor } from "@/lib/family-tree/access";
-import { personToForm } from "@/lib/family-tree/edit";
+import { changesBetween, personToForm, treeProblem } from "@/lib/family-tree/edit";
 import { buildFamilyLayout } from "@/lib/family-tree/family";
 import { loadPeople } from "@/lib/family-tree/store";
 import { lifespan, ROOT_ID } from "@/lib/family-tree/tree";
@@ -28,6 +28,9 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
   const onSpine = buildFamilyLayout({ people, rootId: ROOT_ID }).byId.get(id)?.isAncestor;
   const canAddParent = onSpine && !(person.father && person.mother);
 
+  const rest = { ...people };
+  delete rest[id];
+
   return (
     <div className="max-w-4xl">
       <DashboardBreadcrumbs
@@ -47,7 +50,13 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
               <Link href={`/dashboard/family-tree/new?parentOf=${id}`}>Add parent</Link>
             </Button>
           )}
-          {id !== ROOT_ID && <DeletePerson id={id} name={person.name} />}
+          {id !== ROOT_ID && (
+            <DeletePerson
+              id={id}
+              name={person.name}
+              problem={treeProblem(rest, changesBetween(people, rest))}
+            />
+          )}
         </div>
       </div>
       {/* Keyed by version, so an undo or a save elsewhere reloads the form. */}

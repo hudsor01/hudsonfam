@@ -12,22 +12,16 @@ export default async function DashboardPage() {
   await connection();
   // AUTHZ-07: own check; the layout's check runs inside Suspense, concurrently with this page.
   await requireRole(["owner", "admin", "member"]);
-  const [photoCount, collectionCount] = await Promise.all([
+  const [photoCount, collectionCount, recentPhotos] = await Promise.all([
     prisma.photo.count({ where: NOT_DELETED }),
     prisma.collection.count({ where: { kind: "album" } }),
+    prisma.photo.findMany({
+      where: NOT_DELETED,
+      orderBy: { createdAt: "desc" },
+      take: 4,
+      select: { id: true, title: true },
+    }),
   ]);
-
-  const recentPhotos = await prisma.photo.findMany({
-    where: NOT_DELETED,
-    orderBy: { createdAt: "desc" },
-    take: 4,
-    select: {
-      id: true,
-      title: true,
-      thumbnailPath: true,
-      createdAt: true,
-    },
-  });
 
   const stats = [
     { label: "Photos", value: photoCount, href: "/dashboard/photos" },
@@ -102,6 +96,7 @@ export default async function DashboardPage() {
                       alt={photo.title ?? "Photo"}
                       width={200}
                       height={200}
+                      loading="eager"
                       className="w-full h-full object-cover hover:opacity-80 transition-opacity"
                       unoptimized
                     />

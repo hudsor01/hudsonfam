@@ -48,9 +48,7 @@
      muted-foreground for quiet text. */
   --color-dim: var(--text-dim, var(--muted-foreground));
   --color-brand: var(--primary);
-  --color-gold: var(--accent);
   --color-sage: var(--success, #5e7a52);
-  --color-clay: var(--warning, #c98a2e);
   --color-rust: var(--destructive);
   --color-male: var(--tree-male);
   --color-female: var(--tree-female);

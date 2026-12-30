@@ -19,7 +19,14 @@ import { Button } from "@/components/ui/button";
 import { ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
 import { deletePerson } from "@/lib/family-tree/actions";
 
-export function DeletePerson({ id, name }: { id: string; name: string }) {
+interface DeletePersonProps {
+  id: string;
+  name: string;
+  /** Why they can't be deleted as the tree stands; null when they can. */
+  problem: string | null;
+}
+
+export function DeletePerson({ id, name, problem }: DeletePersonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -60,9 +67,12 @@ export function DeletePerson({ id, name }: { id: string; name: string }) {
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete {name}?</AlertDialogTitle>
+          <AlertDialogTitle>
+            {problem ? `${name} can't be deleted yet` : `Delete ${name}?`}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            They leave the public tree right away. You can undo this under Recent changes.
+            {problem ??
+              "They leave the public tree right away. You can undo this under Recent changes."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
@@ -71,16 +81,18 @@ export function DeletePerson({ id, name }: { id: string; name: string }) {
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={loading}
-            onClick={(e) => {
-              e.preventDefault(); // stay open until the server answers
-              void handleDelete();
-            }}
-          >
-            {loading ? "Deleting…" : "Delete"}
-          </AlertDialogAction>
+          <AlertDialogCancel disabled={loading}>{problem ? "Close" : "Cancel"}</AlertDialogCancel>
+          {!problem && (
+            <AlertDialogAction
+              disabled={loading}
+              onClick={(e) => {
+                e.preventDefault(); // stay open until the server answers
+                void handleDelete();
+              }}
+            >
+              {loading ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

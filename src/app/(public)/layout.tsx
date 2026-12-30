@@ -90,7 +90,7 @@ export default function PublicLayout({
         <MenuIndicator />
       </MenuProvider>
 
-      <footer className="border-t border-border px-5 sm:px-7 py-4 flex flex-col sm:flex-row items-center justify-between gap-1 text-xs text-text-dim">
+      <footer className="border-t border-border px-5 sm:px-7 py-4 flex flex-col sm:flex-row items-center justify-between gap-1 text-xs text-muted-foreground">
         <span>&copy; <CopyrightYear /> The Hudson Family. All rights reserved.</span>
         <span>
           Built by{" "}
@@ -98,7 +98,7 @@ export default function PublicLayout({
             href="https://hudsondigitalsolutions.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent/70 hover:text-accent transition-colors"
+            className="underline underline-offset-2 hover:text-foreground transition-colors"
           >
             Hudson Digital Solutions
           </a>

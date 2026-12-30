@@ -12,6 +12,25 @@ interface Props {
 
 const PAD = 40;
 const MIN_READABLE_K = 0.55;
+/** The opening view may shrink this far to get every generation on screen. */
+const MIN_OPENING_K = 0.45;
+const OPENING_PAD = 16;
+
+interface View {
+  x: number;
+  y: number;
+  k: number;
+}
+
+function cardInView(v: View, node: FamilyNode, w: number, h: number) {
+  const left = v.x + node.x * v.k;
+  const top = v.y + node.y * v.k;
+  return left >= 0 && top >= 0 && left + NODE_W * v.k <= w && top + NODE_H * v.k <= h;
+}
+
+function centredOn(k: number, node: FamilyNode, w: number, h: number): View {
+  return { k, x: w / 2 - (node.x + NODE_W / 2) * k, y: h / 2 - (node.y + NODE_H / 2) * k };
+}
 
 export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
   // Children grouped by the exact set of parents they share, so one bracket is
@@ -36,24 +55,30 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
   }, [layout]);
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  const [view, setView] = useState({ x: 0, y: 0, k: 1 });
+  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
+  /** The card under the pointer or focus, named in full when the cards are too small to read. */
+  const [pointedAt, setPointedAt] = useState<string | null>(null);
   const [isDragging, setDragging] = useState(false);
   /** Fingers or mouse buttons currently down, by pointer id. */
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   /** How far this press has moved, so the end of a drag is not taken as a click. */
   const travel = useRef(0);
-  /** True once the reader has moved the chart; from then on a resize leaves it alone. */
-  const moved = useRef(false);
+  /** What the view follows: the opening view or Fit, until the reader moves the chart. */
+  const mode = useRef<"opening" | "fit" | "moved">("opening");
+  /** The layout on screen before the latest change of depth. */
+  const drawn = useRef<FamilyLayout | null>(null);
+  const revealed = useRef<string | null>(null);
 
   // Two different jobs, deliberately kept apart:
   //   fitAll: what the Fit button does. Show the whole tree, however small.
   //   settle: the opening view. The tree is far too wide to show legibly on
-  //           one screen, so it opens on the oldest generation across the top
-  //           and the reader works down from there.
+  //           one screen, so it opens on the middle of it, with the oldest
+  //           generation across the top and, where the screen is tall enough,
+  //           the newest along the bottom.
   const fitAll = useCallback(() => {
     const el = wrapRef.current;
     if (!el) return;
-    moved.current = true;
+    mode.current = "fit";
     const { clientWidth: w, clientHeight: h } = el;
     const k = Math.min((w - PAD * 2) / layout.width, (h - PAD * 2) / layout.height, 1);
     setView({ x: (w - layout.width * k) / 2, y: (h - layout.height * k) / 2, k });
@@ -70,8 +95,10 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
       return;
     }
 
-    const k = MIN_READABLE_K;
-    setView({ x: w / 2 - (layout.width / 2) * k, y: PAD, k });
+    const tall = (h - OPENING_PAD * 2) / layout.height;
+    const k = Math.min(MIN_READABLE_K, Math.max(MIN_OPENING_K, tall));
+    const y = Math.max(OPENING_PAD, (h - layout.height * k) / 2);
+    setView({ x: w / 2 - (layout.width / 2) * k, y, k });
   }, [layout]);
 
   /** Centre someone who is out of view; leave the chart still if they can be seen. */
@@ -80,44 +107,66 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
       const el = wrapRef.current;
       const node = layout.byId.get(id);
       if (!el || !node) return;
-      moved.current = true;
+      if (mode.current === "fit") return; // everyone is on screen
+      mode.current = "moved";
+      const { clientWidth: w, clientHeight: h } = el;
+      setView((v) => (cardInView(v, node, w, h) ? v : centredOn(v.k, node, w, h)));
+    },
+    [layout],
+  );
+
+  /** A change of depth moves the cards: hold the one nearest the middle of the screen still. */
+  const holdStill = useCallback(
+    (before: FamilyLayout) => {
+      const el = wrapRef.current;
+      if (!el) return;
       const { clientWidth: w, clientHeight: h } = el;
       setView((v) => {
-        const left = v.x + node.x * v.k;
-        const top = v.y + node.y * v.k;
-        const inView =
-          left >= 0 && top >= 0 && left + NODE_W * v.k <= w && top + NODE_H * v.k <= h;
-        if (inView) return v;
-        return {
-          k: v.k,
-          x: w / 2 - (node.x + NODE_W / 2) * v.k,
-          y: h / 2 - (node.y + NODE_H / 2) * v.k,
-        };
+        const x = (w / 2 - v.x) / v.k - NODE_W / 2;
+        const y = (h / 2 - v.y) / v.k - NODE_H / 2;
+        const away = (n: FamilyNode) => Math.hypot(n.x - x, n.y - y);
+        const from = before.nodes
+          .filter((n) => layout.byId.has(n.person.id))
+          .reduce<FamilyNode | null>((a, b) => (a && away(a) <= away(b) ? a : b), null);
+        const to = from && layout.byId.get(from.person.id);
+        if (!to) return v;
+        const next = { k: v.k, x: v.x + (from.x - to.x) * v.k, y: v.y + (from.y - to.y) * v.k };
+        return cardInView(next, to, w, h) ? next : centredOn(v.k, to, w, h);
       });
     },
     [layout],
   );
 
-  // Opening the side panel also resizes the chart, so only an untouched view
-  // is settled again.
+  // A new depth or a resize (opening the side panel is one) settles an
+  // untouched view again and refits a fitted one, but leaves alone a view the
+  // reader has moved.
   useEffect(() => {
-    moved.current = false;
-    settle();
-    const ro = new ResizeObserver(() => {
-      if (!moved.current) settle();
-    });
+    const refresh = () => {
+      if (mode.current === "opening") settle();
+      else if (mode.current === "fit") fitAll();
+    };
+    const before = drawn.current;
+    drawn.current = layout;
+    if (mode.current === "moved" && before && before !== layout) holdStill(before);
+    else refresh();
+    const ro = new ResizeObserver(refresh);
     if (wrapRef.current) ro.observe(wrapRef.current);
     return () => ro.disconnect();
-  }, [settle]);
+  }, [layout, settle, fitAll, holdStill]);
 
   // After settle, so someone picked in the People tab is on screen at once.
+  // Once per pick: a change of depth must not jump back to them.
   useEffect(() => {
-    if (selectedId) reveal(selectedId);
-  }, [selectedId, reveal]);
+    if (!selectedId) revealed.current = null;
+    else if (revealed.current !== selectedId && layout.byId.has(selectedId)) {
+      revealed.current = selectedId;
+      reveal(selectedId);
+    }
+  }, [selectedId, layout, reveal]);
 
   /** Zoom by a factor, keeping the point (px, py) of the chart area still. */
   const zoomAt = useCallback((px: number, py: number, factor: number) => {
-    moved.current = true;
+    mode.current = "moved";
     setView((v) => {
       // Fit can go below 0.12 on a small screen; never jump back in from there.
       const k = Math.min(2.5, Math.max(Math.min(0.12, v.k), v.k * factor));
@@ -163,7 +212,7 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
       if (before > 0) zoomAt(other.x - rect.left, other.y - rect.top, after / before);
       return;
     }
-    moved.current = true;
+    mode.current = "moved";
     setView((v) => ({ ...v, x: v.x + to.x - from.x, y: v.y + to.y - from.y }));
   };
   const endDrag = (e: React.PointerEvent) => {
@@ -175,6 +224,9 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
     const el = wrapRef.current;
     if (el) zoomAt(el.clientWidth / 2, el.clientHeight / 2, f);
   };
+
+  const named =
+    pointedAt && !isDragging && view.k < MIN_READABLE_K ? layout.byId.get(pointedAt) : undefined;
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-canvas">
@@ -291,11 +343,29 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
                 selected={selectedId === n.person.id}
                 onSelect={onSelect}
                 onReveal={reveal}
+                onPoint={setPointedAt}
               />
             ))}
           </g>
         </svg>
       </div>
+
+      {named && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute w-max max-w-56 -translate-x-1/2 -translate-y-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-center text-[13px] text-ink shadow-card"
+          // Kept clear of the edges, where half of it would be cut off.
+          style={{
+            left: `clamp(7.5rem, ${view.x + (named.x + NODE_W / 2) * view.k}px, calc(100% - 7.5rem))`,
+            top: `max(3.75rem, ${view.y + named.y * view.k - 6}px)`,
+          }}
+        >
+          <p className="font-semibold">{named.person.name}</p>
+          {lifespan(named.person) && (
+            <p className="text-xs text-muted-foreground">{lifespan(named.person)}</p>
+          )}
+        </div>
+      )}
 
       {/* High enough to clear the floating "My Menu" button. */}
       <div className="absolute bottom-10 right-4 flex flex-col gap-1.5">
@@ -310,7 +380,7 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
         </ControlBtn>
       </div>
 
-      <p className="pointer-events-none absolute bottom-4 left-4 text-[11px] text-muted-foreground">
+      <p className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-canvas/95 px-2 py-1 text-[11px] text-muted-foreground">
         Drag to pan · scroll to zoom · click anyone for their sources
       </p>
     </div>
@@ -343,11 +413,13 @@ function PersonCard({
   selected,
   onSelect,
   onReveal,
+  onPoint,
 }: {
   node: FamilyNode;
   selected: boolean;
   onSelect: (id: string) => void;
   onReveal: (id: string) => void;
+  onPoint: (id: string | null) => void;
 }) {
   const { person } = node;
   const dates = lifespan(person);
@@ -372,8 +444,13 @@ function PersonCard({
       aria-label={dates ? `${person.name}, ${dates}` : person.name}
       onFocus={(e) => {
         // Tabbing can land on a card that is off screen; a click cannot.
-        if (e.currentTarget.matches(":focus-visible")) onReveal(person.id);
+        if (!e.currentTarget.matches(":focus-visible")) return;
+        onReveal(person.id);
+        onPoint(person.id);
       }}
+      onBlur={() => onPoint(null)}
+      onPointerEnter={() => onPoint(person.id)}
+      onPointerLeave={() => onPoint(null)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -406,10 +483,10 @@ function PersonCard({
         <text x={22} y={42} className="fill-muted-foreground text-[11px]">
           {dates}
           {person.birthName && (
-            <tspan className="fill-gold">
+            <>
               {dates ? "  ·  born " : "born "}
               {truncate(person.birthName.split(" ").slice(-1)[0], 14)}
-            </tspan>
+            </>
           )}
         </text>
       )}

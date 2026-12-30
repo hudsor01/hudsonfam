@@ -18,15 +18,19 @@ vi.mock("@/lib/auth", () => ({ auth: {} }));
 
 import "../mocks/prisma";
 import { passthroughTransaction, prismaMock } from "../mocks/prisma";
+import { matchNames } from "@/app/(dashboard)/dashboard/family-tree/parent-picker";
 import { deletePerson, savePerson, undoChange } from "@/lib/family-tree/actions";
 import {
   assignParents,
   changesBetween,
+  describeChange,
   personFromForm,
   personToForm,
   samePerson,
   treeProblem,
+  undoableChanges,
   type People,
+  type SavedChange,
 } from "@/lib/family-tree/edit";
 import { PEOPLE } from "@/lib/family-tree/people";
 import { EMPTY_PERSON, personFormSchema } from "@/lib/family-tree/person-schema";
@@ -95,6 +99,53 @@ describe("family tree rules", () => {
   });
 });
 
+describe("family tree history", () => {
+  const evan = PEOPLE["evan-luther"];
+  const named = { ...evan, nickname: "Ev" };
+  const change = (id: string, summary: string, before: object | null, after: object | null) =>
+    ({ id, summary, people: [{ id: evan.id, before, after }] }) as SavedChange;
+  const add = change("add", "Added Evan", null, evan);
+  const edit = change("edit", "Edited Evan", evan, named);
+  const remove = change("delete", "Deleted Evan", named, null);
+  const restore = change("restore", "Undid: Deleted Evan", null, named);
+  const again = change("again", "Deleted Evan", named, null);
+  /** Oldest first, for reading; the function takes them newest first. */
+  const undoable = (now: object | null, ...changes: SavedChange[]) => [
+    ...undoableChanges(changes.reverse(), (now ? { [evan.id]: now } : {}) as People),
+  ];
+
+  it("offers Undo on the last edit only, not on an older one that matches again", () => {
+    expect(undoable(null, add, edit, remove)).toEqual(["delete"]);
+    expect(undoable(null, add, edit, remove, restore, again)).toEqual(["again"]);
+  });
+
+  it("steps back through earlier edits as later ones are undone", () => {
+    expect(undoable(named, add, edit, remove, restore)).toEqual(["restore", "edit"]);
+    const unedit = change("unedit", "Undid: Edited Evan", named, evan);
+    expect(undoable(evan, add, edit, remove, restore, unedit)).toEqual(["unedit", "add"]);
+  });
+
+  it("says what was done and which details changed", () => {
+    const words = (c: SavedChange) => {
+      const { action, name, details } = describeChange(c);
+      return [action, name, details].filter(Boolean).join(" / ");
+    };
+    expect(words(add)).toBe("Added / Evan Luther");
+    expect(words(edit)).toBe("Edited / Evan Luther / nickname");
+    expect(words(restore)).toBe("Restored / Evan Luther");
+    expect(words(change("x", "Undid: Added Evan", evan, null))).toBe("Undid adding / Evan Luther");
+    const moved = { ...evan, father: undefined, mother: "angela-luther", notes: ["A"] };
+    expect(words(change("x", "Undid: Edited Evan", evan, moved))).toBe(
+      "Undid an edit to / Evan Luther / parents and notes",
+    );
+  });
+
+  it("finds parents by every word typed, in any of their names", () => {
+    expect(matchNames("", "angela", ["Elizabeth Garlington"])).toBe(0);
+    expect(matchNames("", "richard sr", ["Richard Wayne Hudson Sr."])).toBe(1);
+  });
+});
+
 describe("family tree actions", () => {
   const owner = { user: { role: "owner", email: "Owner@Test.com", emailVerified: true } };
   const version = new Date("2026-01-01");
@@ -127,7 +178,7 @@ describe("family tree actions", () => {
   });
 
   it("adds a person, records it and refreshes the public page", async () => {
-    expect(await add()).toEqual({ ok: true });
+    expect(await add()).toEqual({ ok: true, changed: true });
     expect(prismaMock.familyPerson.create.mock.calls[0][0].data).toMatchObject({ id: "new-child", fatherId: null });
     expect(prismaMock.familyPerson.update.mock.calls[0][0].data).toMatchObject({ fatherId: "evan-luther" });
     expect(prismaMock.familyChange.create.mock.calls[0][0].data.summary).toBe("Added New Child");
@@ -149,18 +200,30 @@ describe("family tree actions", () => {
     expect(updateTag).not.toHaveBeenCalled();
   });
 
+  it("says so, and writes nothing, when a save changes nothing", async () => {
+    const evan = PEOPLE["evan-luther"];
+    const same = { id: evan.id, version: version.toISOString(), parentOf: null, values: personToForm(evan) };
+    expect(await savePerson(same)).toEqual({ ok: true, changed: false });
+    expect(prismaMock.familyChange.create).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
   it("undoes a change only while nobody in it has changed since", async () => {
     const evan = PEOPLE["evan-luther"];
     const change = (after: object) =>
-      prismaMock.familyChange.findUnique.mockResolvedValue({
-        summary: "Edited Evan",
-        people: [{ id: evan.id, before: { ...evan, nickname: "Ev" }, after }],
-      });
+      prismaMock.familyChange.findMany.mockResolvedValue([
+        {
+          id: "c1",
+          summary: "Edited Evan",
+          createdAt: version,
+          people: [{ id: evan.id, before: { ...evan, nickname: "Ev" }, after }],
+        },
+      ]);
     change({ ...evan, nickname: "Someone else" });
     expect(await undoChange("c1")).toMatchObject({ ok: false });
     expect(prismaMock.familyPerson.update).not.toHaveBeenCalled();
     change(evan);
-    expect(await undoChange("c1")).toEqual({ ok: true });
+    expect(await undoChange("c1")).toEqual({ ok: true, changed: true });
     expect(prismaMock.familyPerson.update.mock.calls[0][0].data.nickname).toBe("Ev");
   });
 });
