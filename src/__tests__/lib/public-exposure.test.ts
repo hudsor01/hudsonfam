@@ -58,7 +58,7 @@ describe('public pages', () => {
   });
 
   it('photo pages read through photo-queries, not prisma', () => {
-    for (const rel of ['photos/page.tsx', 'photos/[album]/page.tsx', 'richard-hudson-sr/page.tsx']) {
+    for (const rel of ['page.tsx', 'photos/page.tsx', 'photos/[album]/page.tsx', 'richard-hudson-sr/page.tsx']) {
       expect(read(path.join(PUBLIC_APP, rel))).not.toContain('@/lib/prisma');
     }
   });
@@ -70,5 +70,6 @@ describe('public pages', () => {
     expect(read(path.join(PUBLIC_APP, 'photos/[album]/page.tsx'))).toContain('getPublicAlbumBySlug');
     expect(read(path.join(PUBLIC_APP, 'richard-hudson-sr/page.tsx'))).toContain('getPublicMemorialPhotos');
     expect(read(path.join(PUBLIC_APP, 'page.tsx'))).toContain('getFeaturedPhotos');
+    expect(read(path.join(PUBLIC_APP, 'page.tsx'))).toContain('getNewest');
   });
 });

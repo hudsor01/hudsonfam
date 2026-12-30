@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 import Lightbox from "@/components/public/lightbox";
 import { GENERIC_ALT } from "@/lib/alt-text-config";
+import { cn } from "@/lib/utils";
 
 import type { PublicPhoto } from "@/lib/public-photo";
 
@@ -11,9 +12,10 @@ interface AlbumPhotoGridProps {
   photos: PublicPhoto[];
   /** Skip thumbnails already shown elsewhere; the viewer still has every photo. */
   from?: number;
+  className?: string;
 }
 
-export default function AlbumPhotoGrid({ photos, from = 0 }: AlbumPhotoGridProps) {
+export default function AlbumPhotoGrid({ photos, from = 0, className }: AlbumPhotoGridProps) {
   // WR-B04: open and index are separate, so closing keeps the current photo
   // in the dialog for its exit animation instead of flashing photo 1.
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -24,7 +26,12 @@ export default function AlbumPhotoGrid({ photos, from = 0 }: AlbumPhotoGridProps
 
   return (
     <>
-      <div className="max-sm:flex max-sm:overflow-x-auto max-sm:snap-x max-sm:snap-mandatory max-sm:gap-3 max-sm:-mx-5 max-sm:px-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mt-8">
+      <div
+        className={cn(
+          "max-sm:flex max-sm:overflow-x-auto max-sm:snap-x max-sm:snap-mandatory max-sm:gap-3 max-sm:-mx-5 max-sm:px-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mt-8",
+          className,
+        )}
+      >
         {photos.slice(from).map((photo, i) => {
           const index = from + i;
           return (

@@ -90,6 +90,7 @@ describe('cached public readers (DATA-08)', () => {
     'getPublicMemorialPhotos',
     'getPhotosByPerson',
     'getPublicMemories',
+    'getNewest',
   ];
 
   it.each(CACHED)('%s opens with the remote cache directive, the tag and cacheLife("hours")', (name) => {
