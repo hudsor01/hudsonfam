@@ -20,7 +20,7 @@ interface DashboardBreadcrumbsProps {
 export function DashboardBreadcrumbs({ items }: DashboardBreadcrumbsProps) {
   return (
     <Breadcrumb className="mb-4">
-      <BreadcrumbList className="text-xs text-text-dim">
+      <BreadcrumbList className="text-xs text-muted-foreground">
         <BreadcrumbItem>
           <BreadcrumbLink href="/dashboard" className="text-muted-foreground hover:text-foreground">
             Dashboard

@@ -19,7 +19,7 @@ function VerifyContent() {
           ? `We sent a verification link to ${email}. It expires in 24 hours.`
           : "We sent you a verification link. It expires in 24 hours."}
       </p>
-      <p className="text-xs text-text-dim mt-2">Can&apos;t find it? Check your spam folder.</p>
+      <p className="text-xs text-muted-foreground mt-2">Can&apos;t find it? Check your spam folder.</p>
 
       {/* Always mounted so the status region inside persists (WR-C08). */}
       <div className={alert ? "mt-4" : undefined}>
@@ -32,7 +32,7 @@ function VerifyContent() {
         </div>
       )}
 
-      <p className="text-xs text-text-dim mt-4 text-center">
+      <p className="text-xs text-muted-foreground mt-4 text-center">
         <a href="/login" className="text-primary hover:underline">Back to sign in</a>
       </p>
     </div>

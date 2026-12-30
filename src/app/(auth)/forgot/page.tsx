@@ -68,7 +68,7 @@ export default function ForgotPage() {
       <div>
         <h1 ref={headingRef} tabIndex={-1} className="text-xl font-serif text-foreground mb-2 focus:outline-none">Check Your Email</h1>
         <p className="text-sm text-muted-foreground mb-6">If an account exists for {sentEmail}, we&apos;ve sent a link to reset your password. It expires in 1 hour.</p>
-        <p className="text-xs text-text-dim text-center">
+        <p className="text-xs text-muted-foreground text-center">
           <a href="/login" className="text-primary hover:underline">Back to sign in</a>
         </p>
       </div>
@@ -122,7 +122,7 @@ export default function ForgotPage() {
           )}
         </form.Subscribe>
       </form>
-      <p className="text-xs text-text-dim mt-4 text-center">
+      <p className="text-xs text-muted-foreground mt-4 text-center">
         <a href="/login" className="text-primary hover:underline">Back to sign in</a>
       </p>
     </div>

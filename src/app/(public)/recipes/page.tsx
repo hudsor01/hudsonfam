@@ -11,11 +11,17 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { RecipeSearch } from "@/components/public/recipe-search";
 import { AddToMenuButton } from "@/components/public/add-to-menu-button";
+import { RecipeCategory } from "@/components/public/recipe-category";
+import { sharePreview } from "@/lib/share-preview";
+
+const title = "Grandma Hudson's Recipes";
+const description =
+  "Grandma Hudson's recipes, digitized and typed out clear and easy to read, in the order they appear in the book.";
 
 export const metadata: Metadata = {
-  title: "Grandma Hudson's Recipes",
-  description:
-    "Grandma Hudson's recipes, digitized and typed out clear and easy to read, in the order they appear in the book.",
+  title,
+  description,
+  ...sharePreview({ title, description, path: "/recipes", image: "recipes" }),
 };
 
 export default async function RecipesPage() {
@@ -57,8 +63,8 @@ export default async function RecipesPage() {
         </div>
       ) : (
         <>
-          {/* Chapter index */}
-          <nav aria-label="Recipe sections" className="mb-10 flex flex-wrap gap-2">
+          {/* Chapter index. On a phone the chapters below are the index. */}
+          <nav aria-label="Recipe sections" className="mb-10 hidden sm:flex flex-wrap gap-2">
             {categories.map((c) => (
               <a
                 key={c}
@@ -66,7 +72,7 @@ export default async function RecipesPage() {
                 className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground hover:border-primary/40 hover:text-primary transition-colors"
               >
                 {c}
-                <span className="text-text-dim text-xs">
+                <span className="text-muted-foreground text-xs">
                   {groups.get(c)?.length ?? 0}
                 </span>
               </a>
@@ -74,17 +80,11 @@ export default async function RecipesPage() {
           </nav>
 
           {/* Sections in book order */}
-          <div className="flex flex-col gap-12">
+          <div className="flex flex-col sm:gap-12">
             {categories.map((c) => {
               const items = groups.get(c) ?? [];
               return (
-                <section key={c} id={anchor(c)} className="scroll-mt-24">
-                  <h2 className="text-2xl font-serif text-foreground font-normal mb-4 pb-2 border-b border-border">
-                    {c}
-                    <span className="ml-2 text-sm text-text-dim font-sans">
-                      {items.length}
-                    </span>
-                  </h2>
+                <RecipeCategory key={c} id={anchor(c)} title={c} count={items.length}>
                   <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-2">
                     {items.map((r) => (
                       <li key={r.slug} className="flex items-center justify-between gap-2">
@@ -102,7 +102,7 @@ export default async function RecipesPage() {
                       </li>
                     ))}
                   </ul>
-                </section>
+                </RecipeCategory>
               );
             })}
           </div>
@@ -114,7 +114,7 @@ export default async function RecipesPage() {
           <h2 className="text-sm font-sans font-semibold tracking-[2px] text-warning uppercase mb-1">
             Drafts, needs review ({drafts.length})
           </h2>
-          <p className="text-xs text-text-dim mb-4">
+          <p className="text-xs text-muted-foreground mb-4">
             Visible only in local development.
           </p>
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-1.5">

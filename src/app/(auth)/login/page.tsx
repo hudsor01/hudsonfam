@@ -133,7 +133,7 @@ function LoginForm() {
 
       <div className="flex items-center gap-3 my-4">
         <div className="flex-1 h-px bg-border" />
-        <span className="text-xs text-text-dim">or</span>
+        <span className="text-xs text-muted-foreground">or</span>
         <div className="flex-1 h-px bg-border" />
       </div>
 
@@ -213,7 +213,7 @@ function LoginForm() {
         </form.Subscribe>
       </form>
 
-      <p className="text-xs text-text-dim mt-4 text-center">
+      <p className="text-xs text-muted-foreground mt-4 text-center">
         <a href="/forgot" className="text-primary hover:underline">Forgot password?</a>
       </p>
     </div>

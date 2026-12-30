@@ -13,9 +13,9 @@ export function InviteRefusal({ message }: { message: string }) {
       <div className="mt-4">
         <AuthAlert message={message} />
       </div>
-      <p className="text-xs text-text-dim text-center">
+      <p className="text-xs text-muted-foreground text-center">
         Already have an account?{" "}
-        <Link href="/login" className="text-primary hover:underline text-xs">
+        <Link href="/login" className="text-primary underline underline-offset-2 text-xs">
           Sign in
         </Link>
       </p>

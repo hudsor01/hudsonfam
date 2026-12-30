@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { PRIMARY, PRIMARY_FOREGROUND, MUTED, TEXT_DIM } from '@/lib/theme-tokens';
 
@@ -104,5 +104,28 @@ describe('success notices on their 10% tint (AuthAlert, invite notice)', () => {
 describe('invite link text (WR-C04)', () => {
   it('foreground on background is at least 4.5:1 (accent is not used for the link text)', () => {
     expect(contrast(tokens['foreground'], tokens['background'])).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+// FIX-04: --accent and --text-dim are for lines, fills and glyphs. As text they
+// are 2.08:1 and 2.99:1, so words use text-gold and text-muted-foreground.
+describe('faint text', () => {
+  it.each(['gold', 'muted-foreground'])('%s is at least 4.5:1 on the page and on cards', (name) => {
+    expect(contrast(tokens[name], tokens['background'])).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(tokens[name], tokens['card'])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('gold is at least 4.5:1 on its own badge tint', () => {
+    for (const surface of ['background', 'card']) {
+      expect(contrast(tokens['gold'], tint(tokens['accent'], tokens[surface], 0.15))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('no component writes text in the faint colors', () => {
+    const src = path.join(ROOT, 'src');
+    const offenders = (readdirSync(src, { recursive: true }) as string[])
+      .filter((f) => f.endsWith('.tsx') && !f.startsWith('__tests__'))
+      .filter((f) => /(?<![\w-])text-(?:text-dim|accent)(?![\w-])/.test(readFileSync(path.join(src, f), 'utf8')));
+    expect(offenders).toEqual([]);
   });
 });

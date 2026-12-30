@@ -29,7 +29,7 @@ export default function NotFound() {
             </span>
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="size-20 rounded-2xl bg-primary/10 border border-border flex items-center justify-center">
-                <span className="text-3xl font-serif text-accent">H</span>
+                <span className="text-3xl font-serif text-gold">H</span>
               </div>
             </div>
           </div>

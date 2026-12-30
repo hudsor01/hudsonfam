@@ -5,35 +5,34 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { SectionHeader } from "@/components/ui/section-header";
 import AlbumPhotoGrid from "@/components/public/album-photo-grid";
+import { sharePreview } from "@/lib/share-preview";
+import { plural } from "@/lib/utils";
 
 interface AlbumPageProps {
   params: Promise<{ album: string }>;
 }
 
-/**
- * Metadata is derived from the slug rather than the DB. Under Cache Components,
- * `generateMetadata` feeds the static <head> shell, so an uncached DB read here
- * would block the route from prerendering (and metadata can't stream like body
- * content). The real album title still renders in the page body below.
- *
- * Intentional tradeoff: a non-existent album still gets a title-cased slug
- * title here even though the page body 404s via notFound(). Resolving the album
- * to emit an accurate "Album Not Found" title would require the same uncached
- * `prisma.album.findUnique` the page body does, which would block prerendering
- * under Cache Components. The slug-derived title for 404s is an acceptable cost
- * (404 pages are noindex anyway) to keep this route prerenderable.
- */
-export async function generateMetadata({
-  params,
-}: AlbumPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: AlbumPageProps): Promise<Metadata> {
+  // Request-time, like the page body: the album comes from the same cached
+  // reader, which prerendering would otherwise fill at build time.
+  await connection();
   const { album: slug } = await params;
-  const title = slug
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
+  const album = await getPublicAlbumBySlug(slug);
+  if (!album || album.kind !== "album") return { title: "Album Not Found" };
+
+  const { title } = album;
+  const description =
+    album.description || `${plural(album.photos.length, "photo")} from the Hudson family.`;
+  const cover = album.photos[0];
   return {
     title,
-    description: `Photo album: ${title}`,
+    description,
+    ...sharePreview({
+      title,
+      description,
+      path: `/photos/${slug}`,
+      image: cover ? { photoId: cover.id, alt: cover.alt ?? title } : "photos",
+    }),
   };
 }
 
@@ -62,7 +61,7 @@ export default async function AlbumPage({ params }: AlbumPageProps) {
         >
           Photos
         </Link>
-        <span className="text-text-dim text-sm mx-2">/</span>
+        <span className="text-muted-foreground text-sm mx-2">/</span>
         <span className="text-foreground text-sm">{collection.title}</span>
       </div>
 

@@ -4,14 +4,19 @@ import { connection } from "next/server";
 import Link from "next/link";
 import { SectionHeader } from "@/components/ui/section-header";
 import AlbumPhotoGrid from "@/components/public/album-photo-grid";
+import { sharePreview } from "@/lib/share-preview";
 import {
   getPublicAlbumCards,
   getPublicUncollectedPhotos,
 } from "@/lib/photo-queries";
 
+const title = "Photos";
+const description = "Browse our family photos";
+
 export const metadata: Metadata = {
-  title: "Photos",
-  description: "Browse our family photos",
+  title,
+  description,
+  ...sharePreview({ title, description, path: "/photos", image: "photos" }),
 };
 
 export default async function PhotosPage() {
@@ -67,7 +72,7 @@ export default async function PhotosPage() {
                             strokeWidth="1"
                             strokeLinecap="round"
                             strokeLinejoin="round"
-                            className="text-text-dim"
+                            className="text-muted-foreground"
                           >
                             <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
                             <circle cx="8.5" cy="8.5" r="1.5" />
@@ -91,7 +96,7 @@ export default async function PhotosPage() {
                             })}
                           </span>
                         )}
-                        <span className="text-text-dim text-xs">
+                        <span className="text-muted-foreground text-xs">
                           {photoCount} {photoCount === 1 ? "photo" : "photos"}
                         </span>
                       </div>

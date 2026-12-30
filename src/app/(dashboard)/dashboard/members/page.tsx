@@ -53,14 +53,14 @@ export default async function MembersPage() {
 
       {/* Invite Section */}
       <div className="mt-6 mb-8">
-        <h2 className="text-xs font-sans font-semibold tracking-[3px] text-accent uppercase mb-4">
+        <h2 className="text-xs font-sans font-semibold tracking-[3px] text-gold uppercase mb-4">
           Invite Family Members
         </h2>
         <InviteForm />
 
         {invites.length > 0 && (
           <div className="mt-4 space-y-2">
-            <p className="text-xs text-text-dim">{invites.length} pending invite{invites.length !== 1 ? "s" : ""}</p>
+            <p className="text-xs text-muted-foreground">{invites.length} pending invite{invites.length !== 1 ? "s" : ""}</p>
             {invites.map((invite) => (
               <div
                 key={invite.id}
@@ -68,13 +68,13 @@ export default async function MembersPage() {
               >
                 <div>
                   <span className="text-muted-foreground">{invite.email || "Any email"}</span>
-                  <span className="text-text-dim ml-3">
+                  <span className="text-muted-foreground ml-3">
                     Expires {new Date(invite.expiresAt).toLocaleDateString()}
                   </span>
                   <Badge variant="outline" className="ml-2">{invite.role}</Badge>
                 </div>
                 <div className="flex min-w-0 items-center gap-4">
-                  <code className="text-text-dim bg-background px-2 py-1 rounded text-[10px] select-all break-all">
+                  <code className="text-muted-foreground bg-background px-2 py-1 rounded text-[10px] select-all break-all">
                     /signup?token={invite.token}
                   </code>
                   <CancelInvite inviteId={invite.id} email={invite.email || "any email"} />

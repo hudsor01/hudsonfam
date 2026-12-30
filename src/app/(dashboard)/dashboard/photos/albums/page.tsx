@@ -51,7 +51,7 @@ export default async function CollectionsPage() {
               <Card hover padding="md">
                 <h3 className="text-foreground font-serif text-lg">{col.title}</h3>
                 <div className="flex items-center gap-3 mt-1.5">
-                  <span className="text-text-dim text-xs">
+                  <span className="text-muted-foreground text-xs">
                     {col._count.photos} photo{col._count.photos !== 1 ? "s" : ""}
                   </span>
                 </div>
@@ -86,7 +86,7 @@ export default async function CollectionsPage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-3 mt-1.5">
-                    <span className="text-text-dim text-xs">
+                    <span className="text-muted-foreground text-xs">
                       {col._count.photos} photo{col._count.photos !== 1 ? "s" : ""}
                     </span>
                   </div>

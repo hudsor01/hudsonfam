@@ -4,6 +4,7 @@ import FamilyTree from "@/components/family-tree/FamilyTree";
 import { isFamilyTreeEditor } from "@/lib/family-tree/access";
 import { getFamilyTree, loadPeople, recentChanges } from "@/lib/family-tree/store";
 import { ROOT_ID } from "@/lib/family-tree/tree";
+import { sharePreview } from "@/lib/share-preview";
 import { getActiveSession } from "@/lib/session";
 
 const title = "Hudson Family Tree";
@@ -15,16 +16,7 @@ export const metadata: Metadata = {
   description,
   // One page to search engines, whoever is open in the address.
   alternates: { canonical: "/family-tree" },
-  // Set here, or a shared link would show the site's own preview.
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    siteName: "The Hudson Family",
-    url: "/family-tree",
-    title,
-    description,
-  },
-  twitter: { card: "summary", title, description },
+  ...sharePreview({ title, description, path: "/family-tree", image: "tree" }),
 };
 
 export default async function FamilyTreePage() {

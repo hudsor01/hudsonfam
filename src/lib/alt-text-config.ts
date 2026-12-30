@@ -50,6 +50,7 @@ export const ALT_COPY = {
   reject: "Reject",
   tryAgain: "Try again",
   cancel: "Cancel",
+  skip: "Skip",
   saving: "Saving...",
   queuing: "Queuing...",
   queuingLive: "Queuing photos for alt text.",
@@ -68,6 +69,11 @@ export const ALT_COPY = {
 
   queueMissing: "Queue missing",
   queueDisabledTooltip: "Every photo already has a suggestion or is queued.",
+
+  // One sitting: every photo that needs review, one after another.
+  reviewAll: "Review one by one",
+  reviewProgress: (at: number, total: number) => `Photo ${at} of ${total}`,
+  reviewAllDone: (saved: number) => `${plural(saved, "description")} saved.`,
 
   filterNavLabel: "Filter photos by alt text",
   filterAll: "All photos",

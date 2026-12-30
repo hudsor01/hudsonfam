@@ -30,7 +30,7 @@ const SectionHeader = forwardRef<HTMLDivElement, SectionHeaderProps>(
             {action && (
               <Link
                 href={action.href}
-                className="text-xs text-text-dim hover:text-muted-foreground transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 {action.text}
               </Link>
@@ -56,7 +56,7 @@ const SectionHeader = forwardRef<HTMLDivElement, SectionHeaderProps>(
         {action && (
           <Link
             href={action.href}
-            className="text-xs text-text-dim hover:text-muted-foreground transition-colors"
+            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
             {action.text}
           </Link>

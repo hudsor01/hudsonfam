@@ -112,7 +112,7 @@ export function InviteForm() {
                   {showError && (
                     <p className="text-xs text-destructive mt-1">{INVITE_EMAIL_ERROR}</p>
                   )}
-                  <p className="text-xs text-text-dim mt-1">{"They'll join as a member."}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{"They'll join as a member."}</p>
                 </div>
               </>
             );

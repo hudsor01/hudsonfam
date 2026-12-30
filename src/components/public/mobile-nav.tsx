@@ -49,7 +49,7 @@ export function MobileNav({ links }: { links: NavLink[] }) {
         </SheetTrigger>
         <SheetContent side="left" className="w-[280px] bg-card">
           <SheetHeader>
-            <SheetTitle className="text-left font-serif text-accent">
+            <SheetTitle className="text-left font-serif text-gold">
               The Hudson Family
             </SheetTitle>
             <SheetDescription className="sr-only">

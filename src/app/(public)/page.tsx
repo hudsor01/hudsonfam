@@ -29,7 +29,7 @@ export default async function HomePage() {
           {featuredPhotos.length > 0 ? (
             <PhotoGridPreview photos={featuredPhotos} />
           ) : (
-            <p className="text-sm text-text-dim italic">No featured photos yet</p>
+            <p className="text-sm text-muted-foreground italic">No featured photos yet</p>
           )}
         </div>
       </section>

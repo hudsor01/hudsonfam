@@ -84,7 +84,7 @@ export const mdxComponents: MDXComponents = {
     if (!className) {
       return (
         <code
-          className="bg-card border border-border rounded px-1.5 py-0.5 text-sm font-mono text-accent"
+          className="bg-card border border-border rounded px-1.5 py-0.5 text-sm font-mono text-gold"
           {...props}
         >
           {children}
@@ -119,7 +119,7 @@ export const mdxComponents: MDXComponents = {
         {...props}
       />
       {alt && (
-        <figcaption className="text-center text-xs text-text-dim mt-2 italic">
+        <figcaption className="text-center text-xs text-muted-foreground mt-2 italic">
           {alt}
         </figcaption>
       )}

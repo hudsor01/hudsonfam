@@ -205,7 +205,7 @@
   4. On a phone, a visitor sees the recipes page as a short list of categories that expand, and search, category links and search engines still reach every recipe. A recipe written as one long paragraph shows as numbered steps, on screen and in print, with every word the same
   5. The owner can go through the 19 AI-drafted photo descriptions in one sitting and correct each one, and none stays marked as not reviewed
 
-**Plans**: TBD
+**Plans**: 1/1 built (51-01); waiting for the merge and the owner's FIX-03 review
 **Notes**: No database change, so this can go live first. FIX-03 is only done once the owner has gone through the 19 descriptions. Recipe files are not edited.
 **UI hint**: yes
 

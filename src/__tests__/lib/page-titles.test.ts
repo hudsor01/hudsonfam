@@ -4,10 +4,11 @@
 // appends the site name to every child route's title. A child title that ends
 // with the site name itself renders it twice, e.g.
 // "Dads Trips To Japan | Photos | The Hudson Family | The Hudson Family".
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import '../mocks/prisma';
+vi.mock('next/server', () => ({ connection: async () => {} }));
+import { prismaMock } from '../mocks/prisma';
 import { metadata as rootMetadata } from '@/app/layout';
 import { generateMetadata as albumMetadata } from '@/app/(public)/photos/[album]/page';
 
@@ -29,6 +30,12 @@ describe('page titles do not repeat the site name (root title.template)', () => 
   });
 
   it('album generateMetadata returns the album title without the site suffix', async () => {
+    prismaMock.collection.findUnique.mockResolvedValue({
+      title: 'Dads Trips To Japan',
+      description: null,
+      kind: 'album',
+      photos: [],
+    } as never);
     const meta = await albumMetadata({ params: Promise.resolve({ album: 'dads-trips-to-japan' }) });
 
     expect(meta.title).toBe('Dads Trips To Japan');

@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import matter from "gray-matter";
+import { toSteps } from "@/lib/recipe-steps";
 
 const RECIPES_DIR = path.join(process.cwd(), "content", "recipes");
 
@@ -61,7 +62,7 @@ export function normalizeFrontmatter(
     prepTime: (data.prepTime as string) || null,
     cookTime: (data.cookTime as string) || null,
     ingredients: toStringArray(data.ingredients),
-    instructions: toStringArray(data.instructions),
+    instructions: toSteps(toStringArray(data.instructions)),
     tags: toStringArray(data.tags),
     dateAdded: (data.dateAdded as string) || new Date().toISOString().split("T")[0],
     status: data.status === "published" ? "published" : "draft",

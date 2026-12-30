@@ -17,10 +17,10 @@
 
 ### In Memory — MEM
 
-- [ ] **MEM-01**: A visitor to the In Memory page sees all the photos the owner added to it, with the portrait first, and can open each one full size. With only the portrait there, no empty gallery appears.
+- [x] **MEM-01**: A visitor to the In Memory page sees all the photos the owner added to it, with the portrait first, and can open each one full size. With only the portrait there, no empty gallery appears.
 - [ ] **MEM-02**: A visitor can read approved memories on the In Memory page, each with the name of the person who shared it.
 - [ ] **MEM-03**: A visitor can start sharing a memory or photo of him from the In Memory page, with the form already set to him.
-- [ ] **MEM-04**: His entry in the family tree links to the In Memory page, and the In Memory page links back to his entry.
+- [x] **MEM-04**: His entry in the family tree links to the In Memory page, and the In Memory page links back to his entry.
 
 ### Photo Stories — STORY
 
@@ -61,12 +61,12 @@
 
 ### Audit Fixes — FIX
 
-- [ ] **FIX-01**: A link to any public page sent by text or social media shows a picture and that page's own title and description.
-- [ ] **FIX-02**: The portrait on the In Memory page is described by his name, to screen readers and in link previews.
+- [x] **FIX-01**: A link to any public page sent by text or social media shows a picture and that page's own title and description.
+- [x] **FIX-02**: The portrait on the In Memory page is described by his name, to screen readers and in link previews.
 - [ ] **FIX-03**: The owner can go through the 19 AI-drafted photo descriptions in one sitting and correct each one. None stays marked as not reviewed.
-- [ ] **FIX-04**: Text shown today in faint gold or pale grey has at least 4.5:1 contrast on every public page and the sign-in pages. The button and link colours stay as they are.
-- [ ] **FIX-05**: On a phone, the recipes page opens as a short list of categories that expand, instead of about 80 screens. Search, category links and search engines still reach every recipe.
-- [ ] **FIX-06**: Recipes written as one long paragraph show as separate numbered steps, on screen and in print, with every word unchanged and the recipe files untouched.
+- [x] **FIX-04**: Text shown today in faint gold or pale grey has at least 4.5:1 contrast on every public page and the sign-in pages. The button and link colours stay as they are.
+- [x] **FIX-05**: On a phone, the recipes page opens as a short list of categories that expand, instead of about 80 screens. Search, category links and search engines still reach every recipe.
+- [x] **FIX-06**: Recipes written as one long paragraph show as separate numbered steps, on screen and in print, with every word unchanged and the recipe files untouched.
 
 ## Owner Steps
 
@@ -93,10 +93,10 @@ Only the owner can do these. Only the first one is needed to finish a phase (FIX
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MEM-01 | Phase 51 | Pending |
+| MEM-01 | Phase 51 | Complete |
 | MEM-02 | Phase 53 | Pending |
 | MEM-03 | Phase 53 | Pending |
-| MEM-04 | Phase 51 | Pending |
+| MEM-04 | Phase 51 | Complete |
 | STORY-01 | Phase 52 | Pending |
 | STORY-02 | Phase 52 | Pending |
 | STORY-03 | Phase 52 | Pending |
@@ -119,12 +119,12 @@ Only the owner can do these. Only the first one is needed to finish a phase (FIX
 | INVITE-04 | Phase 55 | Pending |
 | HOME-04 | Phase 54 | Pending |
 | HOME-05 | Phase 54 | Pending |
-| FIX-01 | Phase 51 | Pending |
-| FIX-02 | Phase 51 | Pending |
-| FIX-03 | Phase 51 | Pending |
-| FIX-04 | Phase 51 | Pending |
-| FIX-05 | Phase 51 | Pending |
-| FIX-06 | Phase 51 | Pending |
+| FIX-01 | Phase 51 | Complete |
+| FIX-02 | Phase 51 | Complete |
+| FIX-03 | Phase 51 | Built, owner review pending |
+| FIX-04 | Phase 51 | Complete |
+| FIX-05 | Phase 51 | Complete |
+| FIX-06 | Phase 51 | Complete |
 
 **Coverage:** 32 v8.0 requirements, 32 mapped to exactly one phase, 0 unmapped.
 

@@ -364,11 +364,11 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
           className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90 file:cursor-pointer"
         />
         {previewEntries.length > 0 ? (
-          <p className="text-xs text-text-dim">
+          <p className="text-xs text-muted-foreground">
             {previewEntries.length} file{plural(previewEntries.length)} selected
           </p>
         ) : (
-          <p className="text-xs text-text-dim">
+          <p className="text-xs text-muted-foreground">
             JPEG, PNG, WebP, GIF or iPhone HEIC. Large photos are resized automatically.
           </p>
         )}
@@ -404,7 +404,7 @@ export function UploadForm({ collections }: { collections: Collection[] }) {
                   />
                 ) : (
                   <div className="w-full h-full bg-muted flex items-center justify-center p-2">
-                    <span className="text-xs text-text-dim break-all">{entry.file.name}</span>
+                    <span className="text-xs text-muted-foreground break-all">{entry.file.name}</span>
                   </div>
                 )}
                 {active && (

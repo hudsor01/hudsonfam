@@ -61,8 +61,8 @@ describe('DATA-07 layout metadata and memorial page', () => {
 
   it('memorial JSON-LD urls are built from SITE_URL', () => {
     const src = read(MEMORIAL);
-    // openGraph.url plus the Person and WebPage JSON-LD urls
-    expect(src.match(/url: `\$\{SITE_URL\}\/richard-hudson-sr`/g)).toHaveLength(3);
+    // the Person and WebPage JSON-LD urls (Open Graph's comes from sharePreview)
+    expect(src.match(/url: `\$\{SITE_URL\}\/richard-hudson-sr`/g)).toHaveLength(2);
     expect(src).toContain('url: SITE_URL,');
     expect(src).toContain('item: SITE_URL }');
     expect(src).toContain('item: `${SITE_URL}/richard-hudson-sr` }');

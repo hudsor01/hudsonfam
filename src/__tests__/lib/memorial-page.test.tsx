@@ -1,7 +1,7 @@
 // Memorial page behaviour: generateMetadata and the rendered page. Replaces the
 // prod-readiness memorial source scans (QUAL-01, D-10).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const { readerMock, calls } = vi.hoisted(() => ({
   readerMock: vi.fn(),
@@ -22,6 +22,8 @@ vi.mock('@/lib/photo-queries', () => ({
 }));
 
 import RichardHudsonSrMemorialPage, { generateMetadata } from '@/app/(public)/richard-hudson-sr/page';
+import { PEOPLE } from '@/lib/family-tree/people';
+import { MEMORIAL_ID } from '@/lib/family-tree/tree';
 import { SITE_URL } from '@/lib/site';
 
 const CANONICAL = `${SITE_URL}/richard-hudson-sr`;
@@ -45,13 +47,13 @@ describe('memorial generateMetadata', () => {
     expect(og.url).toBe(CANONICAL);
     expect(og.images[0]).toEqual({
       url: `${SITE_URL}/api/images/m1?size=medium`,
-      alt: 'A man fishing at a lake',
+      alt: 'Richard Hudson Sr.',
     });
 
     const tw = md.twitter as { card: string; images: unknown[] };
     expect(tw.card).toBe('summary_large_image');
     expect(tw.images).toEqual([
-      { url: `${SITE_URL}/api/images/m1?size=medium`, alt: 'A man fishing at a lake' },
+      { url: `${SITE_URL}/api/images/m1?size=medium`, alt: 'Richard Hudson Sr.' },
     ]);
 
     expect(md.keywords).toEqual(
@@ -60,35 +62,11 @@ describe('memorial generateMetadata', () => {
     expect(md.robots).toMatchObject({ index: true, follow: true });
   });
 
-  it('OG and twitter alt come from the photo alt, never the caption', async () => {
-    readerMock.mockResolvedValue([
-      { id: 'm1', alt: 'A man fishing at a lake', caption: 'At the lake' },
-    ]);
-    const md = await generateMetadata();
-    const url = `${SITE_URL}/api/images/m1?size=medium`;
-    const og = md.openGraph as { images: unknown[] };
-    expect(og.images[0]).toEqual({ url, alt: 'A man fishing at a lake' });
-    const tw = md.twitter as { images: unknown[] };
-    expect(tw.images).toEqual([{ url, alt: 'A man fishing at a lake' }]);
-  });
-
-  it('falls back to the memorial default alt when the photo has no alt, even with a caption', async () => {
-    readerMock.mockResolvedValue([{ id: 'm1', alt: null, caption: 'At the lake' }]);
-    const md = await generateMetadata();
-    const fallback = 'In loving memory of Richard Hudson Sr.';
-    const og = md.openGraph as { images: { alt: string }[] };
-    const tw = md.twitter as { images: { alt: string }[] };
-    expect(og.images[0].alt).toBe(fallback);
-    expect(tw.images[0].alt).toBe(fallback);
-  });
-
-  it('uses a summary card and no images when there are no photos', async () => {
+  it('uses the site card when there are no photos', async () => {
     readerMock.mockResolvedValue([]);
     const md = await generateMetadata();
-    const tw = md.twitter as { card: string; images?: unknown };
-    expect(tw.card).toBe('summary');
-    expect(tw.images).toBeUndefined();
-    expect((md.openGraph as { images?: unknown }).images).toBeUndefined();
+    const og = md.openGraph as { images: { url: string }[] };
+    expect(og.images[0].url).toBe(`${SITE_URL}/share/home.png`);
   });
 });
 
@@ -119,5 +97,46 @@ describe('memorial page render', () => {
     const { container } = render(await RichardHudsonSrMemorialPage());
     const srcs = Array.from(container.querySelectorAll('[src]')).map((e) => e.getAttribute('src'));
     expect(srcs.some((s) => s?.includes('/api/images/'))).toBe(false);
+  });
+
+  it('shows no gallery when the portrait is the only photo', async () => {
+    readerMock.mockResolvedValue([{ id: 'm1', alt: 'A man in an office', caption: null }]);
+    render(await RichardHudsonSrMemorialPage());
+    expect(screen.queryByRole('heading', { name: 'Photos' })).toBeNull();
+    expect(screen.queryByAltText('A man in an office')).toBeNull();
+  });
+
+  it('shows the other photos below, in order, and opens every photo full size', async () => {
+    readerMock.mockResolvedValue([
+      { id: 'm1', alt: 'A man in an office', caption: null },
+      { id: 'm2', alt: 'A man fishing at a lake', caption: null },
+      { id: 'm3', alt: 'A man with a truck', caption: null },
+    ]);
+    render(await RichardHudsonSrMemorialPage());
+    expect(screen.getByRole('heading', { name: 'Photos' })).toBeTruthy();
+    const lake = screen.getByRole('button', { name: 'Photo 2 of 3: A man fishing at a lake' });
+    const truck = screen.getByRole('button', { name: 'Photo 3 of 3: A man with a truck' });
+    expect(lake.compareDocumentPosition(truck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(truck);
+    const viewer = await screen.findByRole('dialog', { name: 'Photo viewer' });
+    expect(within(viewer).getByText('3 of 3')).toBeTruthy();
+    expect(within(viewer).getByAltText('A man with a truck')).toBeTruthy();
+    fireEvent.click(within(viewer).getByRole('button', { name: 'Close photo viewer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open full size: Richard Hudson Sr.' }));
+    const first = await screen.findByRole('dialog', { name: 'Photo viewer' });
+    expect(within(first).getByText('1 of 3')).toBeTruthy();
+    expect(within(first).getByAltText('Richard Hudson Sr.').getAttribute('src')).toContain('/m1?size=medium');
+  });
+
+  it('links to his entry in the family tree', async () => {
+    readerMock.mockResolvedValue([]);
+    render(await RichardHudsonSrMemorialPage());
+    expect(MEMORIAL_ID in PEOPLE).toBe(true);
+    expect(screen.getByRole('link', { name: /family tree/ }).getAttribute('href')).toBe(
+      '/family-tree?person=richard-sr',
+    );
   });
 });
