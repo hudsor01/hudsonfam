@@ -24,19 +24,24 @@ import { loadChanges, loadPeople, toRow } from "./store";
 // These return a sentence rather than a code: most of them have to name people.
 /**
  * `changed` is false when what was saved is what was already there. `unlikely`
- * means it can still be saved, by sending it again as confirmed.
+ * means it can still be saved, by sending it again as confirmed. `stale` means
+ * the form was opened with an older copy of them.
  */
 export type FamilyEditResult = { ok: true; changed: boolean } | Refusal;
 interface Refusal {
   ok: false;
   message: string;
   unlikely?: boolean;
+  stale?: boolean;
 }
 
 const fail = (message: string): Refusal => ({ ok: false, message });
 const INVALID = "That didn't look right. Check the form and try again.";
 const GONE = "That person is no longer in the tree. Refresh the page.";
-const STALE = "This changed since you opened it. Refresh the page and try again.";
+const STALE =
+  "This person was changed somewhere else after you opened this form. What you typed is still here: copy anything you want to keep, then load the latest.";
+const UNDO_STALE = "This changed since you opened the page. Refresh it and try again.";
+const BUSY = "Something else was being saved at the same moment. Try again.";
 
 interface Edit {
   people: People;
@@ -100,9 +105,9 @@ async function commit(
       },
       { isolationLevel: "Serializable" },
     );
-    if (problem) return { ok: false, message: problem, unlikely };
+    if (problem) return { ok: false, message: problem, unlikely, stale: problem === STALE };
   } catch (err) {
-    if (isTransactionConflict(err)) return fail(STALE);
+    if (isTransactionConflict(err)) return fail(BUSY);
     throw err;
   }
 
@@ -179,7 +184,7 @@ export async function undoChange(id: string): Promise<FamilyEditResult> {
   return commit(async (people, _versions, tx) => {
     const changes = await loadChanges(tx);
     const change = changes.find((c) => c.id === id);
-    if (!change || !undoableChanges(changes, people).has(id)) return STALE;
+    if (!change || !undoableChanges(changes, people).has(id)) return UNDO_STALE;
     const next = { ...people };
     for (const c of change.people) {
       if (c.before) next[c.id] = c.before;

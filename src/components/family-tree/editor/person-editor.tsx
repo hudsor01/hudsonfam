@@ -68,7 +68,9 @@ export default function PersonEditor({
           <X className="size-4" />
         </Button>
       </header>
-      <div className="@container min-h-0 flex-1 overflow-y-auto px-5 pt-5">
+      {/* relative: hidden labels and inputs are placed against this box. Without
+          it they stretch the page itself, which then scrolls on into nothing. */}
+      <div className="@container relative min-h-0 flex-1 overflow-y-auto px-5 pt-5">
         <PersonForm
           id={editing ? id : null}
           version={editing ? versions[id] : null}

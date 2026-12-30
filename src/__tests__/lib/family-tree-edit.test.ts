@@ -236,7 +236,7 @@ describe("family tree actions", () => {
     const evan = PEOPLE["evan-luther"];
     const save = (v: string, values: object) =>
       savePerson({ id: evan.id, version: v, parentOf: null, values: { ...personToForm(evan), ...values }, confirmed: false });
-    expect(await save("old", {})).toMatchObject({ ok: false, message: expect.stringMatching(/changed since/) });
+    expect(await save("old", {})).toMatchObject({ ok: false, stale: true });
     expect(await save(version.toISOString(), { parentA: "" })).toMatchObject({ ok: false });
     expect(await deletePerson("chris-luther")).toMatchObject({ ok: false });
     expect(await deletePerson(ROOT_ID)).toMatchObject({ ok: false });

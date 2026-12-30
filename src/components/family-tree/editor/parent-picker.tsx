@@ -48,7 +48,7 @@ export function ParentPicker({ id, label, value, options, error, onChange }: Par
 
   return (
     <div>
-      <Label htmlFor={id} className="mb-1.5 block text-xs font-normal text-muted-foreground">
+      <Label id={`${id}-label`} htmlFor={id} className="mb-1.5 block text-xs font-normal text-muted-foreground">
         {label}
       </Label>
       <Popover open={open} onOpenChange={setOpen}>
@@ -57,11 +57,13 @@ export function ParentPicker({ id, label, value, options, error, onChange }: Par
             id={id}
             type="button"
             variant="outline"
+            // So who is chosen is read out, not only the label.
+            aria-labelledby={`${id}-label ${id}-value`}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
             className="w-full justify-between border-input-border font-normal"
           >
-            <span className="truncate">{chosen ? chosen.name : "Not recorded"}</span>
+            <span id={`${id}-value`} className="truncate">{chosen ? chosen.name : "Not recorded"}</span>
             <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
           </Button>
         </PopoverTrigger>

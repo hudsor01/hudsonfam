@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type RefObject } from "react";
+import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
 import { savePerson } from "@/lib/family-tree/actions";
 import { personFormSchema, type PersonFormValues } from "@/lib/family-tree/person-schema";
@@ -60,13 +62,16 @@ export function PersonForm({
   onCancel,
   onSaved,
 }: PersonFormProps) {
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const router = useRouter();
+  const [refusal, setRefusal] = useState<{ message: string; stale?: boolean } | null>(null);
   /** Something unlikely in what was typed, to confirm before it is saved. */
   const [doubt, setDoubt] = useState<string | null>(null);
   const confirmed = useRef(false);
   const uid = useId();
   const fieldId = (name: string) => `${uid}-${name}`;
   const formRef = useRef<HTMLFormElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useReturnFocus(saveRef);
 
   const form = useZodForm({
     defaultValues: initial,
@@ -85,7 +90,7 @@ export function PersonForm({
         });
         if (!result.ok) {
           if (result.unlikely) setDoubt(result.message);
-          else setRefusal(result.message);
+          else setRefusal(result);
           return;
         }
         if (!result.changed) toast.info("Nothing to save: no details changed");
@@ -358,7 +363,24 @@ export function PersonForm({
       {refusal && (
         <div ref={(el) => el?.scrollIntoView({ block: "center" })}>
           <Alert variant="destructive">
-            <AlertDescription>{refusal}</AlertDescription>
+            <AlertDescription>
+              {refusal.message}
+              {refusal.stale && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 text-foreground"
+                  onClick={() => {
+                    discard();
+                    // The new copy comes with a new version, which starts the form again.
+                    router.refresh();
+                  }}
+                >
+                  Load the latest
+                </Button>
+              )}
+            </AlertDescription>
           </Alert>
         </div>
       )}
@@ -367,7 +389,7 @@ export function PersonForm({
       <div className="sticky bottom-0 z-10 flex gap-3 border-t border-border bg-card py-3">
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(saving) => (
-            <Button type="submit" disabled={saving}>
+            <Button ref={saveRef} type="submit" disabled={saving}>
               {saving ? "Saving…" : id ? "Save changes" : "Add to tree"}
             </Button>
           )}
@@ -385,7 +407,7 @@ export function PersonForm({
       </div>
 
       <AlertDialog open={doubt !== null} onOpenChange={(open) => !open && setDoubt(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent {...returnFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>Is this right?</AlertDialogTitle>
             <AlertDialogDescription>{doubt}</AlertDialogDescription>

@@ -69,6 +69,7 @@ export default function FamilyTree({
   /** The form that is open in place of the panel. */
   const [task, setTask] = useState<EditTask | null>(null);
   const [showChanges, setShowChanges] = useState(false);
+  const changesRef = useRef<HTMLButtonElement>(null);
   /** Just added or deleted: the address and the tree catch up a moment apart. */
   const [settling, setSettling] = useState<string | null>(null);
   /** Set while the form has something typed in it. */
@@ -199,6 +200,7 @@ export default function FamilyTree({
 
         {editor && (
           <Button
+            ref={changesRef}
             variant="outline"
             size="sm"
             className="no-print max-lg:aspect-square max-lg:p-0"
@@ -334,6 +336,8 @@ export default function FamilyTree({
         <RecentChanges
           changes={editor.changes}
           open={showChanges}
+          buttonRef={changesRef}
+          treeRef={rootRef}
           onOpenChange={setShowChanges}
           onSelect={(id) => {
             setShowChanges(false);
