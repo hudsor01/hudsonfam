@@ -74,6 +74,7 @@ export function ReviewDialog({ item, albums, people, disabled }: ReviewDialogPro
   );
 }
 
+const CHANGED = "This changed while you had it open. Look at the photos again, then approve.";
 const LABEL = "text-xs font-normal text-muted-foreground";
 const FIELDS = ["name", "memory", "caption", "people", "date", "place"] as const;
 
@@ -101,9 +102,12 @@ function ReviewForm({
         return;
       }
       try {
-        const result = await approveShared(item.id, value);
+        const result = await approveShared(item.id, value, item.photoIds);
         if (!result.ok) {
-          toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
+          // The new photos join the ones above, and what was typed stays.
+          const changed = result.error === "CONCURRENT_CHANGE";
+          if (changed) router.refresh();
+          toast.error(changed ? CHANGED : actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
           return;
         }
         toast.success(live ? "Saved" : "Approved. It’s on the site now.");

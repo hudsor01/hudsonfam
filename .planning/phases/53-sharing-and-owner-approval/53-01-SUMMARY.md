@@ -35,7 +35,7 @@ All twelve requirements are built. The migration has only run on a local databas
 
 ## Checked
 
-- Types, lint, 2,644 tests, build, `bun audit`.
+- Types, lint, 2,646 tests, build, `bun audit`.
 - The migration on a fresh local database: no difference from the Prisma schema afterwards.
 - Local copy, phone and desktop: sending in Chromium and WebKit with an iPhone HEIC photo, a lost connection and a file that isn't a photo; approving, editing, declining, taking down, putting back and erasing in Chromium. axe finds nothing on the new pages.
 - A waiting photo's address answers 404 to a visitor and to a signed-in member, at every size.
@@ -46,6 +46,7 @@ All twelve requirements are built. The migration has only run on a local databas
 ## Found and fixed on the way
 
 - The menu bar wrapped onto two lines at 768 px with the new link. "Home" is left out there; the site name beside it leads home.
+- From the security review of the first commit: a photo that arrived while the owner had the item open was approved unseen (approval now covers only the photos that were shown); a very long text kept the server busy for half a second (now 1 ms); a request without a stated size got past the 64 KB limit (now counted as it arrives).
 
 ## Not checked
 

@@ -7,7 +7,7 @@ import prisma from "@/lib/prisma";
 import { isTransactionConflict } from "@/lib/prisma-errors";
 import { idSchema } from "@/lib/schemas";
 import { requireRole } from "@/lib/session";
-import { reviewSchema, type ReviewValues } from "@/lib/shared-item";
+import { reviewSchema, shownSchema, type ReviewValues } from "@/lib/shared-item";
 import { purgeShared } from "@/lib/shared-items";
 import { nextSortOrder } from "@/lib/sort-order";
 
@@ -22,11 +22,14 @@ function refresh() {
 /**
  * Approves a waiting item, or saves changes to a memory already on the site.
  * Its photos become the site's photos, and a memory is shown with its sender's name.
+ * `shown` is the photos the owner was looking at: the sender can still add to an
+ * item for a while, and nothing goes on the site unseen.
  */
-export async function approveShared(id: string, input: ReviewValues): Promise<ActionResult> {
+export async function approveShared(id: string, input: ReviewValues, shown: string[]): Promise<ActionResult> {
   const session = await requireRole(["owner"]);
   const parsed = reviewSchema.safeParse(input);
-  if (!idSchema.safeParse(id).success || !parsed.success) return actionError("INVALID_INPUT");
+  const seen = shownSchema.safeParse(shown);
+  if (!idSchema.safeParse(id).success || !parsed.success || !seen.success) return actionError("INVALID_INPUT");
   const { name, memory, caption, date, place, people, goesTo, leftOut } = parsed.data;
 
   try {
@@ -39,6 +42,7 @@ export async function approveShared(id: string, input: ReviewValues): Promise<Ac
           select: { approvedAt: true, photos: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
         });
         if (!item) return "NOT_FOUND";
+        if (!item.photos.every((p) => seen.data.includes(p.id))) return "CONCURRENT_CHANGE";
         const kept = item.photos.filter((p) => !leftOut.includes(p.id));
         if (!memory && kept.length === 0) return "INVALID_INPUT";
 

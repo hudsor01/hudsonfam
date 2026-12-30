@@ -10,7 +10,7 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, FIELD_TOO_LONG_MESSAGE)
+    .max(max, { error: FIELD_TOO_LONG_MESSAGE, abort: true })
     .refine((v) => !hasContact(v), CONTACT_MESSAGE);
 
 export const photoDetailsSchema = z.object({

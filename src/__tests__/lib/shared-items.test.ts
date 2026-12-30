@@ -20,6 +20,7 @@ const VALUES: ReviewValues = {
 const PHOTO = { itemId: 'i1', originalPath: 'o', thumbnailPath: 't', width: 4, height: 3, takenAt: null, createdAt: new Date() };
 const P1 = { ...PHOTO, id: 'p1' };
 const P2 = { ...PHOTO, id: 'p2' };
+const SHOWN = ['p1', 'p2'];
 const item = (photos: object[] = [], approvedAt: Date | null = null) =>
   prismaMock.sharedItem.findFirst.mockResolvedValue({ approvedAt, photos });
 const created = () => prismaMock.photo.create.mock.calls.map((c) => c[0].data);
@@ -38,7 +39,7 @@ beforeEach(() => {
 describe('approveShared', () => {
   it('puts a memory on the site and expires the public pages', async () => {
     item();
-    expect(await approveShared('i1', VALUES)).toEqual({ ok: true });
+    expect(await approveShared('i1', VALUES, SHOWN)).toEqual({ ok: true });
     expect(prismaMock.sharedItem.update.mock.calls[0][0].data).toMatchObject({
       name: 'Ann', memory: 'He taught me to fish.', date: 'about 1985', place: null, about: 'memorial', approvedAt: expect.any(Date),
     });
@@ -49,7 +50,7 @@ describe('approveShared', () => {
   it('saving an approved memory again keeps its place in the list', async () => {
     const approvedAt = new Date('2026-01-01');
     item([], approvedAt);
-    await approveShared('i1', { ...VALUES, goesTo: 'photos' });
+    await approveShared('i1', { ...VALUES, goesTo: 'photos' }, SHOWN);
     expect(prismaMock.sharedItem.update.mock.calls[0][0].data).toMatchObject({ about: 'family', approvedAt });
   });
 
@@ -57,7 +58,7 @@ describe('approveShared', () => {
     item([P1, P2]);
     prismaMock.familyPerson.findMany.mockResolvedValue([{ id: 'ann', name: 'Ann Hudson' }]);
     const people = [{ personId: 'ann', name: 'stale' }, { personId: null, name: 'Uncle Bo' }];
-    expect(await approveShared('i1', { ...VALUES, memory: '', caption: 'At the lake', people })).toEqual({ ok: true });
+    expect(await approveShared('i1', { ...VALUES, memory: '', caption: 'At the lake', people }, SHOWN)).toEqual({ ok: true });
     expect(created()).toMatchObject([
       {
         id: 'p1', originalPath: 'o', published: true, uploadedById: 'owner-1', sharedBy: 'Ann', storyCaption: 'At the lake', storyDate: 'about 1985',
@@ -72,17 +73,24 @@ describe('approveShared', () => {
 
   it('photos for the Photos page join no album', async () => {
     item([P1]);
-    await approveShared('i1', { ...VALUES, goesTo: 'photos' });
+    await approveShared('i1', { ...VALUES, goesTo: 'photos' }, SHOWN);
     expect(created()[0]).not.toHaveProperty('collections');
     expect(prismaMock.sharedPhoto.deleteMany).toHaveBeenCalledWith({ where: { itemId: 'i1' } });
   });
 
   it('sends the photos left out to the Trash, unpublished', async () => {
     item([P1, P2]);
-    await approveShared('i1', { ...VALUES, leftOut: ['p1'] });
+    await approveShared('i1', { ...VALUES, leftOut: ['p1'] }, SHOWN);
     expect(created()[0]).toMatchObject({ id: 'p1', published: false, deletedAt: expect.any(Date), deletedById: 'owner-1' });
     expect(created()[0]).not.toHaveProperty('collections');
     expect(created()[1]).toMatchObject({ id: 'p2', published: true, collections: { create: { sortOrder: 5 } } });
+  });
+
+  it('never publishes a photo that arrived after the owner opened it', async () => {
+    item([P1, P2]);
+    expect(await approveShared('i1', VALUES, ['p1'])).toEqual({ ok: false, error: 'CONCURRENT_CHANGE' });
+    expect(prismaMock.photo.create).not.toHaveBeenCalled();
+    expect(prismaMock.sharedItem.update).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -94,7 +102,7 @@ describe('approveShared', () => {
     ['someone no longer in the tree', () => item([P1]), { people: [{ personId: 'gone', name: 'X' }] }, 'NOT_FOUND'],
   ])('refuses %s', async (_what, arrange, over, code) => {
     arrange();
-    expect(await approveShared('i1', { ...VALUES, ...over })).toEqual({ ok: false, error: code });
+    expect(await approveShared('i1', { ...VALUES, ...over }, SHOWN)).toEqual({ ok: false, error: code });
     expect(prismaMock.photo.create).not.toHaveBeenCalled();
     expect(prismaMock.sharedItem.update).not.toHaveBeenCalled();
     expect(updateTag).not.toHaveBeenCalled();
@@ -126,7 +134,7 @@ describe('decline, take down, put back, erase', () => {
   });
 
   it.each([
-    ['approveShared', () => approveShared('i1', VALUES)],
+    ['approveShared', () => approveShared('i1', VALUES, SHOWN)],
     ['removeShared', () => removeShared('i1')],
     ['restoreShared', () => restoreShared('i1')],
     ['eraseShared', () => eraseShared('i1')],

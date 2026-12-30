@@ -16,7 +16,7 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, FIELD_TOO_LONG_MESSAGE)
+    .max(max, { error: FIELD_TOO_LONG_MESSAGE, abort: true })
     .refine((v) => !hasContact(v), CONTACT_MESSAGE);
 const name = text(100).min(1, "Please tell us your name.");
 const memory = text(5000);
@@ -43,6 +43,7 @@ export const reviewSchema = photoDetailsSchema.extend({
   leftOut: z.array(idSchema).max(SHARED_PHOTOS_MAX),
 });
 export type ReviewValues = z.infer<typeof reviewSchema>;
+export const shownSchema = z.array(idSchema).max(SHARED_PHOTOS_MAX);
 
 /** "Ann, Bob and Uncle Joe" as separate names. */
 function splitNames(who: string): PhotoDetailsValues["people"] {

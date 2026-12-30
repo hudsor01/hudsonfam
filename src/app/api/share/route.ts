@@ -6,7 +6,29 @@ import { shareSchema } from "@/lib/shared-item";
 import { allowShare, SHARE_COPY, stillOpen } from "@/lib/shared-items";
 import { UPLOAD_COPY } from "@/lib/upload-constants";
 
+const MAX_BYTES = 64 * 1024;
+
 const refuse = (error: string, status: number) => NextResponse.json({ error }, { status });
+
+/** The body as text, or null as soon as it is over the limit: the stated size can be missing or wrong. */
+async function readText(request: NextRequest): Promise<string | null> {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.byteLength;
+    if (size > MAX_BYTES) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * POST /api/share: the words of a photo or memory, from anyone. Nothing here is
@@ -18,10 +40,9 @@ export async function POST(request: NextRequest) {
   if (!request.headers.get("content-type")?.startsWith("application/json")) {
     return refuse(UPLOAD_COPY.server, 415);
   }
-  if (!(Number(request.headers.get("content-length")) <= 64 * 1024)) {
-    return refuse(UPLOAD_COPY.server, 413);
-  }
-  const parsed = shareSchema.safeParse(await request.json().catch(() => null));
+  const text = await readText(request).catch(() => "");
+  if (text === null) return refuse(UPLOAD_COPY.server, 413);
+  const parsed = shareSchema.safeParse(parseJson(text));
   if (!parsed.success) return refuse(parsed.error.issues[0].message, 400);
 
   const { id, memory, who, date, place, ...rest } = parsed.data;

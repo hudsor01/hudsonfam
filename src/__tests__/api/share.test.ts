@@ -15,7 +15,8 @@ import { POST as sendWords } from '@/app/api/share/route';
 import { POST as sendPhoto } from '@/app/api/share/photo/route';
 import { ImageDecodeError } from '@/lib/images';
 import { SHARE_COPY, SHARE_LIMITS, SHARED_STORE_MAX } from '@/lib/shared-items';
-import { SHARED_PHOTOS_MAX } from '@/lib/shared-item';
+import { hasContact } from '@/lib/contact-details';
+import { SHARED_PHOTOS_MAX, shareFormSchema } from '@/lib/shared-item';
 import { UPLOAD_COPY } from '@/lib/upload-constants';
 
 const ID = '7f1a4c1e-8a55-4c3e-9a57-2f7d3f0f6c11';
@@ -106,8 +107,16 @@ describe('POST /api/share', () => {
 
   it('takes JSON only, of a sensible size', async () => {
     expect((await words({}, { 'content-type': 'text/plain' })).status).toBe(415);
-    expect((await words({}, { 'content-length': '99999999' })).status).toBe(413);
-    expect((await words({}, { 'content-length': 'x' })).status).toBe(413);
+    // Counted as it arrives, whatever size it says it is.
+    expect((await words({ extra: 'x'.repeat(70_000) }, { 'content-length': '10' })).status).toBe(413);
+    expect(prismaMock.sharedItem.create).not.toHaveBeenCalled();
+  });
+
+  it('stops at the length limit before looking for contact details', async () => {
+    const memory = 'a'.repeat(60_000);
+    expect(shareFormSchema.safeParse({ about: 'family', name: 'A', memory, who: '', date: '', place: '' }).error?.issues).toHaveLength(1);
+    expect(hasContact(memory)).toBe(false);
+    expect(['me@example.com', 'x a.b+c@d-e.org y'].every(hasContact)).toBe(true);
   });
 
   it.each([
