@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import type { Person } from "@/lib/family-tree/people";
 import { lifespan, yearOf, type FamilyData } from "@/lib/family-tree/tree";
 
@@ -9,11 +11,13 @@ const birthYear = (s?: string) => Number(yearOf(s) ?? Number.POSITIVE_INFINITY);
 export default function DetailPanel({
   people: PEOPLE,
   id,
+  canEdit,
   onClose,
   onSelect,
 }: {
   people: FamilyData["people"];
   id: string;
+  canEdit: boolean;
   onClose: () => void;
   onSelect: (id: string) => void;
 }) {
@@ -36,19 +40,28 @@ export default function DetailPanel({
           <h2 className="text-lg font-semibold leading-tight text-ink">{p.name}</h2>
           {lifespan(p) && <p className="mt-0.5 text-sm text-muted-foreground">{lifespan(p)}</p>}
           {p.birthName && (
-            <p className="mt-1.5 text-xs text-clay">Born {p.birthName}</p>
+            <p className="mt-1.5 text-xs text-muted-foreground">Born {p.birthName}</p>
           )}
           {p.nickname && <p className="mt-0.5 text-xs text-muted-foreground">Known as “{p.nickname}”</p>}
         </div>
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          className="shrink-0 rounded-md p-1.5 text-muted-foreground transition hover:bg-line hover:text-ink"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {canEdit && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/dashboard/family-tree/${id}`} prefetch={false} aria-label={`Edit ${p.name}`}>
+                Edit
+              </Link>
+            </Button>
+          )}
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="shrink-0 rounded-md p-1.5 text-muted-foreground transition hover:bg-line hover:text-ink"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 space-y-6 overflow-y-auto p-5">

@@ -13,16 +13,16 @@ import {
   assignParents,
   changesBetween,
   personFromForm,
-  samePerson,
   treeProblem,
+  undoableChanges,
   type People,
-  type PersonChange,
 } from "./edit";
 import { personFormSchema } from "./person-schema";
-import { loadPeople, toRow } from "./store";
+import { loadChanges, loadPeople, toRow } from "./store";
 
 // These return a sentence rather than a code: most of them have to name people.
-export type FamilyEditResult = { ok: true } | { ok: false; message: string };
+/** `changed` is false when what was saved is what was already there. */
+export type FamilyEditResult = { ok: true; changed: boolean } | { ok: false; message: string };
 
 const fail = (message: string): FamilyEditResult => ({ ok: false, message });
 const INVALID = "That didn't look right. Check the form and try again.";
@@ -46,6 +46,7 @@ async function commit(
     tx: Prisma.TransactionClient,
   ) => Edit | string | Promise<Edit | string>,
 ): Promise<FamilyEditResult> {
+  let changed = true;
   try {
     const problem = await prisma.$transaction(
       async (tx) => {
@@ -54,7 +55,9 @@ async function commit(
         if (typeof next === "string") return next;
 
         const changes = changesBetween(people, next.people);
-        if (!changes.length) return null;
+        // Set either way: a transaction can run more than once.
+        changed = changes.length > 0;
+        if (!changed) return null;
         const refused = treeProblem(next.people, changes);
         if (refused) return refused;
 
@@ -86,10 +89,12 @@ async function commit(
     throw err;
   }
 
+  if (!changed) return { ok: true, changed };
+
   updateTag(FAMILY_TREE_TAG);
   revalidatePath("/family-tree");
   revalidatePath("/dashboard/family-tree", "layout");
-  return { ok: true };
+  return { ok: true, changed };
 }
 
 const saveSchema = z.object({
@@ -147,11 +152,11 @@ export async function undoChange(id: string): Promise<FamilyEditResult> {
   if (!idSchema.safeParse(id).success) return fail(INVALID);
 
   return commit(async (people, _versions, tx) => {
-    const change = await tx.familyChange.findUnique({ where: { id } });
-    if (!change) return STALE;
+    const changes = await loadChanges(tx);
+    const change = changes.find((c) => c.id === id);
+    if (!change || !undoableChanges(changes, people).has(id)) return STALE;
     const next = { ...people };
-    for (const c of change.people as unknown as PersonChange[]) {
-      if (!samePerson(people[c.id], c.after)) return STALE;
+    for (const c of change.people) {
       if (c.before) next[c.id] = c.before;
       else delete next[c.id];
     }

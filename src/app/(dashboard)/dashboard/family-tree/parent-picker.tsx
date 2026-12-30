@@ -18,6 +18,14 @@ export interface PersonOption {
   id: string;
   name: string;
   dates: string;
+  /** Every name they can be found by. */
+  names: string;
+}
+
+/** Everyone whose names contain each word typed. The built-in matching is looser: "angela" finds "Elizabeth Garlington". */
+export function matchNames(_value: string, search: string, names: string[] = []) {
+  const text = names.join(" ").toLowerCase();
+  return search.toLowerCase().split(/\s+/).every((word) => text.includes(word)) ? 1 : 0;
 }
 
 interface ParentPickerProps {
@@ -58,16 +66,16 @@ export function ParentPicker({ id, label, value, options, error, onChange }: Par
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-80 p-0">
-          <Command>
+          <Command filter={matchNames}>
             <CommandInput placeholder="Search by name…" />
             <CommandList>
               <CommandEmpty>No one in the tree matches that.</CommandEmpty>
               <CommandGroup>
-                <CommandItem value="Not recorded" onSelect={() => choose("")}>
+                <CommandItem value="Not recorded" keywords={["Not recorded"]} onSelect={() => choose("")}>
                   Not recorded
                 </CommandItem>
                 {options.map((o) => (
-                  <CommandItem key={o.id} value={`${o.name} ${o.id}`} onSelect={() => choose(o.id)}>
+                  <CommandItem key={o.id} value={o.id} keywords={[o.names]} onSelect={() => choose(o.id)}>
                     <span className="truncate">{o.name}</span>
                     <span className="ml-auto text-xs text-muted-foreground">{o.dates}</span>
                   </CommandItem>

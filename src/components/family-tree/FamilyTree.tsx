@@ -9,16 +9,32 @@ import { buildFamilyLayout, type FamilyLayout } from "@/lib/family-tree/family";
 
 type Tab = "chart" | "people" | "about";
 
+/** One generation above the entry the chart starts from: three with those below. */
+const OPENING_DEPTH = 1;
+
+/** The least depth, from `depth` up, that draws this person. */
+function depthShowing(tree: FamilyData, id: string, depth: number): number {
+  const { byId, topGen } = buildFamilyLayout(tree);
+  if (!byId.has(id)) return depth;
+  while (depth < topGen && !buildFamilyLayout(tree, depth).byId.has(id)) depth += 1;
+  return depth;
+}
+
 export default function FamilyTree({
   tree,
   initialPerson,
+  canEdit = false,
 }: {
   tree: FamilyData;
   /** Opens on this person, for links from the editor. */
   initialPerson?: string;
+  /** Shows a link from each person to their page in the editor. */
+  canEdit?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("chart");
-  const [maxGen, setMaxGen] = useState(99);
+  const [maxGen, setMaxGen] = useState(() =>
+    initialPerson ? depthShowing(tree, initialPerson, OPENING_DEPTH) : OPENING_DEPTH,
+  );
   const [selected, setSelected] = useState<string | null>(
     initialPerson && tree.people[initialPerson] ? initialPerson : null,
   );
@@ -38,9 +54,9 @@ export default function FamilyTree({
     };
   }, [whole]);
 
-  // Someone above the chosen depth is not drawn, so bring the full tree back.
+  // Someone beyond the chosen depth is not drawn, so go just deep enough.
   const select = (id: string) => {
-    if (!shown.byId.has(id)) setMaxGen(99);
+    if (!shown.byId.has(id)) setMaxGen(depthShowing(tree, id, maxGen));
     setSelected(id);
   };
 
@@ -122,11 +138,12 @@ export default function FamilyTree({
           {tab === "about" && <About />}
         </div>
 
-        {selected && (
+        {selected && tab !== "about" && (
           <div className="w-[370px] shrink-0 max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:w-[88vw] max-lg:max-w-[370px] max-lg:shadow-2xl">
             <DetailPanel
               people={tree.people}
               id={selected}
+              canEdit={canEdit}
               onClose={() => setSelected(null)}
               onSelect={select}
             />
@@ -219,7 +236,7 @@ function PeopleIndex({
             <section key={g.family}>
               <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                 {g.family}
-                <span className="ml-2 font-normal normal-case tracking-normal text-dim">
+                <span className="ml-2 font-normal normal-case tracking-normal">
                   {g.people.length}
                 </span>
               </h2>
@@ -357,7 +374,7 @@ function About() {
           </ul>
         </section>
 
-        <p className="border-t border-line pt-6 text-xs text-dim">
+        <p className="border-t border-line pt-6 text-xs text-muted-foreground">
           Compiled December 2026 from public sources. Click any person in the chart to see
           exactly which record supports them.
         </p>

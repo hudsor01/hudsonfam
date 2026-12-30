@@ -13,6 +13,13 @@ export interface PersonChange {
   after: Person | null;
 }
 
+/** One saved edit, as recorded in the history. */
+export interface SavedChange {
+  id: string;
+  summary: string;
+  people: PersonChange[];
+}
+
 /**
  * The same person with keys in a fixed order and nothing empty, so two copies
  * can be compared as text however the database returned them.
@@ -111,6 +118,92 @@ export function personToForm(p: Person): PersonFormValues {
       url: s.url ?? "",
       detail: s.detail ?? "",
     })),
+  };
+}
+
+/**
+ * Which of these edits, newest first, can still be undone: the last one made to
+ * the people in it, or the last one left standing once undone edits are set
+ * aside. Comparing the people alone is not enough: after delete, undo and
+ * delete again, the first deletion matches too.
+ */
+export function undoableChanges(changes: SavedChange[], people: People): Set<string> {
+  const reverses = (a: SavedChange, b: SavedChange) =>
+    a.people.length === b.people.length &&
+    a.people.every((c) => {
+      const other = b.people.find((o) => o.id === c.id);
+      return other && samePerson(c.before, other.after) && samePerson(c.after, other.before);
+    });
+
+  const latest = new Map<string, SavedChange>();
+  const standing = new Map<string, SavedChange[]>();
+  for (const change of [...changes].reverse()) {
+    const stacks = change.people.map(({ id }) => {
+      latest.set(id, change);
+      if (!standing.has(id)) standing.set(id, []);
+      return standing.get(id)!;
+    });
+    const last = stacks[0]?.at(-1);
+    const undoes = last && stacks.every((s) => s.at(-1) === last) && reverses(change, last);
+    for (const stack of stacks) {
+      if (undoes) stack.pop();
+      else stack.push(change);
+    }
+  }
+
+  return new Set(
+    changes
+      .filter(
+        (change) =>
+          change.people.every((c) => samePerson(people[c.id], c.after)) &&
+          (change.people.every((c) => latest.get(c.id) === change) ||
+            change.people.every((c) => standing.get(c.id)?.at(-1) === change)),
+      )
+      .map((change) => change.id),
+  );
+}
+
+const FIELDS: [keyof Person, string][] = [
+  ["name", "name"],
+  ["birthName", "name at birth"],
+  ["nickname", "nickname"],
+  ["sex", "sex"],
+  ["father", "parents"],
+  ["mother", "parents"],
+  ["spouse", "spouse"],
+  ["marriage", "marriage"],
+  ["birth", "birth date"],
+  ["birthPlace", "birthplace"],
+  ["death", "death date"],
+  ["deathPlace", "place of death"],
+  ["burial", "burial"],
+  ["occupation", "occupation"],
+  ["living", "living"],
+  ["evidence", "what the records show"],
+  ["notes", "notes"],
+  ["sources", "sources"],
+];
+
+/** An edit in words: what was done, to whom, and which details changed. */
+export function describeChange({ summary, people }: SavedChange) {
+  const { id, before, after } = people.find((c) => !c.before || !c.after) ?? people[0];
+  const undos = summary.match(/^(Undid: )*/)![0].length / "Undid: ".length;
+  const undone = undos % 2 === 1;
+
+  let action: string;
+  if (!before) action = undos ? "Restored" : "Added";
+  else if (!after) action = undone ? "Undid adding" : "Deleted";
+  else action = undone ? "Undid an edit to" : undos ? "Redid an edit to" : "Edited";
+
+  const changed =
+    before && after
+      ? FIELDS.filter(([key]) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      : [];
+  return {
+    action,
+    id,
+    name: (after ?? before)?.name ?? "",
+    details: new Intl.ListFormat("en").format(new Set(changed.map(([, label]) => label))),
   };
 }
 

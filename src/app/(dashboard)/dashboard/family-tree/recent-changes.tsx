@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -33,9 +34,23 @@ export function RecentChanges({ changes }: { changes: RecentChange[] }) {
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-card">
           {changes.map((c) => (
-            <li key={c.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+            <li key={c.changeId} className="flex items-center gap-3 px-4 py-2.5 text-sm">
               <div className="min-w-0 flex-1">
-                <p className="break-words text-foreground">{c.summary}</p>
+                <p className="break-words text-foreground">
+                  {c.action}{" "}
+                  {c.inTree ? (
+                    <Link
+                      href={`/dashboard/family-tree/${c.id}`}
+                      prefetch={false}
+                      className="font-medium underline underline-offset-2 hover:text-primary"
+                    >
+                      {c.name}
+                    </Link>
+                  ) : (
+                    <span className="font-medium">{c.name}</span>
+                  )}
+                  {c.details && <span className="text-muted-foreground">: {c.details}</span>}
+                </p>
                 <p className="text-xs text-muted-foreground">{c.when}</p>
               </div>
               {c.canUndo && (
@@ -43,8 +58,8 @@ export function RecentChanges({ changes }: { changes: RecentChange[] }) {
                   variant="outline"
                   size="sm"
                   disabled={pending}
-                  onClick={() => undo(c.id)}
-                  aria-label={`Undo: ${c.summary}`}
+                  onClick={() => undo(c.changeId)}
+                  aria-label={`Undo: ${c.action} ${c.name}`}
                 >
                   Undo
                 </Button>

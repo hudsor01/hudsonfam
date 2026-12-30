@@ -23,6 +23,7 @@ import { savePerson } from "@/lib/family-tree/actions";
 import { personFormSchema, type PersonFormValues } from "@/lib/family-tree/person-schema";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
 import { ParentPicker, type PersonOption } from "./parent-picker";
+import { UnsavedChanges } from "./unsaved-changes";
 
 const LIST_HREF = "/dashboard/family-tree";
 
@@ -61,7 +62,8 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
           setRefusal(result.message);
           return;
         }
-        toast.success(id ? "Changes saved" : `${value.name.trim()} added`);
+        if (!result.changed) toast.info("Nothing to save: no details changed");
+        else toast.success(id ? "Changes saved" : `${value.name.trim()} added`);
         form.reset();
         router.push(LIST_HREF);
       } catch {
@@ -109,6 +111,11 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
       )}
     </form.Field>
   );
+
+  const discard = () => {
+    form.reset();
+    setRefusal(null);
+  };
 
   return (
     <form
@@ -180,9 +187,20 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
         {text("occupation", "Occupation")}
         <form.Field name="living">
           {(field) => (
-            <div className="flex items-center gap-2.5">
-              <Switch id={fieldId("living")} checked={field.state.value} onCheckedChange={field.handleChange} />
-              <Label htmlFor={fieldId("living")}>Living</Label>
+            <div className="sm:col-span-2">
+              <div className="flex items-center gap-2.5">
+                <Switch
+                  id={fieldId("living")}
+                  checked={field.state.value}
+                  onCheckedChange={field.handleChange}
+                  aria-describedby={fieldId("living-hint")}
+                />
+                <Label htmlFor={fieldId("living")}>Living</Label>
+              </div>
+              <p id={fieldId("living-hint")} className="mt-1.5 text-xs text-muted-foreground">
+                Not shown on the public page. It reminds you here to keep a living person&apos;s
+                birth date to the year.
+              </p>
             </div>
           )}
         </form.Field>
@@ -239,7 +257,7 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
             <div className="space-y-4 sm:col-span-2">
               {sources.state.value.map((_, i) => (
                 <div key={i} className="flex items-start gap-2 rounded-lg border border-border p-4">
-                  <div className="grid min-w-0 flex-1 gap-4">
+                  <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
                     {(
                       [
                         ["label", `Source ${i + 1} title`],
@@ -312,15 +330,17 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
         <Button asChild variant="ghost">
           <Link
             href={LIST_HREF}
-            onClick={() => {
-              form.reset();
-              setRefusal(null);
-            }}
+            data-discards-changes
+            onClick={discard}
           >
             Cancel
           </Link>
         </Button>
       </div>
+
+      <form.Subscribe selector={(s) => !s.isDefaultValue}>
+        {(unsaved) => <UnsavedChanges active={unsaved} onDiscard={discard} />}
+      </form.Subscribe>
     </form>
   );
 }
