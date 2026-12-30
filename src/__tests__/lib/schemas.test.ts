@@ -21,6 +21,7 @@ import {
   uploadTextFieldsSchema,
   TEXT_LIMITS,
 } from '@/lib/schemas';
+import { photoDetailsSchema } from '@/lib/photo-details';
 import { MENU_RAW_MAX } from '@/lib/menu-limits';
 import { ALT_CAPTION_MAX, ALT_COPY } from '@/lib/alt-text-config';
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from '@/lib/action-result';
@@ -193,18 +194,23 @@ describe('auth form schemas (QUAL-05, 49-04)', () => {
   });
 });
 
-describe('altTextReviewSchema (QUAL-09)', () => {
-  const ok = { photoId: 'p1', altText: '  a dog  ', caption: '' };
+describe('captions', () => {
+  it('an uploaded caption always fits in Photo details, where it is offered', () => {
+    expect(TEXT_LIMITS.caption).toBe(ALT_CAPTION_MAX);
+    const longest = 'c'.repeat(TEXT_LIMITS.caption);
+    expect(uploadTextFieldsSchema.safeParse({ ...NULL_FIELDS, caption: longest }).success).toBe(true);
+    const details = { caption: longest, date: '', place: '', people: [] };
+    expect(photoDetailsSchema.safeParse(details).success).toBe(true);
+  });
+});
 
-  it('trims alt text and maps an empty caption to null', () => {
+describe('altTextReviewSchema (QUAL-09)', () => {
+  const ok = { photoId: 'p1', altText: '  a dog  ' };
+
+  it('trims alt text', () => {
     const r = altTextReviewSchema.safeParse(ok);
     expect(r.success).toBe(true);
-    if (r.success) expect(r.data).toEqual({ photoId: 'p1', altText: 'a dog', caption: null });
-  });
-
-  it('keeps a trimmed caption', () => {
-    const r = altTextReviewSchema.safeParse({ ...ok, caption: ' Rex ' });
-    expect(r.success && r.data.caption).toBe('Rex');
+    if (r.success) expect(r.data).toEqual({ photoId: 'p1', altText: 'a dog' });
   });
 
   it('rejects empty or whitespace alt text', () => {
@@ -221,32 +227,11 @@ describe('altTextReviewSchema (QUAL-09)', () => {
     if (!r.success) expect(r.error.issues[0].message).toBe(ALT_COPY.altTooLong);
   });
 
-  it('rejects a caption over the limit', () => {
-    const r = altTextReviewSchema.safeParse({ ...ok, caption: 'c'.repeat(ALT_CAPTION_MAX + 1) });
-    expect(r.success).toBe(false);
-    if (!r.success) expect(r.error.issues[0].message).toBe(ALT_COPY.captionTooLong);
-  });
-
-  // WR-B01: a caption the upload accepted must not block an alt-text review.
-  it('shares one caption limit with the upload path', () => {
-    expect(TEXT_LIMITS.caption).toBe(ALT_CAPTION_MAX);
-    const longest = 'c'.repeat(TEXT_LIMITS.caption);
-    expect(
-      uploadTextFieldsSchema.safeParse({ ...NULL_FIELDS, caption: longest }).success,
-    ).toBe(true);
-    expect(altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: longest }).success).toBe(true);
-    expect(altTextReviewSchema.safeParse({ ...ok, caption: longest }).success).toBe(true);
-  });
-
   it('requires a valid photo id', () => {
     expect(altTextReviewSchema.safeParse({ ...ok, photoId: '' }).success).toBe(false);
   });
 
-  it('the form schema has no photoId, trims the caption and keeps an empty one as ""', () => {
-    const r = altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: '' });
-    expect(r.success).toBe(true);
-    if (r.success) expect(r.data.caption).toBe('');
-    const t = altTextReviewFormSchema.safeParse({ altText: 'a dog', caption: '  Rex  ' });
-    expect(t.success && t.data.caption).toBe('Rex');
+  it('the form schema has no photoId', () => {
+    expect(altTextReviewFormSchema.safeParse({ altText: ' a dog ' }).data).toEqual({ altText: 'a dog' });
   });
 });

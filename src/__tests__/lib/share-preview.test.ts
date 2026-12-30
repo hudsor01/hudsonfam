@@ -28,7 +28,7 @@ function albumRow(photoIds: string[]) {
     title: 'Trip to Japan',
     description: null,
     kind: 'album',
-    photos: photoIds.map((id) => ({ photo: { id, altText: 'A temple' } })),
+    photos: photoIds.map((id) => ({ photo: { id, altText: 'A temple', people: [] } })),
   } as never);
 }
 const albumMeta = () => album({ params: Promise.resolve({ album: 'trip' }) });

@@ -46,12 +46,31 @@ model Photo {
   altReviewedAt     DateTime? // null = needs review (D-04)
   altRequestedAt    DateTime? // queue flag set by Try again / Queue missing, cleared by the worker (D-03)
   altAttemptedAt    DateTime? // last worker attempt, success or failure (failure cooldown, D-17)
+  storyCaption      String? // shown to visitors; `caption` above stays dashboard-only
+  storyDate         String? // free text: "about 1985", "Summer 1992"
+  storyPlace        String?
+  people            PhotoPerson[]
   collections       CollectionPhoto[]
   coverOf           Collection[]      @relation("CollectionCover")
 
   @@index([uploadedById, createdAt])
   @@index([published])
   @@index([deletedAt])
+}
+
+// Someone in a photo. personId is an entry in the family tree and has no foreign
+// key on purpose: when the entry is deleted the photo keeps the name, and undoing
+// the deletion brings the link back. The tree's saves keep `name` in step.
+model PhotoPerson {
+  id       String  @id @default(cuid())
+  photoId  String
+  photo    Photo   @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  personId String? // null = typed by hand, not in the tree
+  name     String
+  position Int
+
+  @@unique([photoId, personId])
+  @@index([personId])
 }
 
 model Collection {

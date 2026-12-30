@@ -141,3 +141,37 @@ describe('Lightbox dialog', () => {
     expect(document.body.querySelector('img[title]')).toBeNull();
   });
 });
+
+describe('what the owner wrote about a photo (STORY-02, STORY-04)', () => {
+  const show = (story?: PublicPhoto['story']) => {
+    render(<AlbumPhotoGrid photos={[{ id: 'a', alt: 'A dog', story }]} />);
+    fireEvent.click(screen.getByRole('button', { name: /A dog/ }));
+    return screen.findByRole('dialog');
+  };
+  const story = () => document.querySelector('[data-slot="photo-story"]');
+
+  it('shows the caption, date, place and people, linking only those in the tree', async () => {
+    const dialog = await show({
+      caption: 'Out fishing',
+      date: 'about 1985',
+      place: 'Port Aransas',
+      people: [{ id: 'ann', name: 'Ann' }, { id: null, name: 'A friend' }],
+    });
+    expect(within(dialog).getByText('Out fishing')).toBeTruthy();
+    expect(within(dialog).getByText('about 1985 \u00b7 Port Aransas')).toBeTruthy();
+    expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ann', 'A friend']);
+    expect(within(dialog).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+      '/family-tree?person=ann',
+    ]);
+  });
+
+  it('shows nothing for what was left out', async () => {
+    await show({ place: 'Port Aransas' });
+    expect(story()!.textContent).toBe('Port Aransas');
+  });
+
+  it('adds nothing at all to a photo without details', async () => {
+    await show();
+    expect(story()).toBeNull();
+  });
+});

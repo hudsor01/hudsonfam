@@ -15,7 +15,7 @@ import { altFilterWhere } from "@/lib/alt-text-state";
 // Whoever can edit a photo can review it: the uploader, admins and the owner
 // (D-07). requireRole always runs first, then zod parses the arguments, and
 // expected failures are RETURNED as ActionResult codes. Reviewing writes the
-// public alt text and caption, so it expires the public photo cache. Retry and
+// public alt text, so it expires the public photo cache. Retry and
 // queue-missing change only dashboard state and never touch public fields.
 // Input is never logged.
 
@@ -43,7 +43,7 @@ async function authorizePhotoEdit(session: Session, photoId: string): Promise<Ac
   return null;
 }
 
-// The review changes public alt text and caption: expire the cached public
+// The review changes public alt text: expire the cached public
 // photo readers (read-your-own-writes) and the pages that render them.
 function revalidateReviewed() {
   updateTag(PUBLIC_PHOTOS_TAG);
@@ -56,12 +56,11 @@ function revalidateReviewed() {
 export async function reviewAltText(input: {
   photoId: string;
   altText: string;
-  caption: string;
 }): Promise<ActionResult> {
   const session = await requireRole(EDIT_ROLES);
   const parsed = altTextReviewSchema.safeParse(input);
   if (!parsed.success) return actionError("INVALID_INPUT");
-  const { photoId, altText, caption } = parsed.data;
+  const { photoId, altText } = parsed.data;
 
   const denied = await authorizePhotoEdit(session, photoId);
   if (denied) return denied;
@@ -70,8 +69,6 @@ export async function reviewAltText(input: {
     where: { id: photoId, ...NOT_DELETED },
     data: {
       altText,
-      caption,
-      captionSuggestion: null,
       altReviewedAt: new Date(),
       altRequestedAt: null,
     },

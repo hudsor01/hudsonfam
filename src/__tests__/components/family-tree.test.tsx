@@ -66,6 +66,18 @@ describe("FamilyTree", () => {
     expect(screen.getByText("4 gens")).toBeInTheDocument();
   });
 
+  it("shows someone's photos in their entry, and opens the others in a photo", async () => {
+    const people = [{ id: "evan-luther", name: "Evan Luther" }, { id: "richard-sr", name: "Richard Hudson Sr." }];
+    const photos = { "evan-luther": [{ id: "p1", alt: "Two people on a boat", story: { people } }] };
+    go("/family-tree?person=evan-luther");
+    render(<FamilyTree tree={tree} photos={photos} />);
+    fireEvent.click(within(panel()!).getByRole("button", { name: "Photo 1 of 1: Two people on a boat" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("link", { name: "Richard Hudson Sr." }));
+    expect(window.location.search).toBe("?person=richard-sr");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(within(panel()!).queryByRole("heading", { name: "Photos" })).toBeNull();
+  });
+
   it("links to the In Memory page from his entry only", () => {
     go("/family-tree?person=richard-sr");
     const { unmount } = render(<FamilyTree tree={tree} />);

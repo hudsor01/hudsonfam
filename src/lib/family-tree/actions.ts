@@ -3,7 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 import type { Prisma } from "../../../generated/prisma/client";
-import { FAMILY_TREE_TAG } from "@/lib/cache-tags";
+import { FAMILY_TREE_TAG, PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import prisma from "@/lib/prisma";
 import { isTransactionConflict } from "@/lib/prisma-errors";
 import { idSchema } from "@/lib/schemas";
@@ -107,6 +107,12 @@ async function commit(
         for (const { id, after } of changes) {
           if (!after) await tx.familyPerson.delete({ where: { id } });
         }
+        // Photos keep a copy of the name, so it is still there if the person is deleted.
+        for (const { id, before, after } of changes) {
+          if (after && after.name !== before?.name) {
+            await tx.photoPerson.updateMany({ where: { personId: id }, data: { name: after.name } });
+          }
+        }
         await tx.familyChange.create({
           data: { summary: next.summary, people: changes as unknown as Prisma.InputJsonValue },
         });
@@ -123,6 +129,8 @@ async function commit(
   if (!changed) return { ok: true, changed };
 
   updateTag(FAMILY_TREE_TAG);
+  // Photos name people and link to them.
+  updateTag(PUBLIC_PHOTOS_TAG);
   revalidatePath("/family-tree");
   return { ok: true, changed };
 }
@@ -149,7 +157,7 @@ export async function savePerson(
   const { version, parentOf, values, confirmed } = parsed.data;
   let saved = "";
 
-  const result = await commit((people, versions) => {
+  const result = await commit(async (people, versions, tx) => {
     if (parsed.data.id) {
       const { id } = parsed.data;
       saved = id;
@@ -159,7 +167,13 @@ export async function savePerson(
       return { people: { ...people, [id]: person }, summary: `Edited ${person.name}` };
     }
 
-    const id = pickSlug(slugify(values.name), new Set(Object.keys(people)));
+    // Never the id of someone deleted who is still in a photo: it would link to the wrong person.
+    const base = slugify(values.name);
+    const inPhotos = await tx.photoPerson.findMany({
+      where: { personId: { startsWith: base } },
+      select: { personId: true },
+    });
+    const id = pickSlug(base, new Set([...Object.keys(people), ...inPhotos.map((p) => p.personId!)]));
     saved = id;
     const next = { ...people, [id]: personFromForm(id, values, people) };
     if (parentOf) {

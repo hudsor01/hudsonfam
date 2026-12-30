@@ -205,7 +205,7 @@
   4. On a phone, a visitor sees the recipes page as a short list of categories that expand, and search, category links and search engines still reach every recipe. A recipe written as one long paragraph shows as numbered steps, on screen and in print, with every word the same
   5. The owner can go through the 19 AI-drafted photo descriptions in one sitting and correct each one, and none stays marked as not reviewed
 
-**Plans**: 1/1 built (51-01); waiting for the merge and the owner's FIX-03 review
+**Plans**: 1/1 built (51-01), merged as #62; waiting for the owner's FIX-03 review
 **Notes**: No database change, so this can go live first. FIX-03 is only done once the owner has gone through the 19 descriptions. Recipe files are not edited.
 **UI hint**: yes
 
@@ -222,7 +222,7 @@
   4. A visitor can choose a person in a photo to open their family tree entry, and sees that person's photos in the entry
   5. After the owner edits, deletes or undoes a change to a person in the tree, every photo still opens and no photo shows a wrong name
 
-**Plans**: TBD
+**Plans**: 1/1 built (52-01); waiting for the owner to run the migration and merge
 **Notes**: Database change; needs its own go from the owner before it runs in production. Previews use the production database, so the change must not break the live site before the merge.
 **UI hint**: yes
 
@@ -278,8 +278,8 @@
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 51. In Memory Gallery and Audit Fixes | 0/TBD | Not started | - |
-| 52. Photo Stories | 0/TBD | Not started | - |
+| 51. In Memory Gallery and Audit Fixes | 1/1 | Live, owner review pending (FIX-03) | - |
+| 52. Photo Stories | 1/1 | Built, waiting for the migration and merge | - |
 | 53. Sharing and Owner Approval | 0/TBD | Not started | - |
 | 54. Home Page | 0/TBD | Not started | - |
 | 55. Inviting Relatives | 0/TBD | Not started | - |

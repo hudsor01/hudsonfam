@@ -288,3 +288,13 @@ describe('QUAL-09 / D-17 Photo alt-text columns (49-02)', () => {
     expect(sqlRaw).toMatch(/PRE-CHECK[\s\S]*SELECT column_name FROM information_schema\.columns/);
   });
 });
+
+describe('Phase 52 photo stories migration', () => {
+  it('only adds, so the live site keeps working before and after it runs', () => {
+    const body = stripComments(readMigration('20261230120000_photo_stories'));
+    expect(body).not.toMatch(/\b(DROP|UPDATE "|DELETE FROM|TRUNCATE|RENAME|SET NOT NULL)/);
+    expect(body.match(/ADD COLUMN/g)).toHaveLength(3);
+    // No link to FamilyPerson: a photo must survive that person being deleted.
+    expect(body).not.toContain('"FamilyPerson"');
+  });
+});

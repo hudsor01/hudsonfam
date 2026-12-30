@@ -9,7 +9,10 @@ import { Button } from "@/components/ui/button";
 import { DashboardPagination } from "@/components/dashboard/dashboard-pagination";
 import { deletePhoto } from "@/lib/dashboard-actions";
 import { requireRole } from "@/lib/session";
+import { personOptions } from "@/components/family-tree/editor/person-options";
 import { ALT_COPY } from "@/lib/alt-text-config";
+import { getFamilyTree } from "@/lib/family-tree/store";
+import { toPhotoDetails } from "@/lib/photo-details";
 import {
   altFilterWhere,
   parseAltFilter,
@@ -34,6 +37,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AltTextReview } from "./alt-text-review";
 import { PhotoActions } from "./photo-actions";
+import { PhotoDetails } from "./photo-details";
 import { QueueMissingButton } from "./queue-missing-button";
 import { ReviewAllButton } from "./review-all-button";
 
@@ -112,10 +116,14 @@ export default async function PhotosPage({
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: {
       collections: { select: { collectionId: true } },
+      people: { orderBy: { position: "asc" }, select: { personId: true, name: true } },
     },
     skip: (page - 1) * DASHBOARD_PAGE_SIZE,
     take: DASHBOARD_PAGE_SIZE,
   });
+
+  // What visitors read about a photo is the owner's to write.
+  const treePeople = isOwner ? personOptions((await getFamilyTree()).people) : [];
 
   const toReview =
     filter === "review" && totalPhotos > 0
@@ -126,8 +134,6 @@ export default async function PhotosPage({
           select: {
             id: true,
             altText: true,
-            caption: true,
-            captionSuggestion: true,
             altReviewedAt: true,
             altRequestedAt: true,
             altAttemptedAt: true,
@@ -261,6 +267,7 @@ export default async function PhotosPage({
               [photo.title, photo.altText],
               (page - 1) * DASHBOARD_PAGE_SIZE + i + 1,
             );
+            const { values, saved, suggestion } = toPhotoDetails(photo);
             return (
               <div
                 key={photo.id}
@@ -284,12 +291,22 @@ export default async function PhotosPage({
                       .find(Boolean) ?? "All Photos"}
                   </p>
                   {canEditPhoto(actor, photo) && (
-                    <div className="mt-1">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <AltTextReview
                         photoId={photo.id}
                         photoName={photoName}
                         review={toAltReviewPhoto(photo)}
                       />
+                      {isOwner && (
+                        <PhotoDetails
+                          photoId={photo.id}
+                          photoName={photoName}
+                          initial={values}
+                          saved={saved}
+                          suggestion={suggestion}
+                          people={treePeople}
+                        />
+                      )}
                     </div>
                   )}
                 </div>

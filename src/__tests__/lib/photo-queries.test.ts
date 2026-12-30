@@ -11,9 +11,15 @@ import {
   getPublicAlbumCards,
   getPublicAlbumBySlug,
   getPublicMemorialPhotos,
+  getPhotosByPerson,
 } from '@/lib/photo-queries';
 import { toPublicPhoto } from '@/lib/public-photo';
 import { FEATURED_SLUG, FEATURED_MAX } from '@/lib/featured';
+
+/** A photo as STORY_SELECT reads it, with nothing written about it. */
+const row = (id: string, over: object = {}) => ({
+  id, altText: null, storyCaption: null, storyDate: null, storyPlace: null, people: [], ...over,
+});
 
 describe('getFeaturedPhotos', () => {
   beforeEach(() => {
@@ -185,8 +191,8 @@ describe('toPublicPhoto', () => {
 describe('getPublicUncollectedPhotos', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('filters published, non-trashed and album none, selecting ids only', async () => {
-    prismaMock.photo.findMany.mockResolvedValue([{ id: 'p1', altText: 'A cat' }] as never);
+  it('filters published, non-trashed and album none, selecting only what visitors see', async () => {
+    prismaMock.photo.findMany.mockResolvedValue([row('p1', { altText: 'A cat' })]);
 
     const result = await getPublicUncollectedPhotos();
 
@@ -197,7 +203,7 @@ describe('getPublicUncollectedPhotos', () => {
         collections: { none: { collection: { kind: 'album' } } },
       },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, altText: true },
+      select: expect.objectContaining({ id: true, altText: true, storyCaption: true }),
     });
     expect(result).toEqual([{ id: 'p1', alt: 'A cat' }]);
   });
@@ -434,7 +440,7 @@ describe('getPublicAlbumBySlug', () => {
       title: 'T',
       description: null,
       kind: 'album',
-      photos: [{ photo: { id: 'p1', altText: ' A lake ' } }],
+      photos: [{ photo: row('p1', { altText: ' A lake ' }) }],
     } as never);
 
     const result = await getPublicAlbumBySlug('x');
@@ -461,34 +467,78 @@ describe('getPublicAlbumBySlug', () => {
 describe('getPublicMemorialPhotos', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('memorial reader: alt from altText, caption from the memorial CollectionPhoto only, Photo.caption ignored', async () => {
+  it('shows what the owner wrote, and never the dashboard-only captions', async () => {
+    prismaMock.familyPerson.findMany.mockResolvedValue([{ id: 'ann' }]);
     prismaMock.collectionPhoto.findMany.mockResolvedValue([
-      { caption: 'cp', photo: { id: 'p1', altText: '  A man on a boat  ' } },
-      { caption: null, photo: { id: 'p2', altText: null } },
-      { caption: null, photo: { id: 'p3', altText: null, caption: 'ph' } },
+      {
+        caption: 'cp',
+        photo: row('p1', {
+          altText: '  A man on a boat  ',
+          caption: 'ph',
+          storyCaption: 'Out fishing',
+          storyDate: 'about 1985',
+          storyPlace: 'Port Aransas',
+          people: [
+            { personId: 'ann', name: 'Ann' },
+            { personId: 'gone', name: 'Bob' },
+            { personId: null, name: 'A friend' },
+          ],
+        }),
+      },
+      { caption: null, photo: row('p2', { caption: 'ph' }) },
     ] as never);
 
-    const result = await getPublicMemorialPhotos();
-
-    const arg = prismaMock.collectionPhoto.findMany.mock.calls[0][0] as {
-      where: unknown;
-      orderBy: unknown;
-      select: unknown;
-    };
-    expect(arg.select).toEqual({
-      caption: true,
-      photo: { select: { id: true, altText: true } },
-    });
+    expect(await getPublicMemorialPhotos()).toEqual([
+      {
+        id: 'p1',
+        alt: 'A man on a boat',
+        story: {
+          caption: 'Out fishing',
+          date: 'about 1985',
+          place: 'Port Aransas',
+          // Someone no longer in the tree keeps their name, without a link.
+          people: [
+            { id: 'ann', name: 'Ann' },
+            { id: null, name: 'Bob' },
+            { id: null, name: 'A friend' },
+          ],
+        },
+      },
+      { id: 'p2', alt: null },
+    ]);
+    const arg = prismaMock.collectionPhoto.findMany.mock.calls[0][0];
+    expect(Object.keys(arg.select)).toEqual(['photo']);
+    expect(Object.keys(arg.select.photo.select).sort()).toEqual([
+      'altText', 'id', 'people', 'storyCaption', 'storyDate', 'storyPlace',
+    ]);
     expect(arg.where).toEqual({
       collection: { slug: 'memorial' },
       photo: { published: true, deletedAt: null },
     });
     expect(arg.orderBy).toEqual([{ sortOrder: 'asc' }, { id: 'asc' }]);
-    expect(result).toEqual([
-      { id: 'p1', alt: 'A man on a boat', caption: 'cp' },
-      { id: 'p2', alt: null, caption: null },
-      { id: 'p3', alt: null, caption: null },
+  });
+});
+
+describe('getPhotosByPerson', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('gives each person in the tree their published photos, oldest first', async () => {
+    const ann = { personId: 'ann', name: 'Ann' };
+    const bob = { personId: 'bob', name: 'Bob' };
+    prismaMock.familyPerson.findMany.mockResolvedValue([{ id: 'ann' }]);
+    prismaMock.photo.findMany.mockResolvedValue([
+      row('undated', { people: [ann] }),
+      row('later', { storyDate: 'Summer 1992', people: [ann, bob] }),
+      row('first', { storyDate: 'about 1985', people: [ann] }),
     ]);
-    expect(Object.keys(result[0]).sort()).toEqual(['alt', 'caption', 'id']);
+
+    const result = await getPhotosByPerson();
+    expect(Object.keys(result)).toEqual(['ann']);
+    expect(result.ann.map((p) => p.id)).toEqual(['first', 'later', 'undated']);
+    expect(prismaMock.photo.findMany.mock.calls[0][0].where).toEqual({
+      published: true,
+      deletedAt: null,
+      people: { some: { personId: { not: null } } },
+    });
   });
 });

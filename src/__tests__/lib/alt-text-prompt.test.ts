@@ -53,7 +53,6 @@ describe("alt-text-config", () => {
     expect(ALT_COPY.filterQueued(0)).toBe("Queued (0)");
     expect(ALT_COPY.filterMissing(5)).toBe("No alt text (5)");
     expect(ALT_COPY.altTooLong).toBe("Alt text must be 300 characters or fewer");
-    expect(ALT_COPY.captionTooLong).toBe("Caption must be 1000 characters or fewer");
     expect(ALT_COPY.emptyReview).toEqual({
       heading: "Nothing to review.",
       body: "Every suggestion has been handled.",

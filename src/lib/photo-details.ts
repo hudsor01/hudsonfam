@@ -1,0 +1,63 @@
+import { z } from "zod";
+import { FIELD_TOO_LONG_MESSAGE } from "@/lib/action-result";
+import { ALT_CAPTION_MAX } from "@/lib/alt-text-config";
+import { CONTACT_MESSAGE, hasContact } from "@/lib/contact-details";
+import { dateProblem } from "@/lib/family-tree/dates";
+import { idSchema } from "@/lib/schemas";
+
+// What the owner can say about a photo. Shared by the form and the action.
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, FIELD_TOO_LONG_MESSAGE)
+    .refine((v) => !hasContact(v), CONTACT_MESSAGE);
+
+export const photoDetailsSchema = z.object({
+  caption: text(ALT_CAPTION_MAX),
+  date: text(100).superRefine((v, ctx) => {
+    const message = v && dateProblem(v);
+    if (message) ctx.addIssue({ code: "custom", message });
+  }),
+  place: text(200),
+  people: z
+    .array(z.object({ personId: idSchema.nullable(), name: text(200).min(1) }))
+    .max(50, "That's the most people one photo can have.")
+    .refine((people) => {
+      const ids = people.flatMap((p) => p.personId ?? []);
+      return new Set(ids).size === ids.length;
+    }, "Someone is on the list twice."),
+});
+
+export type PhotoDetailsValues = z.infer<typeof photoDetailsSchema>;
+
+const CAMERA_DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+
+type DetailsRow = {
+  storyCaption: string | null;
+  storyDate: string | null;
+  storyPlace: string | null;
+  takenAt: Date | null;
+  caption: string | null;
+  captionSuggestion: string | null;
+  people: { personId: string | null; name: string }[];
+};
+
+/** What the form starts from. The camera's date fills an empty date, for the owner to keep or change. */
+export function toPhotoDetails(row: DetailsRow): {
+  values: PhotoDetailsValues;
+  saved: boolean;
+  suggestion: string | null;
+} {
+  return {
+    values: {
+      caption: row.storyCaption ?? "",
+      date: row.storyDate ?? (row.takenAt ? CAMERA_DAY.format(row.takenAt) : ""),
+      place: row.storyPlace ?? "",
+      people: row.people.map(({ personId, name }) => ({ personId, name })),
+    },
+    saved: Boolean(row.storyCaption || row.storyDate || row.storyPlace || row.people.length),
+    // Neither was written for visitors, so they are offered, never filled in.
+    suggestion: row.caption || row.captionSuggestion || null,
+  };
+}

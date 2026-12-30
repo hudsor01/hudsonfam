@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ALT_CAPTION_MAX, ALT_COPY, ALT_TEXT_MAX } from "@/lib/alt-text-config";
+import { ALT_COPY, ALT_TEXT_MAX } from "@/lib/alt-text-config";
 import type { AltReviewPhoto } from "@/lib/alt-text-state";
 import { ACTION_FALLBACK_MESSAGE, actionErrorMessage } from "@/lib/action-result";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
@@ -39,7 +39,7 @@ const BADGE_QUEUED = "bg-card text-muted-foreground border border-dashed border-
 // Same recipe as the destructive variant in src/components/ui/badge.tsx.
 const BADGE_MISSING = "bg-destructive/10 text-destructive border border-destructive/25";
 // WR-B07: low-emphasis text control for reviewed photos (not a badge, not accent).
-const EDIT_TRIGGER =
+export const EDIT_TRIGGER =
   "inline-flex h-6 items-center px-1 -mx-1 rounded text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 // IN-B03: an id list, not classes; cn() (tailwind-merge) could drop or merge
@@ -158,28 +158,15 @@ export function ReviewForm({
   inTurn,
 }: ReviewFormProps) {
   const altRef = useRef<HTMLTextAreaElement>(null);
-  const captionRef = useRef<HTMLTextAreaElement>(null);
   const [edited, setEdited] = useState(false);
   const [rejected, setRejected] = useState(false);
   const [retrying, setRetrying] = useState(false);
 
   const altId = `alt-text-${photoId}`;
-  const captionId = `alt-caption-${photoId}`;
-
-  // CR-B01: `caption` is the owner's field. When one exists it is what the
-  // field shows and what an untouched save keeps; the AI caption is offered
-  // beside it ("Use suggestion") and prefills the field only when there is no
-  // caption yet.
-  const savedCaption = review.caption ?? "";
-  const offeredSuggestion =
-    savedCaption && review.captionSuggestion && review.captionSuggestion !== savedCaption
-      ? review.captionSuggestion
-      : null;
 
   const form = useZodForm({
     defaultValues: {
       altText: review.altText ?? "",
-      caption: savedCaption || (review.captionSuggestion ?? ""),
     },
     schema: altTextReviewFormSchema,
     onSubmit: async ({ value }) => {
@@ -187,7 +174,6 @@ export function ReviewForm({
         const result = await reviewAltText({
           photoId,
           altText: value.altText,
-          caption: value.caption,
         });
         if (!result.ok) {
           toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
@@ -203,7 +189,6 @@ export function ReviewForm({
     onSubmitInvalid: () => {
       const meta = form.state.fieldMeta;
       if (meta.altText?.errors.length) altRef.current?.focus();
-      else if (meta.caption?.errors.length) captionRef.current?.focus();
     },
   });
 
@@ -216,21 +201,11 @@ export function ReviewForm({
     await form.handleSubmit();
   }
 
-  // Reject discards the AI values only: the alt text, and the caption field
-  // when it held the AI caption. An owner-written caption stays (CR-B01).
   function handleReject() {
     form.setFieldValue("altText", "");
-    form.setFieldValue("caption", savedCaption);
     setEdited(true);
     setRejected(true);
     altRef.current?.focus();
-  }
-
-  function handleUseSuggestion() {
-    if (!offeredSuggestion) return;
-    form.setFieldValue("caption", offeredSuggestion);
-    setEdited(true);
-    captionRef.current?.focus();
   }
 
   async function handleRetry() {
@@ -316,63 +291,6 @@ export function ReviewForm({
                 <p id={`${altId}-error`} className="text-xs text-destructive mt-1">
                   {error}
                 </p>
-              )}
-            </div>
-          );
-        }}
-      </form.Field>
-
-      <form.Field name="caption">
-        {(field) => {
-          const showError = field.state.meta.isBlurred || submissionAttempts > 0;
-          const error = showError ? fieldErrorMessage(field.state.meta.errors) : undefined;
-          return (
-            <div className="space-y-1.5">
-              <Label htmlFor={captionId}>{ALT_COPY.captionLabel}</Label>
-              <Textarea
-                ref={captionRef}
-                id={captionId}
-                name="caption"
-                rows={2}
-                value={field.state.value}
-                onChange={(e) => {
-                  setEdited(true);
-                  field.handleChange(e.target.value);
-                }}
-                onBlur={field.handleBlur}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={idList(
-                  `${captionId}-helper`,
-                  offeredSuggestion && `${captionId}-suggestion`,
-                  error && `${captionId}-error`,
-                )}
-              />
-              <div id={`${captionId}-helper`} className="flex justify-between gap-2 text-xs text-muted-foreground">
-                <span>{ALT_COPY.captionHelper}</span>
-                <span>{`${field.state.value.length}/${ALT_CAPTION_MAX}`}</span>
-              </div>
-              {error && (
-                <p id={`${captionId}-error`} className="text-xs text-destructive mt-1">
-                  {error}
-                </p>
-              )}
-              {offeredSuggestion && (
-                <div className="flex items-start justify-between gap-3 rounded-md border border-border bg-card p-3">
-                  <div id={`${captionId}-suggestion`} className="min-w-0 space-y-1">
-                    <p className="text-xs text-muted-foreground">{ALT_COPY.captionSuggestionLabel}</p>
-                    <p className="text-sm text-foreground break-words">{offeredSuggestion}</p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0"
-                    disabled={field.state.value === offeredSuggestion}
-                    onClick={handleUseSuggestion}
-                  >
-                    {ALT_COPY.useSuggestion}
-                  </Button>
-                </div>
               )}
             </div>
           );

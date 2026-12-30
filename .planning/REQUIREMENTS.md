@@ -24,12 +24,12 @@
 
 ### Photo Stories — STORY
 
-- [ ] **STORY-01**: The owner can add a caption, a date and a place to any photo. The date can be approximate, such as "about 1985" or "Summer 1992".
-- [ ] **STORY-02**: A visitor sees a photo's caption, date and place in the photo viewer. A photo with no details shows no empty labels.
-- [ ] **STORY-03**: The owner can say who is in a photo by picking people from the family tree, or by typing a name for someone who isn't in it.
-- [ ] **STORY-04**: A visitor sees who is in a photo, and choosing a person from the tree opens their entry there.
-- [ ] **STORY-05**: A visitor sees a person's photos in their family tree entry.
-- [ ] **STORY-06**: Editing, deleting or undoing a change to a person in the tree never breaks a photo or shows a wrong name.
+- [x] **STORY-01**: The owner can add a caption, a date and a place to any photo. The date can be approximate, such as "about 1985" or "Summer 1992".
+- [x] **STORY-02**: A visitor sees a photo's caption, date and place in the photo viewer. A photo with no details shows no empty labels.
+- [x] **STORY-03**: The owner can say who is in a photo by picking people from the family tree, or by typing a name for someone who isn't in it.
+- [x] **STORY-04**: A visitor sees who is in a photo, and choosing a person from the tree opens their entry there.
+- [x] **STORY-05**: A visitor sees a person's photos in their family tree entry.
+- [x] **STORY-06**: Editing, deleting or undoing a change to a person in the tree never breaks a photo or shows a wrong name.
 
 ### Sharing Without an Account — SHARE
 
@@ -97,12 +97,12 @@ Only the owner can do these. Only the first one is needed to finish a phase (FIX
 | MEM-02 | Phase 53 | Pending |
 | MEM-03 | Phase 53 | Pending |
 | MEM-04 | Phase 51 | Complete |
-| STORY-01 | Phase 52 | Pending |
-| STORY-02 | Phase 52 | Pending |
-| STORY-03 | Phase 52 | Pending |
-| STORY-04 | Phase 52 | Pending |
-| STORY-05 | Phase 52 | Pending |
-| STORY-06 | Phase 52 | Pending |
+| STORY-01 | Phase 52 | Complete |
+| STORY-02 | Phase 52 | Complete |
+| STORY-03 | Phase 52 | Complete |
+| STORY-04 | Phase 52 | Complete |
+| STORY-05 | Phase 52 | Complete |
+| STORY-06 | Phase 52 | Complete |
 | SHARE-01 | Phase 53 | Pending |
 | SHARE-02 | Phase 53 | Pending |
 | SHARE-03 | Phase 53 | Pending |
