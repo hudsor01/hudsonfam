@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import FamilyTree from "@/components/family-tree/FamilyTree";
 import { isFamilyTreeEditor } from "@/lib/family-tree/access";
-import { getFamilyTree } from "@/lib/family-tree/store";
+import { getFamilyTree, loadPeople, recentChanges } from "@/lib/family-tree/store";
+import { ROOT_ID } from "@/lib/family-tree/tree";
 import { getActiveSession } from "@/lib/session";
 
 const title = "Hudson Family Tree";
@@ -26,11 +27,15 @@ export const metadata: Metadata = {
 
 export default async function FamilyTreePage() {
   await connection();
-  const [tree, session] = await Promise.all([getFamilyTree(), getActiveSession()]);
+  const session = await getActiveSession();
+  if (!session || !isFamilyTreeEditor(session)) return <FamilyTree tree={await getFamilyTree()} />;
+
+  // The owner edits here, so they get the saved copy, not the cached one.
+  const { people, versions } = await loadPeople();
   return (
     <FamilyTree
-      tree={tree}
-      canEdit={session !== null && isFamilyTreeEditor(session)}
+      tree={{ people, rootId: ROOT_ID }}
+      editor={{ versions, changes: await recentChanges(people) }}
     />
   );
 }

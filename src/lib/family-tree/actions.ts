@@ -26,11 +26,14 @@ import { loadChanges, loadPeople, toRow } from "./store";
  * `changed` is false when what was saved is what was already there. `unlikely`
  * means it can still be saved, by sending it again as confirmed.
  */
-export type FamilyEditResult =
-  | { ok: true; changed: boolean }
-  | { ok: false; message: string; unlikely?: boolean };
+export type FamilyEditResult = { ok: true; changed: boolean } | Refusal;
+interface Refusal {
+  ok: false;
+  message: string;
+  unlikely?: boolean;
+}
 
-const fail = (message: string): FamilyEditResult => ({ ok: false, message });
+const fail = (message: string): Refusal => ({ ok: false, message });
 const INVALID = "That didn't look right. Check the form and try again.";
 const GONE = "That person is no longer in the tree. Refresh the page.";
 const STALE = "This changed since you opened it. Refresh the page and try again.";
@@ -107,7 +110,6 @@ async function commit(
 
   updateTag(FAMILY_TREE_TAG);
   revalidatePath("/family-tree");
-  revalidatePath("/dashboard/family-tree", "layout");
   return { ok: true, changed };
 }
 
@@ -123,15 +125,20 @@ const saveSchema = z.object({
   confirmed: z.boolean(),
 });
 
-export async function savePerson(input: z.input<typeof saveSchema>): Promise<FamilyEditResult> {
+/** Says who was saved, so the page can open someone it has only just added. */
+export async function savePerson(
+  input: z.input<typeof saveSchema>,
+): Promise<{ ok: true; changed: boolean; id: string } | Refusal> {
   await requireFamilyTreeEditor();
   const parsed = saveSchema.safeParse(input);
   if (!parsed.success) return fail(INVALID);
   const { version, parentOf, values, confirmed } = parsed.data;
+  let saved = "";
 
-  return commit((people, versions) => {
+  const result = await commit((people, versions) => {
     if (parsed.data.id) {
       const { id } = parsed.data;
+      saved = id;
       if (!people[id]) return GONE;
       if (versions[id] !== version) return STALE;
       const person = personFromForm(id, values, people);
@@ -139,6 +146,7 @@ export async function savePerson(input: z.input<typeof saveSchema>): Promise<Fam
     }
 
     const id = pickSlug(slugify(values.name), new Set(Object.keys(people)));
+    saved = id;
     const next = { ...people, [id]: personFromForm(id, values, people) };
     if (parentOf) {
       const child = people[parentOf];
@@ -149,6 +157,7 @@ export async function savePerson(input: z.input<typeof saveSchema>): Promise<Fam
     }
     return { people: next, summary: `Added ${values.name}` };
   }, confirmed);
+  return result.ok ? { ...result, id: saved } : result;
 }
 
 export async function deletePerson(id: string): Promise<FamilyEditResult> {

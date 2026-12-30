@@ -1,10 +1,17 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // As Next does it: useSearchParams follows history.pushState and Back.
 const address = vi.hoisted(() => new EventTarget());
+const savePerson = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/family-tree/actions", () => ({
+  savePerson,
+  deletePerson: vi.fn(),
+  undoChange: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
   useSearchParams: () => {
     const search = useSyncExternalStore(
       (changed) => {
@@ -135,5 +142,72 @@ describe("FamilyTree", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Alice Moak/ }));
     fireEvent.click(screen.getByRole("button", { name: "People" }));
     expect(screen.getByRole("searchbox")).toHaveValue("moak alice");
+  });
+});
+
+describe("FamilyTree, for the owner", () => {
+  const editor = { versions: { "evan-luther": "v1" }, changes: [] };
+  const open = async () => {
+    go("/family-tree?person=evan-luther");
+    const view = render(<FamilyTree tree={tree} editor={editor} />);
+    // The editor is fetched separately, so it is there a moment later.
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Evan Luther" }));
+    return { ...view, name: await screen.findByLabelText("Name") };
+  };
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it("shows nobody else a way to edit", () => {
+    go("/family-tree?person=evan-luther");
+    render(<FamilyTree tree={tree} />);
+    expect(panel()).toHaveAccessibleName("Evan Luther");
+    expect(screen.queryByRole("button", { name: /^(Edit|Add|Delete|Recent changes)/ })).toBeNull();
+  });
+
+  it("edits in the panel, and goes back to the person once saved", async () => {
+    savePerson.mockResolvedValue({ ok: true, changed: true, id: "evan-luther" });
+    await open();
+    expect(panel()).toHaveAccessibleName("Edit Evan Luther");
+    expect(screen.getByRole("tree")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Nickname"), { target: { value: "Ev" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(panel()).toHaveAccessibleName("Evan Luther"));
+    expect(savePerson.mock.calls[0][0]).toMatchObject({ id: "evan-luther", version: "v1", parentOf: null });
+  });
+
+  it("asks before another card, Escape or Method throws away what was typed", async () => {
+    const { name } = await open();
+    fireEvent.change(name, { target: { value: "Someone" } });
+    for (const leave of [
+      () => fireEvent.click(card(/^Richard Wayne Hudson Sr/)!),
+      () => fireEvent.keyDown(document.body, { key: "Escape" }),
+      () => fireEvent.click(screen.getByText("Method")),
+    ]) {
+      leave();
+      fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+      expect(panel()).toHaveAccessibleName("Edit Evan Luther");
+    }
+    fireEvent.click(card(/^Richard Wayne Hudson Sr/)!);
+    fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
+    await waitFor(() => expect(panel()).toHaveAccessibleName(/^Richard Wayne Hudson Sr/));
+  });
+
+  it("adds a child under the person who is open, then opens the child", async () => {
+    savePerson.mockResolvedValue({ ok: true, changed: true, id: "new-child" });
+    go("/family-tree?person=evan-luther");
+    const { rerender } = render(<FamilyTree tree={tree} editor={editor} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add child" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "New Child" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add to tree" }));
+    await waitFor(() => expect(window.location.search).toBe("?person=new-child"));
+    expect(savePerson.mock.calls[0][0]).toMatchObject({ id: null, values: { parentA: "evan-luther" } });
+    expect(screen.queryByRole("status")).toBeNull();
+    const child = { id: "new-child", name: "New Child", sex: "?", father: "evan-luther" } as const;
+    rerender(
+      <FamilyTree tree={{ ...tree, people: { ...PEOPLE, [child.id]: child } }} editor={editor} />,
+    );
+    expect(panel()).toHaveAccessibleName("New Child");
+    expect(card(/^New Child/)).not.toBeNull();
   });
 });

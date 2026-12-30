@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertDialog,
@@ -13,13 +13,24 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+/** Asks before `go` throws away what was typed. */
+export type LeaveGuard = (go: () => void) => void;
+
 /**
  * While `active`, asks before a link, a reload or closing the tab throws away
- * what was typed. Links marked `data-discards-changes` go straight through.
- * Back and Forward can only be held in browsers with the Navigation API; in the
- * others the draft is still there on returning.
+ * what was typed.
+ * Back and Forward can only be held in browsers with the Navigation API. Moves
+ * within the page, such as opening someone else, go through `guardRef`.
  */
-export function UnsavedChanges({ active, onDiscard }: { active: boolean; onDiscard: () => void }) {
+export function UnsavedChanges({
+  active,
+  guardRef,
+  onDiscard,
+}: {
+  active: boolean;
+  guardRef?: RefObject<LeaveGuard | null>;
+  onDiscard: () => void;
+}) {
   const router = useRouter();
   /** Continues to wherever the reader was going. */
   const [leave, setLeave] = useState<{ go: () => void } | null>(null);
@@ -33,7 +44,6 @@ export function UnsavedChanges({ active, onDiscard }: { active: boolean; onDisca
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
       if (!link || link.target === "_blank" || link.origin !== window.location.origin) return;
-      if ("discardsChanges" in link.dataset) return;
       e.preventDefault();
       e.stopPropagation();
       const href = link.pathname + link.search + link.hash;
@@ -47,23 +57,25 @@ export function UnsavedChanges({ active, onDiscard }: { active: boolean; onDisca
       setLeave({ go: () => void history.traverseTo(key) });
     };
     leaving.current = false;
+    if (guardRef) guardRef.current = (go) => setLeave({ go });
     history?.addEventListener("navigate", onNavigate);
     window.addEventListener("beforeunload", onBeforeUnload);
     // Captured on the window, so it runs before the link's own handler.
     window.addEventListener("click", onClick, true);
     return () => {
+      if (guardRef) guardRef.current = null;
       history?.removeEventListener("navigate", onNavigate);
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("click", onClick, true);
     };
-  }, [active, router]);
+  }, [active, guardRef, router]);
 
   return (
     <AlertDialog open={leave !== null} onOpenChange={(open) => !open && setLeave(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
-          <AlertDialogDescription>What you changed on this page will be lost.</AlertDialogDescription>
+          <AlertDialogDescription>What you typed will be lost.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep editing</AlertDialogCancel>

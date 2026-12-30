@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -24,10 +23,10 @@ interface DeletePersonProps {
   name: string;
   /** Why they can't be deleted as the tree stands; null when they can. */
   problem: string | null;
+  onDeleted: () => void;
 }
 
-export function DeletePerson({ id, name, problem }: DeletePersonProps) {
-  const router = useRouter();
+export function DeletePerson({ id, name, problem, onDeleted }: DeletePersonProps) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +41,7 @@ export function DeletePerson({ id, name, problem }: DeletePersonProps) {
         return;
       }
       toast.success(`${name} deleted`);
-      router.push("/dashboard/family-tree");
+      onDeleted();
     } catch {
       setError(ACTION_FALLBACK_MESSAGE);
     } finally {
@@ -60,7 +59,11 @@ export function DeletePerson({ id, name, problem }: DeletePersonProps) {
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="destructive" size="sm">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
+        >
           <Trash2 className="size-4" />
           Delete
         </Button>

@@ -11,7 +11,7 @@ import {
   type SetStateAction,
 } from "react";
 import { flushSync } from "react-dom";
-import { NODE_W, NODE_H, lifespan } from "@/lib/family-tree/tree";
+import { NODE_W, NODE_H, lifespan, type FamilyData } from "@/lib/family-tree/tree";
 import type { FamilyLayout, FamilyNode } from "@/lib/family-tree/family";
 
 interface Props {
@@ -24,6 +24,8 @@ interface Props {
   view: View;
   setView: Dispatch<SetStateAction<View>>;
   trackRef: RefObject<ChartTrack>;
+  /** Everyone, as last saved: a new copy means the tree was edited. */
+  people: FamilyData["people"];
 }
 
 const PAD = 40;
@@ -50,10 +52,12 @@ export interface ChartTrack {
   drawn: FamilyLayout | null;
   /** The last selected person brought into view. */
   revealed: string | null;
+  /** The copy of the tree the chart last drew. */
+  people: FamilyData["people"] | null;
 }
 
 export const START_VIEW: View = { x: 0, y: 0, k: 1 };
-export const START_TRACK: ChartTrack = { mode: "opening", drawn: null, revealed: null };
+export const START_TRACK: ChartTrack = { mode: "opening", drawn: null, revealed: null, people: null };
 
 function cardInView(v: View, node: FamilyNode, w: number, h: number) {
   const left = v.x + node.x * v.k;
@@ -73,6 +77,7 @@ export default function FamilyChart({
   view,
   setView,
   trackRef,
+  people,
 }: Props) {
   // Children grouped by the exact set of parents they share, so one bracket is
   // drawn per couple rather than one line per child.
@@ -216,13 +221,16 @@ export default function FamilyChart({
   // once. Once per pick: a change of depth must not jump back to them.
   useEffect(() => {
     const track = trackRef.current;
+    // An edit can move everyone, so whoever is open is found again.
+    if (track.people && track.people !== people) track.revealed = null;
+    track.people = people;
     if (!selectedId) track.revealed = null;
     else if (track.revealed !== selectedId && layout.byId.has(selectedId)) {
       track.revealed = selectedId;
       reveal(selectedId, clicked.current === selectedId);
     }
     clicked.current = null;
-  }, [selectedId, layout, reveal, trackRef]);
+  }, [selectedId, layout, people, reveal, trackRef]);
 
   /** Zoom by a factor, keeping the point (px, py) of the chart area still. */
   const zoomAt = useCallback((px: number, py: number, factor: number) => {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
-import Link from "next/link";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Person } from "@/lib/family-tree/people";
 import { lifespan, yearOf, type FamilyData } from "@/lib/family-tree/tree";
@@ -12,13 +12,17 @@ const birthYear = (s?: string) => Number(yearOf(s) ?? Number.POSITIVE_INFINITY);
 export default function DetailPanel({
   people: PEOPLE,
   id,
-  canEdit,
+  onEdit,
+  tools,
   onClose,
   onSelect,
 }: {
   people: FamilyData["people"];
   id: string;
-  canEdit: boolean;
+  /** Shows the edit icon. Only for the owner. */
+  onEdit?: () => void;
+  /** What else the owner can do with this person. */
+  tools?: ReactNode;
   onClose: () => void;
   onSelect: (id: string) => void;
 }) {
@@ -66,11 +70,15 @@ export default function DetailPanel({
           {p.nickname && <p className="mt-0.5 text-xs text-muted-foreground">Known as “{p.nickname}”</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          {canEdit && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/dashboard/family-tree/${id}?from=tree`} prefetch={false} aria-label={`Edit ${p.name}`}>
-                Edit
-              </Link>
+          {onEdit && (
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label={`Edit ${p.name}`}
+              title={`Edit ${p.name}`}
+              onClick={onEdit}
+            >
+              <Pencil className="size-4" />
             </Button>
           )}
           <button
@@ -84,9 +92,10 @@ export default function DetailPanel({
           </button>
         </div>
       </header>
+      {tools}
 
       <div className="flex-1 space-y-6 overflow-y-auto p-5">
-        <dl className="space-y-2.5 text-sm">
+        <dl className="space-y-2.5 text-sm empty:hidden">
           <Fact label="Born" value={p.birth} sub={p.birthPlace} />
           <Fact label="Died" value={p.death} sub={p.deathPlace} />
           <Fact label="Spouse" value={p.spouse} />

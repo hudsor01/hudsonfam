@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import { isFamilyTreeEditor } from "@/lib/family-tree/access";
 import { requireRole } from "@/lib/session";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
@@ -43,9 +42,6 @@ async function DashboardShell({ children }: { children: React.ReactNode }) {
   if (userRole === "owner") {
     navLinks.push({ href: "/dashboard/members", label: "Members" });
     navLinks.push({ href: "/dashboard/memorial", label: "Memorial" });
-  }
-  if (isFamilyTreeEditor(session)) {
-    navLinks.push({ href: "/dashboard/family-tree", label: "Edit Family Tree" });
   }
 
   return (
