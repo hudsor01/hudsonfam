@@ -33,12 +33,21 @@ function session(role: Role, banned: boolean | null = false) {
   return { user: { id: `${role}-1`, role, banned }, session: { id: 'sess-1' } };
 }
 
-function request(collectionId?: string): NextRequest {
+const JPEG = [0xff, 0xd8, 0xff, 0xe0];
+
+function request(collectionId?: string, bytes = JPEG): NextRequest {
   const fd = new FormData();
-  fd.set('file', new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'a.jpg', { type: 'image/jpeg' }));
+  fd.set('file', new File([new Uint8Array(bytes)], 'a.jpg', { type: 'image/jpeg' }));
   if (collectionId) fd.set('collectionId', collectionId);
   return { headers: new Headers(), formData: async () => fd } as unknown as NextRequest;
 }
+
+/** The counter keys written, in order. */
+const counted = () => prismaMock.$queryRaw.mock.calls.map((c) => c[2]);
+const MINUTE = 'upload|member-1|minute';
+const DAY = 'upload|member-1|day';
+const decodeError = (reason: 'decode' | 'pixel_limit') =>
+  Object.assign(new Error('x'), { name: 'ImageDecodeError', reason });
 
 const NOW = new Date('2026-12-11T05:59:00Z');
 
@@ -63,6 +72,10 @@ describe('POST /api/photos upload limits (UPL-03)', () => {
     prismaMock.collectionPhoto.create.mockResolvedValue({});
     prismaMock.photo.count.mockReset();
     prismaMock.photo.count.mockResolvedValue(0);
+    prismaMock.rateLimit.findUnique.mockReset();
+    prismaMock.rateLimit.findUnique.mockResolvedValue(null);
+    prismaMock.$queryRaw.mockReset();
+    prismaMock.$queryRaw.mockResolvedValue([{ count: 1 }]);
     prismaMock.photo.create.mockReset();
     prismaMock.photo.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
       ...data,
@@ -141,12 +154,74 @@ describe('POST /api/photos upload limits (UPL-03)', () => {
     });
   });
 
+  it('stops the 31st attempt in a minute before any decode, even with no stored photos', async () => {
+    getSessionMock.mockResolvedValue(session('owner'));
+    prismaMock.$queryRaw.mockResolvedValue([{ count: 31 }]);
+    const res = await POST(request());
+    expect(res.status).toBe(429);
+    expect((await res.json()).code).toBe('burst_limit');
+    expect(res.headers.get('Retry-After')).toBe('60');
+    expect(processImageMock).not.toHaveBeenCalled();
+  });
+
+  it('counts the attempt before the decode, and a good upload only once', async () => {
+    getSessionMock.mockResolvedValue(session('member'));
+    const res = await POST(request());
+    expect(res.status).toBe(201);
+    expect(counted()).toEqual([MINUTE]);
+    expect(prismaMock.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      processImageMock.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('counts a file that is not a photo toward the day', async () => {
+    getSessionMock.mockResolvedValue(session('member'));
+    const res = await POST(request(undefined, [1, 2, 3, 4]));
+    expect(res.status).toBe(400);
+    expect(counted()).toEqual([MINUTE, DAY]);
+  });
+
+  it.each([
+    ['decode', 400, UPLOAD_COPY.unreadable],
+    ['pixel_limit', 413, UPLOAD_COPY.tooLarge],
+  ] as const)('counts a %s failure toward the day', async (reason, status, error) => {
+    getSessionMock.mockResolvedValue(session('member'));
+    processImageMock.mockRejectedValue(decodeError(reason));
+    const res = await POST(request());
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error });
+    expect(counted()).toEqual([MINUTE, DAY]);
+  });
+
+  it('does not charge the day for a server error', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    getSessionMock.mockResolvedValue(session('member'));
+    processImageMock.mockRejectedValue(new Error('storage down'));
+    const res = await POST(request());
+    expect(res.status).toBe(500);
+    expect(counted()).toEqual([MINUTE]);
+    errorSpy.mockRestore();
+  });
+
+  it('still explains the file problem when the count cannot be saved', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    getSessionMock.mockResolvedValue(session('member'));
+    prismaMock.$queryRaw
+      .mockResolvedValueOnce([{ count: 1 }])
+      .mockRejectedValueOnce(new Error('db'));
+    const res = await POST(request(undefined, [1, 2, 3, 4]));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: UPLOAD_COPY.unreadable });
+    errorSpy.mockRestore();
+  });
+
   it('404 for a missing collection without counting', async () => {
     getSessionMock.mockResolvedValue(session('member'));
     prismaMock.collection.findUnique.mockResolvedValue(null);
     const res = await POST(request('nope'));
     expect(res.status).toBe(404);
     expect(prismaMock.photo.count).not.toHaveBeenCalled();
+    expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('403 for a member on Featured without counting', async () => {
@@ -158,6 +233,7 @@ describe('POST /api/photos upload limits (UPL-03)', () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: PERMISSION_DENIED_MESSAGE });
     expect(prismaMock.photo.count).not.toHaveBeenCalled();
+    expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('409 for an owner on a full Featured without counting', async () => {
@@ -170,6 +246,7 @@ describe('POST /api/photos upload limits (UPL-03)', () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: FEATURED_FULL_MESSAGE });
     expect(prismaMock.photo.count).not.toHaveBeenCalled();
+    expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('403 for a banned user without counting', async () => {
@@ -178,5 +255,6 @@ describe('POST /api/photos upload limits (UPL-03)', () => {
     const res = await POST(request());
     expect(res.status).toBe(403);
     expect(prismaMock.photo.count).not.toHaveBeenCalled();
+    expect(prismaMock.$queryRaw).not.toHaveBeenCalled();
   });
 });

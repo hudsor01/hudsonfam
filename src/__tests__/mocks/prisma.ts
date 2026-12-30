@@ -67,6 +67,9 @@ export const prismaMock = {
     findUnique: vi.fn(),
     create: vi.fn(),
   },
+  rateLimit: {
+    findUnique: vi.fn(),
+  },
   $transaction: vi.fn(),
   $queryRaw: vi.fn(),
   $disconnect: vi.fn(),

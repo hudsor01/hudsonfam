@@ -1,7 +1,8 @@
-// Phase 43 (UPL-03, D-08..D-10): per-user upload limits counted from the Photo
-// table (uploadedById + createdAt); no new table or package. Best-effort under
-// concurrent requests, same stance as the Featured cap. The daily window is the
-// America/Chicago calendar day (site display timezone, PROJECT.md).
+// Phase 43 (UPL-03, D-08..D-10): per-user upload limits. Stored uploads are
+// counted from the Photo table (uploadedById + createdAt). Attempts and unusable
+// files leave no Photo row, so they are counted in the `rateLimit` table
+// (43 WR-04). The daily window is the America/Chicago calendar day (site display
+// timezone, PROJECT.md).
 
 import {
   UPLOAD_BURST_MAX,
@@ -10,6 +11,7 @@ import {
   UPLOAD_DAILY_MAX,
   type UploadLimitCode,
 } from "@/lib/upload-constants";
+import { bumpWindowCounter, type CounterClient } from "@/lib/window-counter";
 
 export { UPLOAD_BURST_MAX, UPLOAD_BURST_WINDOW_MS, UPLOAD_DAILY_MAX };
 export const UPLOAD_TIMEZONE = "America/Chicago";
@@ -62,7 +64,15 @@ export function nextChicagoDayStart(now: Date = new Date()): Date {
   );
 }
 
-export type UploadCountClient = {
+const attemptsKey = (userId: string) => `upload|${userId}|minute`;
+const unusableKey = (userId: string) => `upload|${userId}|day`;
+
+export type UploadCountClient = CounterClient & {
+  rateLimit: {
+    findUnique(args: {
+      where: { key: string };
+    }): Promise<{ count: number; lastRequest: bigint } | null>;
+  };
   photo: {
     count(args: {
       where: { uploadedById: string; createdAt: { gte: Date } };
@@ -76,10 +86,16 @@ export type UploadLimitResult = {
   retryAfterSeconds: number;
 };
 
+const burstLimit = (): UploadLimitResult => ({
+  error: UPLOAD_COPY.burstLimit,
+  code: "burst_limit",
+  retryAfterSeconds: UPLOAD_BURST_WINDOW_MS / 1000,
+});
+
 /**
- * Bounds stored uploads (Photo rows), not decode attempts: rejected requests
- * never count. Per-account accounting of failed decodes is deferred to AUTHZ-08;
- * until then the per-request decode cost is capped by MAX_UPLOAD_INPUT_PIXELS.
+ * Call right before the file is read. Allowing an upload also counts it as an
+ * attempt, before any decode work, so uploads that fail and uploads sent at the
+ * same time still stop at UPLOAD_BURST_MAX per minute.
  */
 export async function checkUploadLimits(
   db: UploadCountClient,
@@ -92,13 +108,7 @@ export async function checkUploadLimits(
       createdAt: { gte: new Date(now.getTime() - UPLOAD_BURST_WINDOW_MS) },
     },
   });
-  if (burst >= UPLOAD_BURST_MAX) {
-    return {
-      error: UPLOAD_COPY.burstLimit,
-      code: "burst_limit",
-      retryAfterSeconds: UPLOAD_BURST_WINDOW_MS / 1000,
-    };
-  }
+  if (burst >= UPLOAD_BURST_MAX) return burstLimit();
   if (actor.role !== "owner") {
     const day = await db.photo.count({
       where: {
@@ -106,7 +116,12 @@ export async function checkUploadLimits(
         createdAt: { gte: chicagoDayStart(now) },
       },
     });
-    if (day >= UPLOAD_DAILY_MAX) {
+    const row = await db.rateLimit.findUnique({
+      where: { key: unusableKey(actor.id) },
+    });
+    const unusable =
+      row && row.lastRequest > BigInt(now.getTime()) ? row.count : 0;
+    if (day + unusable >= UPLOAD_DAILY_MAX) {
       return {
         error: UPLOAD_COPY.dailyLimit,
         code: "daily_limit",
@@ -117,5 +132,33 @@ export async function checkUploadLimits(
       };
     }
   }
-  return null;
+  const attempts = await bumpWindowCounter(
+    db,
+    attemptsKey(actor.id),
+    now.getTime() + UPLOAD_BURST_WINDOW_MS,
+    now.getTime(),
+  );
+  return attempts > UPLOAD_BURST_MAX ? burstLimit() : null;
+}
+
+/**
+ * Counts a file that could not be used toward the daily cap. Only for problems
+ * with the file: a server error must not use up someone's day. Never throws, so
+ * the person still gets the message about their file.
+ */
+export async function recordUnusableUpload(
+  db: CounterClient,
+  userId: string,
+  now: Date = new Date(),
+): Promise<void> {
+  try {
+    await bumpWindowCounter(
+      db,
+      unusableKey(userId),
+      nextChicagoDayStart(now).getTime(),
+      now.getTime(),
+    );
+  } catch {
+    console.error("Unusable upload could not be counted");
+  }
 }
