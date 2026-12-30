@@ -1,7 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import FamilyChart from "@/components/family-tree/FamilyChart";
+import { useMemo, useRef, useState } from "react";
+import FamilyChart, {
+  START_TRACK,
+  START_VIEW,
+  type ChartTrack,
+  type View,
+} from "@/components/family-tree/FamilyChart";
 import DetailPanel from "@/components/family-tree/DetailPanel";
 import { Input } from "@/components/ui/input";
 import { lifespan, yearOf, type FamilyData } from "@/lib/family-tree/tree";
@@ -39,6 +44,9 @@ export default function FamilyTree({
     initialPerson && tree.people[initialPerson] ? initialPerson : null,
   );
 
+  const [view, setView] = useState<View>(START_VIEW);
+  const trackRef = useRef<ChartTrack>({ ...START_TRACK });
+
   const whole = useMemo(() => buildFamilyLayout(tree), [tree]);
   const shown = useMemo(
     () => (maxGen < whole.topGen ? buildFamilyLayout(tree, maxGen) : whole),
@@ -58,6 +66,12 @@ export default function FamilyTree({
   const select = (id: string) => {
     if (!shown.byId.has(id)) setMaxGen(depthShowing(tree, id, maxGen));
     setSelected(id);
+  };
+
+  // The panel belongs to someone on the chart, so it closes when they leave it.
+  const changeDepth = (depth: number) => {
+    setMaxGen(depth);
+    if (selected && !buildFamilyLayout(tree, depth).byId.has(selected)) setSelected(null);
   };
 
   return (
@@ -106,7 +120,7 @@ export default function FamilyTree({
                 min={1}
                 max={whole.topGen}
                 value={Math.min(maxGen, whole.topGen)}
-                onChange={(e) => setMaxGen(Number(e.target.value))}
+                onChange={(e) => changeDepth(Number(e.target.value))}
                 className="w-28 accent-brand"
               />
               <span className="w-16 tabular-nums text-muted-foreground">
@@ -124,6 +138,9 @@ export default function FamilyTree({
               layout={shown}
               selectedId={selected}
               onSelect={select}
+              view={view}
+              setView={setView}
+              trackRef={trackRef}
             />
           )}
           {tab === "people" && (
