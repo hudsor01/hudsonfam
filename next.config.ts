@@ -41,6 +41,14 @@ const nextConfig: NextConfig = {
   // 308 permanent redirects for removed public routes (D-02)
   async redirects() {
     return [
+      // The tree is edited on its own page now.
+      { source: "/dashboard/family-tree", destination: "/family-tree", permanent: true },
+      { source: "/dashboard/family-tree/new", destination: "/family-tree", permanent: true },
+      {
+        source: "/dashboard/family-tree/:id",
+        destination: "/family-tree?person=:id",
+        permanent: true,
+      },
       {
         source: "/blog",
         destination: "/",

@@ -1,15 +1,30 @@
 "use client";
 
 import { useTransition } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { SectionHeader } from "@/components/ui/section-header";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
 import { undoChange } from "@/lib/family-tree/actions";
 import type { RecentChange } from "@/lib/family-tree/store";
 
-export function RecentChanges({ changes }: { changes: RecentChange[] }) {
+export default function RecentChanges({
+  changes,
+  open,
+  onOpenChange,
+  onSelect,
+}: {
+  changes: RecentChange[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSelect: (id: string) => void;
+}) {
   const [pending, startTransition] = useTransition();
 
   function undo(id: string) {
@@ -25,27 +40,30 @@ export function RecentChanges({ changes }: { changes: RecentChange[] }) {
   }
 
   return (
-    <section className="mt-10">
-      <SectionHeader label="Recent changes" />
-      {changes.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nothing changed yet. Each edit is listed here and can be undone.
-        </p>
-      ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="gap-0">
+        <SheetHeader className="border-b border-border">
+          <SheetTitle>Recent changes</SheetTitle>
+          <SheetDescription>
+            {changes.length === 0
+              ? "Nothing changed yet. Each edit is listed here and can be undone."
+              : "Only you can see this. Undoing an edit puts everyone in it back as they were."}
+          </SheetDescription>
+        </SheetHeader>
+        <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
           {changes.map((c) => (
             <li key={c.changeId} className="flex items-center gap-3 px-4 py-2.5 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="break-words text-foreground">
                   {c.action}{" "}
                   {c.inTree ? (
-                    <Link
-                      href={`/dashboard/family-tree/${c.id}`}
-                      prefetch={false}
+                    <button
+                      type="button"
+                      onClick={() => onSelect(c.id)}
                       className="font-medium underline underline-offset-2 hover:text-primary"
                     >
                       {c.name}
-                    </Link>
+                    </button>
                   ) : (
                     <span className="font-medium">{c.name}</span>
                   )}
@@ -67,7 +85,7 @@ export function RecentChanges({ changes }: { changes: RecentChange[] }) {
             </li>
           ))}
         </ul>
-      )}
-    </section>
+      </SheetContent>
+    </Sheet>
   );
 }

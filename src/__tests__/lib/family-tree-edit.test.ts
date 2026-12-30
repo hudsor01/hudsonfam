@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", () => ({ auth: {} }));
 
 import "../mocks/prisma";
 import { passthroughTransaction, prismaMock } from "../mocks/prisma";
-import { matchNames } from "@/app/(dashboard)/dashboard/family-tree/parent-picker";
+import { matchNames } from "@/components/family-tree/editor/parent-picker";
 import { deletePerson, savePerson, undoChange } from "@/lib/family-tree/actions";
 import {
   assignParents,
@@ -216,7 +216,7 @@ describe("family tree actions", () => {
   });
 
   it("adds a person, records it and refreshes the public page", async () => {
-    expect(await add()).toEqual({ ok: true, changed: true });
+    expect(await add()).toEqual({ ok: true, changed: true, id: "new-child" });
     expect(prismaMock.familyPerson.create.mock.calls[0][0].data).toMatchObject({ id: "new-child", fatherId: null });
     expect(prismaMock.familyPerson.update.mock.calls[0][0].data).toMatchObject({ fatherId: "evan-luther" });
     expect(prismaMock.familyChange.create.mock.calls[0][0].data.summary).toBe("Added New Child");
@@ -229,7 +229,7 @@ describe("family tree actions", () => {
       savePerson({ id: null, version: null, parentOf: null, values, confirmed });
     expect(await save(false)).toMatchObject({ ok: false, unlikely: true });
     expect(prismaMock.familyPerson.create).not.toHaveBeenCalled();
-    expect(await save(true)).toEqual({ ok: true, changed: true });
+    expect(await save(true)).toMatchObject({ ok: true, changed: true });
   });
 
   it("writes nothing when a save is refused or out of date", async () => {
@@ -250,7 +250,7 @@ describe("family tree actions", () => {
   it("says so, and writes nothing, when a save changes nothing", async () => {
     const evan = PEOPLE["evan-luther"];
     const same = { id: evan.id, version: version.toISOString(), parentOf: null, values: personToForm(evan), confirmed: false };
-    expect(await savePerson(same)).toEqual({ ok: true, changed: false });
+    expect(await savePerson(same)).toEqual({ ok: true, changed: false, id: evan.id });
     expect(prismaMock.familyChange.create).not.toHaveBeenCalled();
     expect(updateTag).not.toHaveBeenCalled();
   });

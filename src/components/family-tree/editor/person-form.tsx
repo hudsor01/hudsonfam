@@ -1,8 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useId, useRef, useState, type RefObject } from "react";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -33,9 +31,7 @@ import { savePerson } from "@/lib/family-tree/actions";
 import { personFormSchema, type PersonFormValues } from "@/lib/family-tree/person-schema";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
 import { ParentPicker, type PersonOption } from "./parent-picker";
-import { UnsavedChanges } from "./unsaved-changes";
-
-const LIST_HREF = "/dashboard/family-tree";
+import { UnsavedChanges, type LeaveGuard } from "./unsaved-changes";
 
 interface PersonFormProps {
   /** null when adding someone. */
@@ -45,8 +41,9 @@ interface PersonFormProps {
   parentOf?: string;
   initial: PersonFormValues;
   options: PersonOption[];
-  /** Where saving and Cancel lead. */
-  returnTo?: string;
+  guardRef: RefObject<LeaveGuard | null>;
+  onCancel: () => void;
+  onSaved: (id: string) => void;
 }
 
 type TextKey = {
@@ -59,16 +56,14 @@ export function PersonForm({
   parentOf,
   initial,
   options,
-  returnTo = LIST_HREF,
+  guardRef,
+  onCancel,
+  onSaved,
 }: PersonFormProps) {
-  const router = useRouter();
   const [refusal, setRefusal] = useState<string | null>(null);
   /** Something unlikely in what was typed, to confirm before it is saved. */
   const [doubt, setDoubt] = useState<string | null>(null);
   const confirmed = useRef(false);
-  // Next keeps the last few pages mounted but hidden, so there can be two of
-  // these forms in the document: ids must be unique, and the form is emptied
-  // on the way out so it doesn't come back with the last person in it.
   const uid = useId();
   const fieldId = (name: string) => `${uid}-${name}`;
   const formRef = useRef<HTMLFormElement>(null);
@@ -96,7 +91,7 @@ export function PersonForm({
         if (!result.changed) toast.info("Nothing to save: no details changed");
         else toast.success(id ? "Changes saved" : `${value.name.trim()} added`);
         form.reset();
-        router.push(returnTo);
+        onSaved(result.id);
       } catch {
         toast.error(ACTION_FALLBACK_MESSAGE);
       }
@@ -162,7 +157,7 @@ export function PersonForm({
         e.stopPropagation();
         void form.handleSubmit();
       }}
-      className="mt-6 space-y-6"
+      className="space-y-5"
     >
       <Group title="Name">
         {text("name", "Name")}
@@ -223,7 +218,7 @@ export function PersonForm({
         {text("occupation", "Occupation")}
         <form.Field name="living">
           {(field) => (
-            <div className="sm:col-span-2">
+            <div className="@lg:col-span-2">
               <div className="flex items-center gap-2.5">
                 <Switch
                   id={fieldId("living")}
@@ -259,7 +254,7 @@ export function PersonForm({
 
         <form.Field name="notes" mode="array">
           {(notes) => (
-            <div className="space-y-3 sm:col-span-2">
+            <div className="space-y-3 @lg:col-span-2">
               {notes.state.value.map((_, i) => (
                 <div key={i} className="flex items-start gap-2">
                   <form.Field name={`notes[${i}]`}>
@@ -299,10 +294,10 @@ export function PersonForm({
       <Group title="Sources">
         <form.Field name="sources" mode="array">
           {(sources) => (
-            <div className="space-y-4 sm:col-span-2">
+            <div className="space-y-4 @lg:col-span-2">
               {sources.state.value.map((_, i) => (
                 <div key={i} className="flex items-start gap-2 rounded-lg border border-border p-4">
-                  <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
+                  <div className="grid min-w-0 flex-1 gap-4 @lg:grid-cols-2">
                     {(
                       [
                         ["label", `Source ${i + 1} title`],
@@ -369,7 +364,7 @@ export function PersonForm({
       )}
 
       {/* Always in reach: on a phone the form is several screens long. */}
-      <div className="sticky bottom-0 z-10 flex gap-3 border-t border-border bg-background py-3">
+      <div className="sticky bottom-0 z-10 flex gap-3 border-t border-border bg-card py-3">
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(saving) => (
             <Button type="submit" disabled={saving}>
@@ -377,14 +372,15 @@ export function PersonForm({
             </Button>
           )}
         </form.Subscribe>
-        <Button asChild variant="ghost">
-          <Link
-            href={returnTo}
-            data-discards-changes
-            onClick={discard}
-          >
-            Cancel
-          </Link>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            discard();
+            onCancel();
+          }}
+        >
+          Cancel
         </Button>
       </div>
 
@@ -410,7 +406,7 @@ export function PersonForm({
       </AlertDialog>
 
       <form.Subscribe selector={(s) => !s.isDefaultValue}>
-        {(unsaved) => <UnsavedChanges active={unsaved} onDiscard={discard} />}
+        {(unsaved) => <UnsavedChanges active={unsaved} guardRef={guardRef} onDiscard={discard} />}
       </form.Subscribe>
     </form>
   );
@@ -418,12 +414,12 @@ export function PersonForm({
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="rounded-xl border border-border bg-card p-5">
+    <fieldset className="rounded-xl border border-border bg-card p-4">
       <legend className="sr-only">{title}</legend>
       <p aria-hidden className="mb-4 text-xs font-semibold uppercase tracking-[3px] text-primary">
         {title}
       </p>
-      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+      <div className="grid gap-4 @lg:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
@@ -446,7 +442,7 @@ function Area({
   onBlur: () => void;
 }) {
   return (
-    <div className="min-w-0 flex-1 sm:col-span-2">
+    <div className="min-w-0 flex-1 @lg:col-span-2">
       <Label htmlFor={id} className="mb-1.5 block text-xs font-normal text-muted-foreground">
         {label}
       </Label>

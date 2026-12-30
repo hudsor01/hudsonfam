@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
+import { History } from "lucide-react";
 import FamilyChart, {
   START_TRACK,
   START_VIEW,
@@ -10,10 +12,25 @@ import FamilyChart, {
   type View,
 } from "@/components/family-tree/FamilyChart";
 import DetailPanel from "@/components/family-tree/DetailPanel";
+import type { EditTask } from "@/components/family-tree/editor/person-editor";
+import type { LeaveGuard } from "@/components/family-tree/editor/unsaved-changes";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { matchesNames } from "@/lib/family-tree/names";
 import { lifespan, yearOf, type FamilyData } from "@/lib/family-tree/tree";
 import { buildFamilyLayout, type FamilyLayout } from "@/lib/family-tree/family";
+import type { RecentChange } from "@/lib/family-tree/store";
+
+// Fetched only for the owner: nobody else downloads the editor.
+const PersonEditor = dynamic(() => import("./editor/person-editor"));
+const PersonTools = dynamic(() => import("./editor/person-tools"));
+const RecentChanges = dynamic(() => import("./editor/recent-changes"));
+
+interface Editor {
+  /** The saved copy each form starts from, by person. */
+  versions: Record<string, string>;
+  changes: RecentChange[];
+}
 
 type Tab = "chart" | "people" | "about";
 
@@ -39,15 +56,27 @@ function openInAddress(id: string | null) {
 
 export default function FamilyTree({
   tree,
-  canEdit = false,
+  editor,
 }: {
   tree: FamilyData;
-  /** Shows a link from each person to their page in the editor. */
-  canEdit?: boolean;
+  /** Only for the owner: lets them change the tree here. The server checks every save. */
+  editor?: Editor;
 }) {
   const [tab, setTab] = useState<Tab>("chart");
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
+
+  /** The form that is open in place of the panel. */
+  const [task, setTask] = useState<EditTask | null>(null);
+  const [showChanges, setShowChanges] = useState(false);
+  /** Just added or deleted: the address and the tree catch up a moment apart. */
+  const [settling, setSettling] = useState<string | null>(null);
+  /** Set while the form has something typed in it. */
+  const guardRef = useRef<LeaveGuard | null>(null);
+  const leaveForm = useCallback((go: () => void) => {
+    if (guardRef.current) guardRef.current(go);
+    else go();
+  }, []);
 
   const linked = useSearchParams().get("person");
   const selected = linked && Object.hasOwn(tree.people, linked) ? linked : null;
@@ -61,6 +90,7 @@ export default function FamilyTree({
   if (selected !== reached) {
     setReached(selected);
     if (selected) setMaxGen(depthShowing(tree, selected, maxGen));
+    setTask(null);
   }
 
   const [view, setView] = useState<View>(START_VIEW);
@@ -82,15 +112,19 @@ export default function FamilyTree({
   }, [whole]);
 
   const select = (id: string) => {
-    if (id !== selected) openInAddress(id);
+    if (id !== selected) leaveForm(() => openInAddress(id));
   };
 
   const close = useCallback(() => {
     if (!selected) return;
-    openInAddress(null);
-    // Back to their card, or the keyboard would start again from the top.
-    focusPerson(rootRef.current, selected);
-  }, [selected]);
+    leaveForm(() => {
+      openInAddress(null);
+      // Back to their card, or the keyboard would start again from the top.
+      focusPerson(rootRef.current, selected);
+    });
+  }, [selected, leaveForm]);
+
+  const closeForm = useCallback(() => leaveForm(() => setTask(null)), [leaveForm]);
 
   useEffect(() => {
     if (!selected) return;
@@ -98,16 +132,22 @@ export default function FamilyTree({
       if (e.key !== "Escape" || e.defaultPrevented) return;
       // In the search box, Escape clears the search.
       if (e.target instanceof HTMLInputElement && e.target.type === "search") return;
-      close();
+      if (task) closeForm();
+      else close();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selected, close]);
+  }, [selected, task, close, closeForm]);
 
   // The panel belongs to someone on the chart, so it closes when they leave it.
   const changeDepth = (depth: number) => {
-    setMaxGen(depth);
-    if (selected && !buildFamilyLayout(tree, depth).byId.has(selected)) openInAddress(null);
+    if (!selected || buildFamilyLayout(tree, depth).byId.has(selected)) setMaxGen(depth);
+    else {
+      leaveForm(() => {
+        setMaxGen(depth);
+        openInAddress(null);
+      });
+    }
   };
 
   return (
@@ -144,7 +184,8 @@ export default function FamilyTree({
               key={k}
               type="button"
               aria-pressed={tab === k}
-              onClick={() => setTab(k)}
+              // The Method tab has no panel, so a form would go with it.
+              onClick={() => (k === "about" && task ? leaveForm(() => { setTask(null); setTab(k); }) : setTab(k))}
               className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition ${
                 tab === k
                   ? "bg-brand text-paper"
@@ -155,6 +196,21 @@ export default function FamilyTree({
             </button>
           ))}
         </div>
+
+        {editor && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="no-print max-lg:aspect-square max-lg:p-0"
+            aria-label="Recent changes"
+            title="Recent changes"
+            // Undoing one can change the person in the form.
+            onClick={() => leaveForm(() => { setTask(null); setShowChanges(true); })}
+          >
+            <History className="size-4" />
+            <span className="max-lg:hidden">Recent changes</span>
+          </Button>
+        )}
 
         {tab === "chart" && (
           <div className="no-print ml-auto flex flex-wrap items-center gap-x-4 gap-y-1.5">
@@ -177,7 +233,7 @@ export default function FamilyTree({
         )}
       </header>
 
-      {linked && !selected && (
+      {linked && !selected && linked !== settling && (
         <div
           role="status"
           className="no-print flex shrink-0 items-center justify-between gap-3 border-b border-line bg-band px-4 py-2 text-[13px] text-ink"
@@ -194,7 +250,7 @@ export default function FamilyTree({
       )}
 
       {/* Upright, a phone or tablet has the panel below the chart, not over it. */}
-      <div className="flex min-h-0 flex-1 max-lg:portrait:flex-col print:block">
+      <div className="relative flex min-h-0 flex-1 max-lg:portrait:flex-col print:block">
         <div className="min-h-0 min-w-0 flex-1">
           {tab === "chart" && (
             <FamilyChart
@@ -205,6 +261,7 @@ export default function FamilyTree({
               view={view}
               setView={setView}
               trackRef={trackRef}
+              people={tree.people}
             />
           )}
           {tab === "people" && (
@@ -222,18 +279,69 @@ export default function FamilyTree({
         </div>
 
         {selected && tab !== "about" && (
-          <div className="no-print w-[370px] max-w-[55%] shrink-0 max-lg:portrait:h-[55%] max-lg:portrait:w-full max-lg:portrait:max-w-none">
-            <DetailPanel
-              key={selected}
-              people={tree.people}
-              id={selected}
-              canEdit={canEdit}
-              onClose={close}
-              onSelect={select}
-            />
+          <div
+            className={`no-print max-w-[55%] shrink-0 max-lg:portrait:w-full max-lg:portrait:max-w-none ${
+              // Upright, a phone has no room for the chart beside a form and a keyboard.
+              task
+                ? "w-[440px] max-lg:portrait:absolute max-lg:portrait:inset-0 max-lg:portrait:z-10"
+                : "w-[370px] max-lg:portrait:h-[55%]"
+            }`}
+          >
+            {editor && task ? (
+              <PersonEditor
+                key={`${task.kind} ${task.id} ${editor.versions[task.id]}`}
+                task={task}
+                people={tree.people}
+                versions={editor.versions}
+                guardRef={guardRef}
+                onClose={closeForm}
+                onCancel={() => setTask(null)}
+                onSaved={(id) => {
+                  setTask(null);
+                  setSettling(id);
+                  if (id !== selected) openInAddress(id);
+                }}
+              />
+            ) : (
+              <DetailPanel
+                key={selected}
+                people={tree.people}
+                id={selected}
+                onEdit={editor && (() => setTask({ kind: "edit", id: selected }))}
+                tools={
+                  editor && (
+                    <PersonTools
+                      id={selected}
+                      tree={tree}
+                      isAncestor={whole.byId.get(selected)?.isAncestor ?? false}
+                      onAdd={(kind) => setTask({ kind, id: selected })}
+                      onDeleted={() => {
+                        setSettling(selected);
+                        openInAddress(null);
+                      }}
+                    />
+                  )
+                }
+                onClose={close}
+                onSelect={select}
+              />
+            )}
           </div>
         )}
       </div>
+
+      {editor && (
+        <RecentChanges
+          changes={editor.changes}
+          open={showChanges}
+          onOpenChange={setShowChanges}
+          onSelect={(id) => {
+            setShowChanges(false);
+            setTab("chart");
+            select(id);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -121,7 +121,7 @@ describe('security headers (SEC-04, D-13)', () => {
 
   it('keeps existing config and removes the dormant proxy file', async () => {
     expect(nextConfig.images?.unoptimized).toBe(true);
-    expect(await nextConfig.redirects!()).toHaveLength(3);
+    expect(await nextConfig.redirects!()).toHaveLength(6);
     expect(existsSync(path.join(process.cwd(), 'src', 'proxy.ts'))).toBe(false);
   });
 });
