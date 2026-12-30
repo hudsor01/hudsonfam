@@ -8,7 +8,7 @@ import { idSchema } from "@/lib/schemas";
 // What someone sends in from /share, and what the owner decides about it. Client-safe.
 
 export type SharedAbout = "memorial" | "family";
-export type PublicMemory = { name: string; memory: string; date: string | null; place: string | null };
+export type PublicMemory = { about: SharedAbout; name: string; memory: string; date: string | null; place: string | null };
 
 export const SHARED_PHOTOS_MAX = 20;
 

@@ -134,7 +134,7 @@ export default async function PhotosPage() {
       </section>
 
       {memories.length > 0 && (
-        <section className="mt-12">
+        <section id="memories" className="mt-12">
           <h2 className="text-xs font-sans font-semibold tracking-[3px] text-primary uppercase">
             Memories
           </h2>

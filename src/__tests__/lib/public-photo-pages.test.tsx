@@ -19,6 +19,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const mockFeatured = vi.fn();
+const mockNewest = vi.fn();
 const mockAlbums = vi.fn();
 const mockUncollected = vi.fn();
 vi.mock('@/lib/photo-queries', () => ({
@@ -26,6 +27,7 @@ vi.mock('@/lib/photo-queries', () => ({
     calls.push('getFeaturedPhotos');
     return mockFeatured();
   },
+  getNewest: () => mockNewest(),
   getPublicAlbumCards: () => {
     calls.push('getPublicAlbumCards');
     return mockAlbums();
@@ -49,6 +51,7 @@ import PhotosPage from '@/app/(public)/photos/page';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockNewest.mockResolvedValue({ photos: [], memories: [] });
   calls.length = 0;
 });
 
@@ -68,15 +71,41 @@ describe('homepage', () => {
     expect(prismaMock.photo.findMany).not.toHaveBeenCalled();
   });
 
-  it('shows the empty copy when there are no featured photos', async () => {
+  it('has no empty section or heading when there is nothing to show', async () => {
     mockFeatured.mockResolvedValue([]);
     render(await HomePage());
 
-    expect(screen.getByText('No featured photos yet')).toBeTruthy();
+    expect(screen.queryByText('Newest')).toBeNull();
+    expect(screen.queryByText('Photos')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Share a photo or memory' })).toBeTruthy();
     const imgs = screen
       .queryAllByRole('img')
       .filter((i) => (i.getAttribute('src') ?? '').includes('/api/images/'));
     expect(imgs).toHaveLength(0);
+  });
+
+  it('shows the newest photos and memories, each memory with a way to the rest', async () => {
+    mockFeatured.mockResolvedValue([]);
+    const memory = { name: 'Ann', memory: 'He taught me to fish.', date: null, place: null };
+    mockNewest.mockResolvedValue({
+      photos: [{ id: 'n1', alt: 'A pier' }],
+      memories: [{ ...memory, about: 'memorial' }, { ...memory, name: 'Bo', about: 'family' }],
+    });
+    render(await HomePage());
+
+    expect(screen.getByText('Newest')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Photo 1 of 1:.*A pier/ })).toBeTruthy();
+    expect(screen.getByText('Ann')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /All memories of Richard/ }).getAttribute('href')).toBe('/richard-hudson-sr#memorial-memories');
+    expect(screen.getByRole('link', { name: /All family memories/ }).getAttribute('href')).toBe('/photos#memories');
+  });
+
+  it('leads to the family tree and the In Memory page', async () => {
+    mockFeatured.mockResolvedValue([]);
+    render(await HomePage());
+
+    expect(screen.getByRole('link', { name: /Hudson Family Tree/ }).getAttribute('href')).toBe('/family-tree');
+    expect(screen.getByRole('link', { name: /In Memory/ }).getAttribute('href')).toBe('/richard-hudson-sr');
   });
 });
 

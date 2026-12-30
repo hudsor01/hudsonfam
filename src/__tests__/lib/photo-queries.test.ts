@@ -12,6 +12,7 @@ import {
   getPublicAlbumBySlug,
   getPublicMemorialPhotos,
   getPhotosByPerson,
+  getNewest,
 } from '@/lib/photo-queries';
 import { toPublicPhoto } from '@/lib/public-photo';
 import { FEATURED_SLUG, FEATURED_MAX } from '@/lib/featured';
@@ -539,6 +540,35 @@ describe('getPhotosByPerson', () => {
       published: true,
       deletedAt: null,
       people: { some: { personId: { not: null } } },
+    });
+  });
+});
+
+// HOME-04: only what is approved, the newest first.
+describe('getNewest', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('reads visible photos outside the featured grid, and memories that are on the site', async () => {
+    prismaMock.photo.findMany.mockResolvedValue([row('a', { altText: 'A pier' })]);
+    prismaMock.sharedItem.findMany.mockResolvedValue([
+      { about: 'memorial', name: 'Ann', memory: 'He taught me to fish.', date: null, place: null },
+    ]);
+
+    expect(await getNewest()).toEqual({
+      photos: [{ id: 'a', alt: 'A pier' }],
+      memories: [{ about: 'memorial', name: 'Ann', memory: 'He taught me to fish.', date: null, place: null }],
+    });
+    expect(prismaMock.photo.findMany.mock.calls[0][0]).toMatchObject({
+      where: { published: true, deletedAt: null, collections: { none: { collection: { slug: FEATURED_SLUG } } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: 4,
+    });
+    expect(prismaMock.sharedItem.findMany.mock.calls[0][0]).toMatchObject({
+      where: { memory: { not: null }, approvedAt: { not: null }, deletedAt: null },
+      orderBy: [{ approvedAt: 'desc' }, { id: 'asc' }],
+      take: 2,
     });
   });
 });

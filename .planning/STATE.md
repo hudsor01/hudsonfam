@@ -7,9 +7,9 @@ last_updated: "2026-12-30T19:36:10.237Z"
 last_activity: 2026-12-30
 progress:
   total_phases: 5
-  completed_phases: 1
-  total_plans: 3
-  completed_plans: 3
+  completed_phases: 2
+  total_plans: 4
+  completed_plans: 4
   percent: 0
 ---
 
@@ -24,10 +24,10 @@ See: `.planning/PROJECT.md` (updated 2026-12-30)
 
 ## Current Position
 
-Phase: 53 (Sharing and Owner Approval), third of 51-55
-Plan: 53-01 built
-Status: Pull request open; the migration must run on the live database before the merge, on the owner's go. Phase 51 (#62) and Phase 52 (#63) are live; Phase 51 waits for the owner's review of the 19 photo descriptions (FIX-03)
-Last activity: 2026-12-30 — Phase 53 built
+Phase: 54 (Home Page), fourth of 51-55
+Plan: 54-01 built
+Status: Pull request open, no database change. Phases 51 (#62), 52 (#63) and 53 (#64) are live; Phase 51 waits for the owner's review of the 19 photo descriptions (FIX-03)
+Last activity: 2026-12-30 — Phase 54 built
 
 ## What's Done
 
@@ -37,7 +37,7 @@ Last activity: 2026-12-30 — Phase 53 built
 
 ## What's Next
 
-v8.0 Family Stories: roadmap approved by the owner 2026-12-30. Phases 51 and 52 are live, Phase 53 (Sharing and Owner Approval) is built; Phase 54 is next.
+v8.0 Family Stories: roadmap approved by the owner 2026-12-30. Phases 51 to 53 are live, Phase 54 (Home Page) is built; Phase 55 is next.
 
 ## Accumulated Context
 

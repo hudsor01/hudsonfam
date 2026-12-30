@@ -237,17 +237,53 @@ export async function getPublicMemorialPhotos(): Promise<PublicPhoto[]> {
   return withStories(rows.map((cp) => cp.photo));
 }
 
+/** Approved, and not taken down since. */
+const PUBLIC_MEMORY = { memory: { not: null }, approvedAt: { not: null }, deletedAt: null } as const;
+const NEWEST_MEMORY_FIRST = [{ approvedAt: "desc" }, { id: "asc" }] as const;
+const MEMORY_SELECT = { about: true, name: true, memory: true, date: true, place: true } as const;
+
+const toPublicMemory = (row: Omit<PublicMemory, "about" | "memory"> & { about: string; memory: string | null }): PublicMemory => ({
+  ...row,
+  about: row.about === "memorial" ? "memorial" : "family",
+  memory: row.memory ?? "",
+});
+
 /** Approved memories, newest first: about him, or about the family. */
 export async function getPublicMemories(about: SharedAbout): Promise<PublicMemory[]> {
   "use cache: remote";
   cacheTag(PUBLIC_PHOTOS_TAG);
   cacheLife("hours");
   const rows = await prisma.sharedItem.findMany({
-    where: { about, memory: { not: null }, approvedAt: { not: null }, deletedAt: null },
-    orderBy: [{ approvedAt: "desc" }, { id: "asc" }],
-    select: { name: true, memory: true, date: true, place: true },
+    where: { about, ...PUBLIC_MEMORY },
+    orderBy: [...NEWEST_MEMORY_FIRST],
+    select: MEMORY_SELECT,
   });
-  return rows.map((r) => ({ ...r, memory: r.memory ?? "" }));
+  return rows.map(toPublicMemory);
+}
+
+/**
+ * The home page's newest photos and memories. A shared photo counts from the day
+ * it was approved. Featured photos have their own place on that page.
+ */
+export async function getNewest(): Promise<{ photos: PublicPhoto[]; memories: PublicMemory[] }> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
+  const [photos, memories] = await Promise.all([
+    prisma.photo.findMany({
+      where: { ...PUBLIC_PHOTO, collections: { none: { collection: { slug: FEATURED_SLUG } } } },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: 4,
+      select: STORY_SELECT,
+    }),
+    prisma.sharedItem.findMany({
+      where: PUBLIC_MEMORY,
+      orderBy: [...NEWEST_MEMORY_FIRST],
+      take: 2,
+      select: MEMORY_SELECT,
+    }),
+  ]);
+  return { photos: await withStories(photos), memories: memories.map(toPublicMemory) };
 }
 
 /** Each person's photos for their family tree entry, oldest first; undated ones last. */

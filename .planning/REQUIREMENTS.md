@@ -56,8 +56,8 @@
 
 ### Home Page — HOME
 
-- [ ] **HOME-04**: A visitor sees the newest approved photos and memories on the home page, and nothing empty when there are none.
-- [ ] **HOME-05**: A visitor can go from the home page to the family tree and the In Memory page without opening the menu.
+- [x] **HOME-04**: A visitor sees the newest approved photos and memories on the home page, and nothing empty when there are none.
+- [x] **HOME-05**: A visitor can go from the home page to the family tree and the In Memory page without opening the menu.
 
 ### Audit Fixes — FIX
 
@@ -117,8 +117,8 @@ Only the owner can do these. Only the first one is needed to finish a phase (FIX
 | INVITE-02 | Phase 55 | Pending |
 | INVITE-03 | Phase 55 | Pending |
 | INVITE-04 | Phase 55 | Pending |
-| HOME-04 | Phase 54 | Pending |
-| HOME-05 | Phase 54 | Pending |
+| HOME-04 | Phase 54 | Complete |
+| HOME-05 | Phase 54 | Complete |
 | FIX-01 | Phase 51 | Complete |
 | FIX-02 | Phase 51 | Complete |
 | FIX-03 | Phase 51 | Built, owner review pending |
