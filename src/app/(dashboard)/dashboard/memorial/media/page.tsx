@@ -56,7 +56,7 @@ export default async function MemorialMediaPage() {
           <h2 className="text-xs font-sans font-semibold tracking-[3px] text-primary uppercase">
             Photos
           </h2>
-          <Badge variant="primary">{photoItems.length}</Badge>
+          <Badge variant="primary" className="text-foreground">{photoItems.length}</Badge>
         </div>
 
         {/* Current memorial photos — sortable/reorderable */}

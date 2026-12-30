@@ -100,7 +100,7 @@ export default async function FeaturedPhotosPage() {
           <h2 className="text-xs font-sans font-semibold tracking-[3px] text-primary uppercase">
             Live Preview
           </h2>
-          <Badge variant="primary">{featuredCount} / {FEATURED_MAX}</Badge>
+          <Badge variant="primary" className="text-foreground">{featuredCount} / {FEATURED_MAX}</Badge>
           {overBy > 0 ? (
             <span className="text-xs text-muted-foreground">
               Over the limit: the homepage shows the first {FEATURED_MAX}. Remove {overBy} to choose.
@@ -129,7 +129,7 @@ export default async function FeaturedPhotosPage() {
           <h2 className="text-xs font-sans font-semibold tracking-[3px] text-primary uppercase">
             Featured Order
           </h2>
-          <Badge variant="primary">{featuredCount}</Badge>
+          <Badge variant="primary" className="text-foreground">{featuredCount}</Badge>
         </div>
 
         <SortablePhotoGrid collectionId={featured.id} items={photoItems} />
