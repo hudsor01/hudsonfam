@@ -9,6 +9,17 @@ import { buildFamilyLayout, type FamilyLayout } from "@/lib/family-tree/family";
 
 type Tab = "chart" | "people" | "about";
 
+/** One generation above the entry the chart starts from: three with those below. */
+const OPENING_DEPTH = 1;
+
+/** The least depth, from `depth` up, that draws this person. */
+function depthShowing(tree: FamilyData, id: string, depth: number): number {
+  const { byId, topGen } = buildFamilyLayout(tree);
+  if (!byId.has(id)) return depth;
+  while (depth < topGen && !buildFamilyLayout(tree, depth).byId.has(id)) depth += 1;
+  return depth;
+}
+
 export default function FamilyTree({
   tree,
   initialPerson,
@@ -21,7 +32,9 @@ export default function FamilyTree({
   canEdit?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("chart");
-  const [maxGen, setMaxGen] = useState(99);
+  const [maxGen, setMaxGen] = useState(() =>
+    initialPerson ? depthShowing(tree, initialPerson, OPENING_DEPTH) : OPENING_DEPTH,
+  );
   const [selected, setSelected] = useState<string | null>(
     initialPerson && tree.people[initialPerson] ? initialPerson : null,
   );
@@ -41,9 +54,9 @@ export default function FamilyTree({
     };
   }, [whole]);
 
-  // Someone above the chosen depth is not drawn, so bring the full tree back.
+  // Someone beyond the chosen depth is not drawn, so go just deep enough.
   const select = (id: string) => {
-    if (!shown.byId.has(id)) setMaxGen(99);
+    if (!shown.byId.has(id)) setMaxGen(depthShowing(tree, id, maxGen));
     setSelected(id);
   };
 

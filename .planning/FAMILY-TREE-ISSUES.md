@@ -47,7 +47,7 @@ Nothing in the family tree was slow.
 
 ## Limits of the fixes
 
-- 12: the opening view shows every generation on screens about 900 px tall or more. On shorter screens and phones the newest rows are still below the edge, because shrinking further would make names unreadable.
+- 12: the chart now opens on 3 generations (owner decision 2026-12-29), which fit on a desktop screen. With Depth at its maximum, the newest rows are still below the edge on screens under about 900 px tall.
 - 13: the whole tree still can't be readable at once. Pointing at a card now shows the name and dates at normal size.
 - 2: fixed in the tree and the footers. Other pages still use the same pale colours (`text-dim`, `text-accent`), including "Sign In" in the public menu.
 
