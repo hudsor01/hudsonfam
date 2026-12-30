@@ -1,17 +1,18 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // As Next does it: useSearchParams follows history.pushState and Back.
 const address = vi.hoisted(() => new EventTarget());
 const savePerson = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/family-tree/actions", () => ({
   savePerson,
   deletePerson: vi.fn(),
   undoChange: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh }),
   useSearchParams: () => {
     const search = useSyncExternalStore(
       (changed) => {
@@ -191,6 +192,42 @@ describe("FamilyTree, for the owner", () => {
     fireEvent.click(card(/^Richard Wayne Hudson Sr/)!);
     fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
     await waitFor(() => expect(panel()).toHaveAccessibleName(/^Richard Wayne Hudson Sr/));
+  });
+
+  it("keeps the keyboard where it was after a warning or Recent changes is closed", async () => {
+    await open();
+    const nickname = screen.getByLabelText("Nickname");
+    nickname.focus();
+    fireEvent.change(nickname, { target: { value: "Ev" } });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(nickname).toHaveFocus());
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const button = screen.getByRole("button", { name: "Recent changes" });
+    button.focus();
+    fireEvent.click(button);
+    const list = await screen.findByRole("dialog", { name: "Recent changes" });
+    fireEvent.click(within(list).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it("keeps what was typed when they were changed elsewhere, until the latest is asked for", async () => {
+    savePerson.mockResolvedValue({ ok: false, message: "Changed somewhere else.", stale: true });
+    await open();
+    const nickname = screen.getByLabelText("Nickname");
+    fireEvent.change(nickname, { target: { value: "Ev" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    const latest = await screen.findByRole("button", { name: "Load the latest" });
+    expect(nickname).toHaveValue("Ev");
+    expect(refresh).not.toHaveBeenCalled();
+    fireEvent.click(latest);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("says who is chosen as a parent along with the label", async () => {
+    await open();
+    expect(screen.getByRole("button", { name: "Parent Christopher Luther" })).toBeInTheDocument();
   });
 
   it("adds a child under the person who is open, then opens the child", async () => {

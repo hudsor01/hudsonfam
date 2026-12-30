@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 
 /** Asks before `go` throws away what was typed. */
 export type LeaveGuard = (go: () => void) => void;
@@ -35,6 +36,7 @@ export function UnsavedChanges({
   /** Continues to wherever the reader was going. */
   const [leave, setLeave] = useState<{ go: () => void } | null>(null);
   const leaving = useRef(false);
+  const returnFocus = useReturnFocus();
 
   useEffect(() => {
     if (!active) return;
@@ -72,7 +74,7 @@ export function UnsavedChanges({
 
   return (
     <AlertDialog open={leave !== null} onOpenChange={(open) => !open && setLeave(null)}>
-      <AlertDialogContent>
+      <AlertDialogContent {...returnFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
           <AlertDialogDescription>What you typed will be lost.</AlertDialogDescription>

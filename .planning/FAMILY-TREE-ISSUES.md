@@ -1,5 +1,17 @@
 # Family tree: issues
 
+## Round 4: retest after editing moved into the tree, 2026-12-30
+
+44 to 48 are fixed on branch `fix/family-tree-editor-scroll`. The text describes how things were.
+
+- [x] **44. Scrolling to the end of the edit form scrolled the whole page into blank space.** Hidden labels and inputs in the form were placed against the page, not the form's own scrolling box, and stretched it by up to 1,600 px.
+- [x] **45. The keyboard position was lost** after closing Recent changes, or choosing "Keep editing" or "Go back" in a warning.
+- [x] **46. When someone was changed in another window,** the form said to refresh, which would lose what was typed. It now keeps it and offers "Load the latest".
+- [x] **47. The two parent boxes were announced only as "Parent",** without who is chosen.
+- [x] **48. A moderate advisory in `minimatch`** (GHSA-p9q2-3w37-w9wr), used only by the lint tool. Updated in the lockfile.
+
+Not explained: once, on a first run, the "Is this right?" question did not appear within 7 seconds. It appeared every time after, including from a clean start.
+
 ## Round 3: full retest, 2026-12-30
 
 Tested (Central time) after PR #56: the live site in the owner's Chrome and in Chromium and WebKit (phone, tablet, landscape, touch, keyboard, slow connection, axe accessibility check), and the editor on a local copy with test data. Nothing was saved to the live tree. 19 to 41 are fixed on branch `fix/family-tree-round-3`; 42 and 43 are for the owner. The text below describes how things were.

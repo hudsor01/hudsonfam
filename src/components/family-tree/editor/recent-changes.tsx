@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useRef, useTransition, type RefObject } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +10,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
 import { undoChange } from "@/lib/family-tree/actions";
 import type { RecentChange } from "@/lib/family-tree/store";
@@ -17,15 +18,23 @@ import type { RecentChange } from "@/lib/family-tree/store";
 export default function RecentChanges({
   changes,
   open,
+  buttonRef,
+  treeRef,
   onOpenChange,
   onSelect,
 }: {
   changes: RecentChange[];
   open: boolean;
+  /** The button that opens this. */
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  /** The whole tree, with the panel of whoever is picked here. */
+  treeRef: RefObject<HTMLElement | null>;
   onOpenChange: (open: boolean) => void;
   onSelect: (id: string) => void;
 }) {
   const [pending, startTransition] = useTransition();
+  const returnFocus = useReturnFocus(buttonRef);
+  const picked = useRef(false);
 
   function undo(id: string) {
     startTransition(async () => {
@@ -41,7 +50,16 @@ export default function RecentChanges({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="gap-0">
+      <SheetContent
+        className="gap-0"
+        {...returnFocus}
+        onCloseAutoFocus={(e) => {
+          if (!picked.current) return returnFocus.onCloseAutoFocus(e);
+          picked.current = false;
+          e.preventDefault();
+          treeRef.current?.querySelector("aside")?.focus({ preventScroll: true });
+        }}
+      >
         <SheetHeader className="border-b border-border">
           <SheetTitle>Recent changes</SheetTitle>
           <SheetDescription>
@@ -59,7 +77,10 @@ export default function RecentChanges({
                   {c.inTree ? (
                     <button
                       type="button"
-                      onClick={() => onSelect(c.id)}
+                      onClick={() => {
+                        picked.current = true;
+                        onSelect(c.id);
+                      }}
                       className="font-medium underline underline-offset-2 hover:text-primary"
                     >
                       {c.name}
