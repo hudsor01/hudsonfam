@@ -59,6 +59,7 @@ describe('sitemap', () => {
         SITE_URL,
         `${SITE_URL}/photos`,
         `${SITE_URL}/recipes`,
+        `${SITE_URL}/family-tree`,
         `${SITE_URL}/richard-hudson-sr`,
         `${SITE_URL}/recipes/apple-pie`,
         `${SITE_URL}/recipes/biscuits`,

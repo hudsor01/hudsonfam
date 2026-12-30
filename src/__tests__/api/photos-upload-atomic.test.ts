@@ -31,6 +31,11 @@ vi.mock('@/lib/images', () => ({
   deleteImageFiles: deleteImageFilesMock,
 }));
 
+// The attempt counter is covered in upload-limits.test.ts.
+vi.mock('@/lib/window-counter', () => ({
+  bumpWindowCounter: vi.fn(async () => 1),
+}));
+
 import '../mocks/prisma';
 import { prismaMock, passthroughTransaction } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';

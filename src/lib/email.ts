@@ -1,11 +1,12 @@
 import "server-only";
-import { createHash, createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { normalizeEmail } from "@/lib/invite";
 import { resolveAuthOrigins } from "@/lib/auth-origins";
 import { EMAIL_FROM, EMAIL_TEMPLATES, type EmailKind } from "@/lib/email-templates";
+import { bumpWindowCounter } from "@/lib/window-counter";
 
 /**
  * Resend transport (D-01/D-02): plain fetch, no SDK. Sends by hosted-template
@@ -104,10 +105,6 @@ export function recipientCapKey(email: string, source: string): string {
  * Atomic per-recipient cap (D-23), keyed on recipient AND requester (D-33), so
  * one source spamming an address cannot use up that member's own budget.
  * true = allowed.
- * `lastRequest` holds the window END for these rows: Better Auth's DB limiter
- * prunes rows with lastRequest < now - longest window (60 s), so storing the
- * window end keeps the row alive for the full hour. Better Auth only reads
- * `ip|path` keys, so the `email|` namespace never collides.
  */
 export async function consumeRecipientCap(
   email: string,
@@ -116,16 +113,8 @@ export async function consumeRecipientCap(
 ): Promise<boolean> {
   try {
     const key = recipientCapKey(email, source);
-    const id = randomUUID();
-    const expiry = BigInt(now + RECIPIENT_CAP_WINDOW_MS);
-    const nowBig = BigInt(now);
-    const rows = await prisma.$queryRaw<{ count: number }[]>`
-      INSERT INTO "rateLimit" ("id", "key", "count", "lastRequest") VALUES (${id}, ${key}, 1, ${expiry})
-      ON CONFLICT ("key") DO UPDATE SET
-        "count" = CASE WHEN "rateLimit"."lastRequest" <= ${nowBig} THEN 1 ELSE "rateLimit"."count" + 1 END,
-        "lastRequest" = CASE WHEN "rateLimit"."lastRequest" <= ${nowBig} THEN ${expiry} ELSE "rateLimit"."lastRequest" END
-      RETURNING "count"`;
-    return Number(rows[0]?.count ?? 1) <= RECIPIENT_CAP_MAX;
+    const count = await bumpWindowCounter(prisma, key, now + RECIPIENT_CAP_WINDOW_MS, now);
+    return count <= RECIPIENT_CAP_MAX;
   } catch {
     console.error("[email] recipient cap unavailable");
     return true;

@@ -51,7 +51,7 @@ Tested after PR #59 (Central time): the live site signed out and its records, re
 ### For the owner
 
 - [ ] **74. One entry born after 1925 has no death date and is not marked Living.** Turn it on, or add the date.
-- 42 (the Sasser dates) and 43 (the sitemap) are still open.
+- 42 (the Sasser dates) is still open.
 - 35 people have no dates and 9 have nothing under "What the records show". Everyone has at least one source.
 
 ### Worked
@@ -118,7 +118,7 @@ Tested (Central time) after PR #56: the live site in the owner's Chrome and in C
 ### For the owner
 
 - [ ] **42. One date to check.** Joseph Sasser's death is 16 December 1806, but James Gale Hale Sasser is recorded as his son, born 1810. Not a site fault; the records need a look.
-- [ ] **43. The family tree is not in the sitemap** given to search engines, although every other public section checked is. Decide whether to add it.
+- [x] **43. The family tree is not in the sitemap** given to search engines, although every other public section checked is. Added after the owner said yes.
 
 ### Worked
 

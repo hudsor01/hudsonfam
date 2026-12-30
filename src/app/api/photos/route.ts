@@ -27,7 +27,7 @@ import {
 } from "@/lib/upload-constants";
 import { sniffImageType } from "@/lib/image-sniff";
 import { parseTakenAt } from "@/lib/taken-at";
-import { checkUploadLimits } from "@/lib/upload-limits";
+import { checkUploadLimits, recordUnusableUpload } from "@/lib/upload-limits";
 import { errorCode, errorSummary } from "@/lib/error-summary";
 import { uploadTextFieldsSchema } from "@/lib/schemas";
 import { NOT_DELETED } from "@/lib/soft-delete";
@@ -200,7 +200,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
   }
 
-  // D-10: limits count Photo rows (uploadedById, createdAt); checked after auth/banned/collection checks and before the body is processed. Owner exempt from the daily cap only (D-08); burst applies to everyone (D-09). Small overshoot under concurrency is accepted.
+  // D-10: checked after the auth/banned/collection checks and before the file is
+  // read. Every attempt counts toward the burst limit, which applies to everyone
+  // (D-09); stored photos and unusable files count toward the daily cap, from
+  // which the owner is exempt (D-08).
   const limit = await checkUploadLimits(prisma, actor);
   if (limit) {
     return NextResponse.json(
@@ -223,6 +226,7 @@ export async function POST(request: NextRequest) {
 
   // UPL-02: the bytes decide, never the declared MIME type (rejects HEIC, SVG, renamed files)
   if (sniffImageType(new Uint8Array(buffer)) === null) {
+    await recordUnusableUpload(prisma, actor.id);
     return NextResponse.json({ error: UPLOAD_COPY.unreadable }, { status: 400 });
   }
 
@@ -235,9 +239,11 @@ export async function POST(request: NextRequest) {
     if (err instanceof Error && err.name === "ImageDecodeError") {
       const reason = (err as ImageDecodeError).reason;
       if (reason === "pixel_limit") {
+        await recordUnusableUpload(prisma, actor.id);
         return NextResponse.json({ error: UPLOAD_COPY.tooLarge }, { status: 413 });
       }
       if (reason === "decode") {
+        await recordUnusableUpload(prisma, actor.id);
         return NextResponse.json({ error: UPLOAD_COPY.unreadable }, { status: 400 });
       }
     }
