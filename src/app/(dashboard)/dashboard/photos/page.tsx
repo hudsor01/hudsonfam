@@ -267,7 +267,7 @@ export default async function PhotosPage({
                 key={photo.id}
                 className="group relative bg-card border border-border rounded-lg overflow-hidden"
               >
-                <div className="aspect-square overflow-hidden">
+                <div className="@container aspect-square overflow-hidden">
                   <Image
                     src={`/api/images/${photo.id}?size=thumbnail`}
                     alt={photo.altText || photo.title || "Photo"}

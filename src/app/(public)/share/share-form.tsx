@@ -291,7 +291,7 @@ export function ShareForm({ about }: { about: SharedAbout }) {
             <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {photos.map((photo) => (
                 <li key={photo.id}>
-                  <div className="relative aspect-square overflow-hidden rounded-lg border border-border bg-card">
+                  <div className="@container relative aspect-square overflow-hidden rounded-lg border border-border bg-card">
                     {photo.url ? (
                       <Image
                         src={photo.url}

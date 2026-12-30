@@ -401,7 +401,7 @@ export function UploadForm({ collections = [], waits = false }: UploadFormProps)
             return (
               <div
                 key={entry.id}
-                className={`aspect-square bg-card border border-border rounded-lg overflow-hidden relative${
+                className={`@container aspect-square bg-card border border-border rounded-lg overflow-hidden relative${
                   state.status === "failed" ? " ring-1 ring-destructive/50" : ""
                 }`}
               >
@@ -535,7 +535,7 @@ export function UploadForm({ collections = [], waits = false }: UploadFormProps)
                 return (
                   <div
                     key={entry.id}
-                    className="aspect-square bg-card border border-border rounded-lg overflow-hidden"
+                    className="@container aspect-square bg-card border border-border rounded-lg overflow-hidden"
                   >
                     <Image
                       src={photo.thumbnailUrl}

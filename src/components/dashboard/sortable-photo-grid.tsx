@@ -165,7 +165,7 @@ export function SortablePhotoGrid({
               </Button>
 
               {/* Photo thumbnail */}
-              <div className="aspect-square w-full overflow-hidden">
+              <div className="@container aspect-square w-full overflow-hidden">
                 <Image
                   src={`/api/images/${item.photoId}?size=thumbnail`}
                   alt={thumbAlt(item)}
@@ -205,7 +205,7 @@ export function SortablePhotoGrid({
           const item = items.find((i) => i.photoId === value);
           return (
             <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg">
-              <div className="aspect-square w-full overflow-hidden">
+              <div className="@container aspect-square w-full overflow-hidden">
                 <Image
                   src={`/api/images/${String(value)}?size=thumbnail`}
                   alt={thumbAlt(item)}

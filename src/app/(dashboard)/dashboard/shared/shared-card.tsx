@@ -76,7 +76,7 @@ export function SharedCard({ item, albums, people }: SharedCardProps) {
         <ul className="mt-3 flex flex-wrap gap-2">
           {item.photoIds.map((photoId, i) => (
             <li key={photoId}>
-              <a href={`/api/images/${photoId}?size=original`} target="_blank" rel="noopener">
+              <a href={`/api/images/${photoId}?size=original`} target="_blank" rel="noopener" className="@container block size-28">
                 <Image
                   src={`/api/images/${photoId}?size=thumbnail`}
                   alt={`Photo ${i + 1} from ${name}, opens full size`}

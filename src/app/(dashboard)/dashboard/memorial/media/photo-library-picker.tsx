@@ -68,7 +68,7 @@ export function PhotoLibraryPicker({
           key={photo.id}
           className="relative group bg-card border border-border rounded-lg overflow-hidden"
         >
-          <div className="aspect-square">
+          <div className="@container aspect-square">
             <Image
               src={`/api/images/${photo.id}?size=thumbnail`}
               // IN-B04: the photo's alt text first; `||` so an empty string

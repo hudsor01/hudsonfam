@@ -438,8 +438,10 @@
 }
 
 /* A photo cropped to fill its box. Faces are near the top of a tall photo, so more
-   of the top is kept than of the bottom. Wide photos are not affected. */
+   of the top is kept than of the bottom. The taller the photo, the closer the crop
+   moves to its middle: a phone screenshot has bars at the top. Wide photos are not
+   affected. The box around the photo must be an `@container` (cqw is its width). */
 @utility photo-crop {
   object-fit: cover;
-  object-position: 50% 15%;
+  object-position: 50% min(15%, 50% + 20cqw);
 }

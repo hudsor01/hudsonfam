@@ -106,7 +106,7 @@ export default async function DashboardPage() {
                   <a
                     key={photo.id}
                     href="/dashboard/photos"
-                    className="aspect-square rounded-md overflow-hidden bg-background block"
+                    className="@container aspect-square rounded-md overflow-hidden bg-background block"
                   >
                     <Image
                       src={`/api/images/${photo.id}?size=thumbnail`}

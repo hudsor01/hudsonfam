@@ -243,7 +243,7 @@ function TrashCard({ item, onRemoved, onRefresh }: TrashCardProps) {
         busy && "opacity-60",
       )}
     >
-      <div className="aspect-square overflow-hidden">
+      <div className="@container aspect-square overflow-hidden">
         <Image
           src={`/api/images/${item.id}?size=thumbnail`}
           alt={item.alt}
