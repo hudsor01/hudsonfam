@@ -19,7 +19,7 @@ export function PhotoGridPreview({ photos }: PhotoGridPreviewProps) {
         {photos.map((photo) => (
           <div
             key={photo.id}
-            className="aspect-square rounded-md overflow-hidden bg-background"
+            className="@container aspect-square rounded-md overflow-hidden bg-background"
           >
             <Image
               src={`/api/images/${photo.id}?size=thumbnail`}

@@ -341,7 +341,7 @@ export default async function RichardHudsonSrMemorialPage() {
             death or mourning or crying or pain, for the old order of things has
             passed away.&rdquo;
           </p>
-          <p className="mt-5 text-xs tracking-[2px] uppercase text-primary font-semibold">
+          <p className="mt-5 text-xs tracking-[2px] uppercase text-gold font-semibold">
             Revelation 21:4
           </p>
         </div>

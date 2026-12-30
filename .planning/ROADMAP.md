@@ -188,7 +188,7 @@
 - [x] **Phase 52: Photo Stories** - Photos show who, when and where, and link to the family tree. Database change
 - [x] **Phase 53: Sharing and Owner Approval** - Anyone can send a photo or memory without an account, and the owner approves it first. Database change
 - [x] **Phase 54: Home Page** - The newest photos and memories, with direct links to the family tree and the In Memory page
-- [ ] **Phase 55: Inviting Relatives** - An invited relative can add a first photo on a phone without help, and it waits for approval
+- [x] **Phase 55: Inviting Relatives** - An invited relative can add a first photo on a phone without help, and it waits for approval
 
 ### Phase Details
 
@@ -270,7 +270,7 @@
   3. A signed-in relative sees "Waiting for approval" on their own photos, and can add a caption, date, place and people to them before the owner approves them
   4. The owner finds photos from every other signed-in person in the same approval list, and none is public before it is approved
 
-**Plans**: 1/1 built (55-01); waiting for the owner to merge
+**Plans**: 1/1 live (55-01, #66, 2026-12-30)
 **Notes**: Until this phase is live, a signed-in relative's upload is public straight away, so the owner sends the invites after it.
 **UI hint**: yes
 
@@ -282,4 +282,4 @@
 | 52. Photo Stories | 1/1 | Live (#63) | 2026-12-30 |
 | 53. Sharing and Owner Approval | 1/1 | Live (#64) | 2026-12-30 |
 | 54. Home Page | 1/1 | Live (#65) | 2026-12-30 |
-| 55. Inviting Relatives | 1/1 | Built, waiting for the merge | - |
+| 55. Inviting Relatives | 1/1 | Live (#66) | 2026-12-30 |

@@ -55,7 +55,7 @@ export default async function PhotosPage() {
                 >
                   <div className="bg-card border border-border rounded-xl overflow-hidden hover:border-primary/40 transition-colors">
                     {/* Cover image */}
-                    <div className="aspect-[4/3] bg-background overflow-hidden">
+                    <div className="@container aspect-[4/3] bg-background overflow-hidden">
                       {coverPhotoId ? (
                         <Image
                           src={`/api/images/${coverPhotoId}?size=thumbnail`}

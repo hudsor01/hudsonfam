@@ -32,7 +32,7 @@ export default function PersonPhotos({
                 setIndex(i);
                 setOpen(true);
               }}
-              className="block aspect-square w-full overflow-hidden rounded-md border border-line outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="@container block aspect-square w-full overflow-hidden rounded-md border border-line outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="sr-only">{`Photo ${i + 1} of ${photos.length}:`}</span>
               <Image

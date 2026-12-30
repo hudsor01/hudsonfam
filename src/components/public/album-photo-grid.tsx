@@ -45,7 +45,7 @@ export default function AlbumPhotoGrid({ photos, from = 0, className }: AlbumPho
               setLightboxIndex(index);
               setLightboxOpen(true);
             }}
-            className="perspective-midrange max-sm:snap-center max-sm:shrink-0 max-sm:w-[80vw] group relative aspect-square overflow-hidden rounded-lg bg-background border border-border hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
+            className="@container perspective-midrange max-sm:snap-center max-sm:shrink-0 max-sm:w-[80vw] group relative aspect-square overflow-hidden rounded-lg bg-background border border-border hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring transition-colors cursor-pointer"
           >
             <span className="sr-only">{`Photo ${index + 1} of ${photos.length}:`}</span>
             <Image
