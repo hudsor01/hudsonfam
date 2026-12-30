@@ -19,7 +19,7 @@ const PHOTO_READ = /prisma\.(photo|collectionPhoto)\.|photos:\s*(\{|true)|photo:
 /** Any of the soft-delete filters from src/lib/soft-delete.ts, or the column itself. */
 const SOFT_DELETE_TOKEN = /NOT_DELETED|PUBLIC_PHOTO|TRASHED|deletedAt/;
 
-const PHASE_DIR = '.planning/phases/47-correctness-data-integrity';
+const PHASE_DIR = '.planning/milestones/v7.0-phases/47-correctness-data-integrity';
 
 /**
  * Files that match PHOTO_READ but are not trashed-photo read paths, path -> reason.

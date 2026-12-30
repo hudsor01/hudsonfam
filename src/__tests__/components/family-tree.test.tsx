@@ -66,6 +66,19 @@ describe("FamilyTree", () => {
     expect(screen.getByText("4 gens")).toBeInTheDocument();
   });
 
+  it("links to the In Memory page from his entry only", () => {
+    go("/family-tree?person=richard-sr");
+    const { unmount } = render(<FamilyTree tree={tree} />);
+    expect(screen.getByRole("link", { name: "Visit his In Memory page" })).toHaveAttribute(
+      "href",
+      "/richard-hudson-sr",
+    );
+    unmount();
+    go("/family-tree?person=evan-luther");
+    render(<FamilyTree tree={tree} />);
+    expect(screen.queryByRole("link", { name: "Visit his In Memory page" })).toBeNull();
+  });
+
   it("goes one generation back from a card whose parents aren't drawn", () => {
     const { container } = render(<FamilyTree tree={tree} />);
     fireEvent.click(container.querySelector('[data-parents-of="richard-sr"]')!);

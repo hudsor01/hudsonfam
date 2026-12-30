@@ -34,6 +34,7 @@ const mockRedirect = vi.fn((url: string) => {
   throw new RedirectError(url);
 });
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
   redirect: (url: string) => mockRedirect(url),
 }));
 
@@ -391,6 +392,15 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
     const where = { deletedAt: null, altReviewedAt: null, altText: { not: null } };
     expect(prismaMock.photo.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
     expect(prismaMock.photo.count).toHaveBeenCalledWith({ where });
+  });
+
+  it('offers the one-by-one review only among the photos that need it', async () => {
+    setupAlt('owner', [row('a', { altText: 'A dog' })]);
+    const { unmount } = render(await PhotosPage({ searchParams: Promise.resolve({ alt: 'review' }) }));
+    expect(screen.getByRole('button', { name: 'Review one by one' })).toBeInTheDocument();
+    unmount();
+    await renderPage();
+    expect(screen.queryByRole('button', { name: 'Review one by one' })).toBeNull();
   });
 
   it('scopes filtered views and counts to the member own uploads', async () => {

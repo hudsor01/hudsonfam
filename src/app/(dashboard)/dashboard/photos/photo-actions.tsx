@@ -106,7 +106,7 @@ export function PhotoActions({
           <button
             type="button"
             id={`photo-actions-${photoId}`}
-            className="p-1.5 rounded-md bg-background/80 text-text-dim hover:text-foreground hover:bg-background transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="p-1.5 rounded-md bg-background/80 text-muted-foreground hover:text-foreground hover:bg-background transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`Actions for ${photoName}`}
           >
             <MoreHorizontal className="size-4" />

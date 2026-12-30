@@ -124,7 +124,7 @@ export const memberColumns: ColumnDef<DataTableFeatures, MemberRow>[] = [
     accessorKey: "createdAt",
     header: "Joined",
     cell: ({ row }) => (
-      <span className="text-xs text-text-dim">
+      <span className="text-xs text-muted-foreground">
         {new Date(row.getValue("createdAt")).toLocaleDateString("en-US", {
           month: "short",
           day: "numeric",

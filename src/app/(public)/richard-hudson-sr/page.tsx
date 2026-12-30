@@ -1,16 +1,14 @@
-import Image from "next/image";
 import { cache } from "react";
 import { getPublicMemorialPhotos } from "@/lib/photo-queries";
 import { connection } from "next/server";
 import { Metadata } from "next";
 import Link from "next/link";
+import AlbumPhotoGrid from "@/components/public/album-photo-grid";
+import { MemorialPortrait } from "@/components/public/memorial-portrait";
+import { personHref, MEMORIAL_ID } from "@/lib/family-tree/tree";
+import type { PublicPhoto } from "@/lib/public-photo";
+import { sharePreview } from "@/lib/share-preview";
 import { SITE_URL } from "@/lib/site";
-
-// Social/SEO image URLs must be absolute. DB photos may be stored as a
-// relative /api/images/... path or as an absolute URL — normalize both.
-function toAbsoluteUrl(url: string): string {
-  return /^https?:\/\//i.test(url) ? url : `${SITE_URL}${url.startsWith("/") ? "" : "/"}${url}`;
-}
 
 // Serialize JSON-LD for inline <script> injection. JSON.stringify does NOT
 // escape "</script>" or the unicode line separators, so DB-sourced strings
@@ -24,27 +22,34 @@ function safeJsonLd(data: unknown): string {
     .replace(/\u2029/g, "\\u2029");
 }
 
+const HIS_NAME = "Richard Hudson Sr.";
+
 // cache() dedupes the query across generateMetadata() and the page render
-// within a single request. The first photo is the hero portrait.
-const getMemorialPhotos = cache(getPublicMemorialPhotos);
+// within a single request. The first photo is his portrait, so it is described
+// by his name; the others keep their own descriptions.
+const getMemorialPhotos = cache(async (): Promise<PublicPhoto[]> => {
+  const photos = await getPublicMemorialPhotos();
+  return photos.map(({ id, alt }, i) => ({ id, alt: i === 0 ? HIS_NAME : alt }));
+});
 
 export async function generateMetadata(): Promise<Metadata> {
   // Request-time metadata, like the page body: the memorial reader is now a
   // cached function (DATA-08), which prerendering would otherwise fill at
   // build time with a database read.
   await connection();
-  const photos = await getMemorialPhotos();
-  const firstPhoto = photos[0];
-  // D-19: photo captions are dashboard-only; the share-image alt is alt text.
-  const ogImage = firstPhoto
-    ? {
-        url: toAbsoluteUrl(`/api/images/${firstPhoto.id}?size=medium`),
-        alt: firstPhoto.alt ?? "In loving memory of Richard Hudson Sr.",
-      }
-    : undefined;
+  const [portrait] = await getMemorialPhotos();
+  const title = "Richard Hudson Sr. — In Loving Memory";
+  const { openGraph, twitter } = sharePreview({
+    title,
+    description:
+      "A tribute to Richard Wayne Hudson Sr. — devoted father, grandfather, and family man. Celebrating his life and legacy.",
+    path: "/richard-hudson-sr",
+    image: portrait ? { photoId: portrait.id, alt: portrait.alt ?? HIS_NAME } : "home",
+    type: "profile",
+  });
 
   return {
-    title: "Richard Hudson Sr. — In Loving Memory",
+    title,
     description:
       "Remembering Richard Wayne Hudson Sr. (1964–2025) — a devoted father, grandfather, and family man. A memorial tribute by the Hudson family in Dallas, Texas.",
     keywords: [
@@ -63,22 +68,8 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: {
       canonical: `${SITE_URL}/richard-hudson-sr`,
     },
-    openGraph: {
-      title: "Richard Hudson Sr. — In Loving Memory",
-      description:
-        "A tribute to Richard Wayne Hudson Sr. — devoted father, grandfather, and family man. Celebrating his life and legacy.",
-      type: "profile",
-      url: `${SITE_URL}/richard-hudson-sr`,
-      siteName: "The Hudson Family",
-      locale: "en_US",
-      ...(ogImage && { images: [{ ...ogImage }] }),
-    },
-    twitter: {
-      card: ogImage ? "summary_large_image" : "summary",
-      title: "Richard Hudson Sr. — In Loving Memory",
-      description: "A tribute to Richard Hudson Sr. — celebrating his life and legacy.",
-      ...(ogImage && { images: [{ ...ogImage }] }),
-    },
+    openGraph,
+    twitter,
     robots: {
       index: true,
       follow: true,
@@ -152,7 +143,6 @@ function MemorialJsonLd() {
 export default async function RichardHudsonSrMemorialPage() {
   await connection();
   const photos = await getMemorialPhotos();
-  const heroPhoto = photos[0] ?? null;
 
   return (
     <article itemScope itemType="https://schema.org/WebPage">
@@ -161,19 +151,19 @@ export default async function RichardHudsonSrMemorialPage() {
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="max-w-5xl mx-auto px-6 sm:px-10 pt-4">
         <ol
-          className="flex items-center gap-2 text-xs text-text-dim"
+          className="flex items-center gap-2 text-xs text-muted-foreground"
           itemScope
           itemType="https://schema.org/BreadcrumbList"
         >
           <li itemProp="itemListElement" itemScope itemType="https://schema.org/ListItem">
-            <Link href="/" itemProp="item" className="hover:text-muted-foreground transition-colors">
+            <Link href="/" itemProp="item" className="hover:text-foreground transition-colors">
               <span itemProp="name">Home</span>
             </Link>
             <meta itemProp="position" content="1" />
           </li>
           <li className="text-border">/</li>
           <li itemProp="itemListElement" itemScope itemType="https://schema.org/ListItem">
-            <span itemProp="name" className="text-accent/70">Richard Hudson Sr.</span>
+            <span itemProp="name" className="text-gold">Richard Hudson Sr.</span>
             <meta itemProp="position" content="2" />
           </li>
         </ol>
@@ -183,23 +173,15 @@ export default async function RichardHudsonSrMemorialPage() {
           a 3:4 portrait, so it's shown in full (no crop) rather than cropped
           into a banner. */}
       <header className="motion-safe:animate-fade-in-up max-w-5xl mx-auto px-6 sm:px-10 pt-8 sm:pt-12 pb-2">
-        {heroPhoto ? (
+        {photos.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-[300px_1fr] lg:grid-cols-[380px_1fr] gap-8 sm:gap-10 lg:gap-14 items-center">
             {/* Portrait — full photo, no crop */}
             <div className="relative w-full max-w-[320px] sm:max-w-none mx-auto aspect-[3/4] rounded-2xl overflow-hidden shadow-portrait ring-1 ring-border/60">
-              <Image
-                src={`/api/images/${heroPhoto.id}?size=medium`}
-                alt="Richard Hudson Sr."
-                fill
-                preload
-                unoptimized
-                sizes="(min-width: 1024px) 380px, (min-width: 640px) 300px, 320px"
-                className="object-cover"
-              />
+              <MemorialPortrait photos={photos} />
             </div>
             {/* Name */}
             <div className="text-center sm:text-left">
-              <p className="text-xs tracking-[5px] uppercase text-accent font-sans mb-4">
+              <p className="text-xs tracking-[5px] uppercase text-gold font-sans mb-4">
                 In Loving Memory
               </p>
               <h1
@@ -217,9 +199,9 @@ export default async function RichardHudsonSrMemorialPage() {
           <div className="relative overflow-hidden">
             <div className="relative max-w-3xl mx-auto text-center px-5 py-16 sm:py-24">
               <div className="size-20 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-8">
-                <span className="text-3xl font-serif text-accent">R</span>
+                <span className="text-3xl font-serif text-gold">R</span>
               </div>
-              <p className="text-xs tracking-[5px] text-accent/80 uppercase mb-4 font-sans">
+              <p className="text-xs tracking-[5px] text-gold uppercase mb-4 font-sans">
                 In Loving Memory
               </p>
               <h1
@@ -228,7 +210,7 @@ export default async function RichardHudsonSrMemorialPage() {
               >
                 Richard Hudson Sr.
               </h1>
-              <p className="text-sm text-text-dim tracking-wide">
+              <p className="text-sm text-muted-foreground tracking-wide">
                 May 16, 1964 &ndash; December 28, 2025
               </p>
             </div>
@@ -311,10 +293,29 @@ export default async function RichardHudsonSrMemorialPage() {
                   </li>
                 ))}
               </ul>
+              <Link
+                href={personHref(MEMORIAL_ID)}
+                className="mt-6 inline-flex min-h-11 items-center text-sm text-primary hover:text-primary/80 transition-colors"
+              >
+                See him in the family tree &rarr;
+              </Link>
             </div>
           </aside>
         </div>
       </section>
+
+      {/* The portrait is already at the top; the viewer still includes it. */}
+      {photos.length > 1 && (
+        <section aria-labelledby="memorial-photos" className="max-w-5xl mx-auto px-6 sm:px-10 pb-14 sm:pb-20">
+          <h2
+            id="memorial-photos"
+            className="text-xs font-sans font-semibold tracking-[4px] text-primary uppercase"
+          >
+            Photos
+          </h2>
+          <AlbumPhotoGrid photos={photos} from={1} />
+        </section>
+      )}
 
       {/* Scripture — full-width band */}
       <section className="bg-accent/10 border-t border-border">

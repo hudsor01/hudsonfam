@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 import { getRecipeBySlug, getAllRecipes, getChapterNeighbors, anchor } from "@/lib/recipes";
+import { sharePreview } from "@/lib/share-preview";
 import { mdxComponents } from "@/components/public/mdx-components";
 import { RecipeChecklist } from "@/components/public/recipe-checklist";
 import { RecipePrintButton } from "@/components/public/recipe-print-button";
@@ -40,16 +41,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return {
     title: frontmatter.title,
     description,
-    openGraph: {
+    ...sharePreview({
       title: frontmatter.title,
       description,
+      path: `/recipes/${slug}`,
+      image: "recipes",
       type: "article",
-    },
-    twitter: {
-      card: "summary",
-      title: frontmatter.title,
-      description,
-    },
+    }),
   };
 }
 
@@ -148,7 +146,7 @@ export default async function RecipePage({ params }: PageProps) {
           <dl className="flex flex-wrap gap-x-8 gap-y-2 mt-4 pt-4 border-t border-border text-sm">
             {prepTime && (
               <div>
-                <dt className="text-text-dim text-xs uppercase tracking-wide">
+                <dt className="text-muted-foreground text-xs uppercase tracking-wide">
                   Prep
                 </dt>
                 <dd className="text-foreground">{prepTime}</dd>
@@ -156,7 +154,7 @@ export default async function RecipePage({ params }: PageProps) {
             )}
             {cookTime && (
               <div>
-                <dt className="text-text-dim text-xs uppercase tracking-wide">
+                <dt className="text-muted-foreground text-xs uppercase tracking-wide">
                   Cook
                 </dt>
                 <dd className="text-foreground">{cookTime}</dd>
@@ -164,7 +162,7 @@ export default async function RecipePage({ params }: PageProps) {
             )}
             {servings && (
               <div>
-                <dt className="text-text-dim text-xs uppercase tracking-wide">
+                <dt className="text-muted-foreground text-xs uppercase tracking-wide">
                   Servings
                 </dt>
                 <dd className="text-foreground">{servings}</dd>
@@ -234,7 +232,7 @@ export default async function RecipePage({ params }: PageProps) {
           >
             &larr; Back to Grandma Hudson&rsquo;s Recipes
           </Link>
-          <p className="text-xs text-text-dim">
+          <p className="text-xs text-muted-foreground">
             {contributor ? `Preserved from ${contributor}` : "Grandma Hudson's Recipes"}
           </p>
         </div>

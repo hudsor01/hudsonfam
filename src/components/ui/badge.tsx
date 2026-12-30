@@ -10,7 +10,7 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 const variantStyles: Record<BadgeVariant, string> = {
   default: "bg-card text-muted-foreground border border-border",
   primary: "bg-primary/15 text-primary border border-primary/25",
-  accent: "bg-accent/15 text-accent border border-accent/25",
+  accent: "bg-accent/15 text-gold border border-accent/25",
   outline: "bg-transparent text-muted-foreground border border-border",
   destructive: "bg-destructive/10 text-destructive border border-destructive/25",
 };

@@ -125,6 +125,7 @@
 
   /* Custom tokens (no shadcn equivalent) */
   --color-text-dim: var(--text-dim);
+  --color-gold: var(--gold);
   --color-success: var(--success);
   --color-warning: var(--warning);
 
@@ -164,7 +165,8 @@
   --ring: #ad5833;
 
   /* Custom tokens */
-  --text-dim: #9a8c7c; /* light taupe */
+  --text-dim: #9a8c7c; /* light taupe: lines and glyphs only, 2.99:1 as text */
+  --gold: #8a5f16; /* --accent as readable text: 5.15:1 on linen, 4.65:1 on its 15% tint */
   --success: #5e7a52; /* muted olive */
   --warning: #c98a2e; /* warm amber */
 

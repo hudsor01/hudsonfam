@@ -73,7 +73,7 @@ export default async function MemorialMediaPage() {
         {/* Add from library */}
         {memorial && (
           <div className="mt-6 bg-card border border-border rounded-xl p-5">
-            <h3 className="text-xs font-sans font-semibold tracking-[3px] text-accent uppercase mb-4">
+            <h3 className="text-xs font-sans font-semibold tracking-[3px] text-gold uppercase mb-4">
               Add from Library
             </h3>
             <PhotoLibraryPicker collectionId={memorial.id} photos={libraryPhotos} />

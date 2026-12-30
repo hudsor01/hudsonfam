@@ -138,7 +138,7 @@ export default async function FeaturedPhotosPage() {
       {/* ── Add from library ── */}
       <div className="mt-6 bg-card border border-border rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xs font-sans font-semibold tracking-[3px] text-accent uppercase">
+          <h3 className="text-xs font-sans font-semibold tracking-[3px] text-gold uppercase">
             Add from Library
           </h3>
           {isFull && (

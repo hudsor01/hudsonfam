@@ -102,7 +102,7 @@ export function MenuView() {
               <section key={category}>
                 <h2 className="text-xl font-serif text-foreground font-normal mb-3 pb-2 border-b border-border">
                   {category}
-                  <span className="ml-2 text-sm text-text-dim font-sans">
+                  <span className="ml-2 text-sm text-muted-foreground font-sans">
                     {categoryItems.length}
                   </span>
                 </h2>
@@ -215,7 +215,7 @@ export function MenuView() {
           >
             &larr; Back to recipes
           </Link>
-          <p className="text-xs text-text-dim">
+          <p className="text-xs text-muted-foreground">
             Menu saved locally — no account required
           </p>
         </div>

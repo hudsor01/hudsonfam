@@ -9,9 +9,11 @@ import type { PublicPhoto } from "@/lib/public-photo";
 
 interface AlbumPhotoGridProps {
   photos: PublicPhoto[];
+  /** Skip thumbnails already shown elsewhere; the viewer still has every photo. */
+  from?: number;
 }
 
-export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
+export default function AlbumPhotoGrid({ photos, from = 0 }: AlbumPhotoGridProps) {
   // WR-B04: open and index are separate, so closing keeps the current photo
   // in the dialog for its exit animation instead of flashing photo 1.
   const [lightboxIndex, setLightboxIndex] = useState(0);
@@ -23,7 +25,9 @@ export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
   return (
     <>
       <div className="max-sm:flex max-sm:overflow-x-auto max-sm:snap-x max-sm:snap-mandatory max-sm:gap-3 max-sm:-mx-5 max-sm:px-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 mt-8">
-        {photos.map((photo, index) => (
+        {photos.slice(from).map((photo, i) => {
+          const index = from + i;
+          return (
           // WR-B06: no aria-label, which would replace the image alt. The
           // name comes from the content: the position, then the alt.
           <button
@@ -47,7 +51,8 @@ export default function AlbumPhotoGrid({ photos }: AlbumPhotoGridProps) {
               unoptimized
             />
           </button>
-        ))}
+          );
+        })}
       </div>
 
       <Lightbox

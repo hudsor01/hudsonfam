@@ -35,9 +35,13 @@ import { cn } from "@/lib/utils";
 import { AltTextReview } from "./alt-text-review";
 import { PhotoActions } from "./photo-actions";
 import { QueueMissingButton } from "./queue-missing-button";
+import { ReviewAllButton } from "./review-all-button";
 
 const BASE_PATH = "/dashboard/photos";
 const TRASH_PATH = "/dashboard/photos/trash";
+
+/** Most photos handed to one review sitting; the rest come in the next. */
+const REVIEW_SITTING_MAX = 100;
 
 const PILL_BASE =
   "text-sm text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-3 py-1.5 transition-colors";
@@ -113,6 +117,25 @@ export default async function PhotosPage({
     take: DASHBOARD_PAGE_SIZE,
   });
 
+  const toReview =
+    filter === "review" && totalPhotos > 0
+      ? await prisma.photo.findMany({
+          where: listWhere,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: REVIEW_SITTING_MAX,
+          select: {
+            id: true,
+            altText: true,
+            caption: true,
+            captionSuggestion: true,
+            altReviewedAt: true,
+            altRequestedAt: true,
+            altAttemptedAt: true,
+            altGeneratedAt: true,
+          },
+        })
+      : [];
+
   const subtitle =
     totalPages > 1
       ? `${plural(totalPhotos, "photo")} · Page ${page} of ${totalPages}`
@@ -133,7 +156,7 @@ export default async function PhotosPage({
         action={{ text: "+ Upload", href: "/dashboard/photos/upload" }}
       />
 
-      <div className="flex gap-3 mt-4 mb-6">
+      <div className="flex flex-wrap gap-3 mt-4 mb-6">
         <Link
           href="/dashboard/photos/albums"
           className="text-sm text-muted-foreground hover:text-foreground bg-card border border-border rounded-lg px-4 py-2 transition-colors"
@@ -189,6 +212,14 @@ export default async function PhotosPage({
           </Link>
         ))}
       </nav>
+
+      {toReview.length > 0 && (
+        <div className="-mt-2 mb-6">
+          <ReviewAllButton
+            items={toReview.map((p) => ({ photoId: p.id, review: toAltReviewPhoto(p) }))}
+          />
+        </div>
+      )}
 
       {photos.length === 0 && filter !== "all" ? (
         <Card padding="lg" className="text-center">

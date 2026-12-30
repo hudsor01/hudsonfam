@@ -52,6 +52,7 @@ export function AltTextReview({ photoId, photoName, review }: AltTextReviewProps
   const [open, setOpen] = useState(false);
   const [queued, setQueued] = useState(false);
   const [saved, setSaved] = useState(false);
+  const router = useRouter();
   const badgeRef = useRef<HTMLButtonElement>(null);
 
   const reviewed = review.state === "reviewed";
@@ -123,7 +124,12 @@ export function AltTextReview({ photoId, photoName, review }: AltTextReviewProps
             queued={queued}
             onQueued={() => setQueued(true)}
             onClose={() => setOpen(false)}
-            onSaved={() => setSaved(true)}
+            onSaved={() => {
+              setSaved(true);
+              setOpen(false);
+              toast.success(ALT_COPY.savedToast);
+              router.refresh();
+            }}
           />
         </DialogContent>
       </Dialog>
@@ -138,10 +144,19 @@ interface ReviewFormProps {
   onQueued: () => void;
   onClose: () => void;
   onSaved: () => void;
+  /** Set while going through several photos: where this one is, and how to pass it by. */
+  inTurn?: { progress: string; onSkip: () => void };
 }
 
-function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: ReviewFormProps) {
-  const router = useRouter();
+export function ReviewForm({
+  photoId,
+  review,
+  queued,
+  onQueued,
+  onClose,
+  onSaved,
+  inTurn,
+}: ReviewFormProps) {
   const altRef = useRef<HTMLTextAreaElement>(null);
   const captionRef = useRef<HTMLTextAreaElement>(null);
   const [edited, setEdited] = useState(false);
@@ -176,13 +191,10 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
         });
         if (!result.ok) {
           toast.error(actionErrorMessage(result.error, ACTION_FALLBACK_MESSAGE));
-          if (result.error === "NOT_FOUND") onClose();
+          if (result.error === "NOT_FOUND") (inTurn?.onSkip ?? onClose)();
           return;
         }
         onSaved();
-        onClose();
-        toast.success(ALT_COPY.savedToast);
-        router.refresh();
       } catch {
         toast.error(ACTION_FALLBACK_MESSAGE);
       }
@@ -251,6 +263,7 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
   return (
     <form onSubmit={handleSubmit} className="grid gap-4" noValidate>
       <DialogHeader>
+        {inTurn && <p className="text-xs text-muted-foreground">{inTurn.progress}</p>}
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{ALT_COPY.description}</DialogDescription>
       </DialogHeader>
@@ -393,9 +406,15 @@ function ReviewForm({ photoId, review, queued, onQueued, onClose, onSaved }: Rev
                   </Button>
                 </>
               )}
-              <Button type="button" variant="ghost" size="sm" onClick={onClose}>
-                {ALT_COPY.cancel}
-              </Button>
+              {inTurn ? (
+                <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={inTurn.onSkip}>
+                  {ALT_COPY.skip}
+                </Button>
+              ) : (
+                <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+                  {ALT_COPY.cancel}
+                </Button>
+              )}
               <Button type="submit" size="sm" disabled={pending}>
                 {isSubmitting
                   ? ALT_COPY.saving

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Check, Link2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Person } from "@/lib/family-tree/people";
-import { lifespan, partnersOf, yearOf, type FamilyData } from "@/lib/family-tree/tree";
+import { lifespan, MEMORIAL_ID, MEMORIAL_PATH, partnersOf, yearOf, type FamilyData } from "@/lib/family-tree/tree";
 
 /** yearOf returns the printed year as text; sorting needs a number. */
 const birthYear = (s?: string) => Number(yearOf(s) ?? Number.POSITIVE_INFINITY);
@@ -101,6 +102,15 @@ export default function DetailPanel({
           <Fact label="Buried" value={p.burial} />
           <Fact label="Occupation" value={p.occupation} />
         </dl>
+
+        {id === MEMORIAL_ID && (
+          <Link
+            href={MEMORIAL_PATH}
+            className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-2 hover:underline"
+          >
+            Visit his In Memory page
+          </Link>
+        )}
 
         {p.evidence && (
           <section>

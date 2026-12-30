@@ -1,33 +1,33 @@
 ---
 gsd_state_version: 1.0
-milestone: v7.0
-milestone_name: Security & Dependency Hardening
-status: Awaiting next milestone
-last_updated: "2026-12-29T19:46:30.227Z"
-last_activity: 2026-12-29 — Milestone v7.0 completed and archived
+milestone: v8.0
+milestone_name: Family Stories
+status: executing
+last_updated: "2026-12-30T19:36:10.237Z"
+last_activity: 2026-12-30
 progress:
-  total_phases: 10
-  completed_phases: 10
-  total_plans: 133
-  completed_plans: 133
-  percent: 100
+  total_phases: 5
+  completed_phases: 0
+  total_plans: 1
+  completed_plans: 1
+  percent: 0
 ---
 
 # State
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-12-29)
+See: `.planning/PROJECT.md` (updated 2026-12-30)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** Planning the next milestone
+**Current focus:** v8.0 Family Stories
 
 ## Current Position
 
-Phase: Milestone v7.0 complete
-Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-29 — Milestone v7.0 completed and archived
+Phase: 51 (In Memory Gallery and Audit Fixes), first of 51-55
+Plan: 51-01 built
+Status: Pull request open; waiting for the owner to merge, then to review the 19 photo descriptions (FIX-03)
+Last activity: 2026-12-30 — Phase 51 built
 
 ## What's Done
 
@@ -37,7 +37,7 @@ Last activity: 2026-12-29 — Milestone v7.0 completed and archived
 
 ## What's Next
 
-The dependency batch (PR #48), the search fixes (PR #49) recipe search by ingredient (PR #50) the security and monitoring batch (PR #51) the public family tree page (`/family-tree`) and its owner-only editor (`/dashboard/family-tree`) are done. Next: pick the next milestone with `/gsd-new-milestone`.
+v8.0 Family Stories: roadmap approved by the owner 2026-12-30. Phase 51 is built; Phase 52 (Photo Stories) is next.
 
 ## Accumulated Context
 
@@ -51,7 +51,7 @@ The dependency batch (PR #48), the search fixes (PR #49) recipe search by ingred
 |----------|------|--------|
 | future | FUTURE-01: Restore homelab Postgres → migrate data into Neon | when cluster returns |
 | future | FUTURE-02: Re-enable live homelab monitoring (un-park CLOUD-04 dashboard) | when cluster returns |
-| future | FUTURE-03: Remaining recipe back-matter (Menu Making, Menus section ~100, Table Service) | post-v5.0 |
+| future | FUTURE-03: Remaining recipe back-matter (Menu Making, Menus section, Table Service) | CLOSED 2026-12-30: not wanted (owner) |
 | future | FUTURE-04: Recipe full-text search (ingredients/steps) | RESOLVED 2026-12-29: `src/lib/recipe-search.ts`, text served from `/api/recipes/search-text` |
 | ops | Owner: clean up Vercel `R2_ENDPOINT` env var (drop `/hudsonfam-photos` suffix) | optional — code guard already active |
 | ops | Owner: set Vercel project Node.js Version 24.x -> 26.x (engines.node 26.x already overrides it; builds warn) | optional (46-06) |
@@ -180,4 +180,4 @@ The dependency batch (PR #48), the search fixes (PR #49) recipe search by ingred
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- Plan the first phase with /gsd-plan-phase 51

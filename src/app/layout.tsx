@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@/styles/globals.css";
 import { Providers } from "@/components/providers";
+import { sharePreview } from "@/lib/share-preview";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -10,19 +11,13 @@ export const metadata: Metadata = {
   },
   description: "Photos and memories from our corner of the world",
   metadataBase: new URL(SITE_URL),
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    url: SITE_URL,
-    siteName: "The Hudson Family",
+  // Every page without its own preview (sign-in pages) shows the home page's.
+  ...sharePreview({
     title: "The Hudson Family",
     description: "Photos and memories from our corner of the world",
-  },
-  twitter: {
-    card: "summary",
-    title: "The Hudson Family",
-    description: "Photos and memories from our corner of the world",
-  },
+    path: "",
+    image: "home",
+  }),
 };
 
 export default function RootLayout({

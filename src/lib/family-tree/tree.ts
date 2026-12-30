@@ -9,6 +9,13 @@ export interface FamilyData {
 /** Where the ancestor walk starts. The chart cannot be drawn without this person. */
 export const ROOT_ID = "richard-jr";
 
+/** The person the In Memory page (/richard-hudson-sr) is about. */
+export const MEMORIAL_ID = "richard-sr";
+export const MEMORIAL_PATH = "/richard-hudson-sr";
+
+/** Link that opens the tree with someone's details showing. */
+export const personHref = (id: string) => `/family-tree?person=${encodeURIComponent(id)}`;
+
 export const NODE_W = 212;
 export const NODE_H = 68;
 
