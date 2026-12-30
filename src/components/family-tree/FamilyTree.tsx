@@ -9,10 +9,19 @@ import { buildFamilyLayout, type FamilyLayout } from "@/lib/family-tree/family";
 
 type Tab = "chart" | "people" | "about";
 
-export default function FamilyTree({ tree }: { tree: FamilyData }) {
+export default function FamilyTree({
+  tree,
+  initialPerson,
+}: {
+  tree: FamilyData;
+  /** Opens on this person, for links from the editor. */
+  initialPerson?: string;
+}) {
   const [tab, setTab] = useState<Tab>("chart");
   const [maxGen, setMaxGen] = useState(99);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(
+    initialPerson && tree.people[initialPerson] ? initialPerson : null,
+  );
 
   const whole = useMemo(() => buildFamilyLayout(tree), [tree]);
   const shown = useMemo(

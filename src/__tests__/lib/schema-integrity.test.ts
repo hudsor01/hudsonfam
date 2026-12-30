@@ -260,11 +260,10 @@ describe('QUAL-09 / D-17 Photo alt-text columns (49-02)', () => {
     }
   });
 
-  it('the migration is the last directory and sorts right after the Phase 47 seed migration', () => {
+  it('the migration sorts right after the Phase 47 seed migration', () => {
     const names = readdirSync(migrationsDir)
       .filter((n) => n !== 'migration_lock.toml')
       .sort();
-    expect(names[names.length - 1]).toBe(M5);
     expect(names[names.indexOf(M5) - 1]).toBe(M4);
   });
 

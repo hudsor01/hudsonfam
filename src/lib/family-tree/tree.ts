@@ -6,6 +6,9 @@ export interface FamilyData {
   rootId: string;
 }
 
+/** Where the ancestor walk starts. The chart cannot be drawn without this person. */
+export const ROOT_ID = "richard-jr";
+
 export const NODE_W = 212;
 export const NODE_H = 68;
 

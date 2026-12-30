@@ -1,0 +1,160 @@
+"use server";
+
+import { revalidatePath, updateTag } from "next/cache";
+import { z } from "zod";
+import type { Prisma } from "../../../generated/prisma/client";
+import { FAMILY_TREE_TAG } from "@/lib/cache-tags";
+import prisma from "@/lib/prisma";
+import { isTransactionConflict } from "@/lib/prisma-errors";
+import { idSchema } from "@/lib/schemas";
+import { pickSlug, slugify } from "@/lib/slug";
+import { requireFamilyTreeEditor } from "./access";
+import {
+  assignParents,
+  changesBetween,
+  personFromForm,
+  samePerson,
+  treeProblem,
+  type People,
+  type PersonChange,
+} from "./edit";
+import { personFormSchema } from "./person-schema";
+import { loadPeople, toRow } from "./store";
+
+// These return a sentence rather than a code: most of them have to name people.
+export type FamilyEditResult = { ok: true } | { ok: false; message: string };
+
+const fail = (message: string): FamilyEditResult => ({ ok: false, message });
+const INVALID = "That didn't look right. Check the form and try again.";
+const GONE = "That person is no longer in the tree. Refresh the page.";
+const STALE = "This changed since you opened it. Refresh the page and try again.";
+
+interface Edit {
+  people: People;
+  summary: string;
+}
+
+/**
+ * Every edit goes through here: read the whole tree, change it, refuse it if
+ * the result can't be drawn, then write the people who differ and a record of
+ * how they were. Serializable, so the tree that was checked is the one saved.
+ */
+async function commit(
+  edit: (
+    people: People,
+    versions: Record<string, string>,
+    tx: Prisma.TransactionClient,
+  ) => Edit | string | Promise<Edit | string>,
+): Promise<FamilyEditResult> {
+  try {
+    const problem = await prisma.$transaction(
+      async (tx) => {
+        const { people, versions } = await loadPeople(tx);
+        const next = await edit(people, versions, tx);
+        if (typeof next === "string") return next;
+
+        const changes = changesBetween(people, next.people);
+        if (!changes.length) return null;
+        const refused = treeProblem(next.people, changes);
+        if (refused) return refused;
+
+        // New people go in without parents first, and deletions go last, so no
+        // row ever points at one that isn't there.
+        for (const { id, before, after } of changes) {
+          if (!before && after) {
+            await tx.familyPerson.create({
+              data: { ...toRow(after), id, fatherId: null, motherId: null },
+            });
+          }
+        }
+        for (const { id, after } of changes) {
+          if (after) await tx.familyPerson.update({ where: { id }, data: toRow(after) });
+        }
+        for (const { id, after } of changes) {
+          if (!after) await tx.familyPerson.delete({ where: { id } });
+        }
+        await tx.familyChange.create({
+          data: { summary: next.summary, people: changes as unknown as Prisma.InputJsonValue },
+        });
+        return null;
+      },
+      { isolationLevel: "Serializable" },
+    );
+    if (problem) return fail(problem);
+  } catch (err) {
+    if (isTransactionConflict(err)) return fail(STALE);
+    throw err;
+  }
+
+  updateTag(FAMILY_TREE_TAG);
+  revalidatePath("/family-tree");
+  revalidatePath("/dashboard/family-tree", "layout");
+  return { ok: true };
+}
+
+const saveSchema = z.object({
+  /** null adds someone new. */
+  id: idSchema.nullable(),
+  /** The copy the form was opened with. */
+  version: z.string().max(40).nullable(),
+  /** Adding someone as this person's parent. */
+  parentOf: idSchema.nullable(),
+  values: personFormSchema,
+});
+
+export async function savePerson(input: z.input<typeof saveSchema>): Promise<FamilyEditResult> {
+  await requireFamilyTreeEditor();
+  const parsed = saveSchema.safeParse(input);
+  if (!parsed.success) return fail(INVALID);
+  const { version, parentOf, values } = parsed.data;
+
+  return commit((people, versions) => {
+    if (parsed.data.id) {
+      const { id } = parsed.data;
+      if (!people[id]) return GONE;
+      if (versions[id] !== version) return STALE;
+      const person = personFromForm(id, values, people);
+      return { people: { ...people, [id]: person }, summary: `Edited ${person.name}` };
+    }
+
+    const id = pickSlug(slugify(values.name), new Set(Object.keys(people)));
+    const next = { ...people, [id]: personFromForm(id, values, people) };
+    if (parentOf) {
+      const child = people[parentOf];
+      if (!child) return GONE;
+      if (child.father && child.mother) return `${child.name} already has two parents.`;
+      const parents = assignParents(next, [child.father ?? child.mother ?? "", id]);
+      next[parentOf] = { ...child, father: undefined, mother: undefined, ...parents };
+    }
+    return { people: next, summary: `Added ${values.name}` };
+  });
+}
+
+export async function deletePerson(id: string): Promise<FamilyEditResult> {
+  await requireFamilyTreeEditor();
+  if (!idSchema.safeParse(id).success) return fail(INVALID);
+
+  return commit((people) => {
+    if (!people[id]) return GONE;
+    const { [id]: gone, ...rest } = people;
+    return { people: rest, summary: `Deleted ${gone.name}` };
+  });
+}
+
+/** Puts everyone in one edit back as they were. The undo is itself an edit, so it can be undone. */
+export async function undoChange(id: string): Promise<FamilyEditResult> {
+  await requireFamilyTreeEditor();
+  if (!idSchema.safeParse(id).success) return fail(INVALID);
+
+  return commit(async (people, _versions, tx) => {
+    const change = await tx.familyChange.findUnique({ where: { id } });
+    if (!change) return STALE;
+    const next = { ...people };
+    for (const c of change.people as unknown as PersonChange[]) {
+      if (!samePerson(people[c.id], c.after)) return STALE;
+      if (c.before) next[c.id] = c.before;
+      else delete next[c.id];
+    }
+    return { people: next, summary: `Undid: ${change.summary}`.slice(0, 300) };
+  });
+}

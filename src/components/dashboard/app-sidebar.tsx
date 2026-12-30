@@ -11,6 +11,7 @@ import {
   LogOut,
   ChevronsUpDown,
   TreeDeciduous,
+  PencilLine,
 } from "lucide-react";
 
 import {
@@ -37,6 +38,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   "Hudson Family Tree": TreeDeciduous,
   Members: Users,
   Memorial: Heart,
+  "Edit Family Tree": PencilLine,
 };
 
 interface NavLink {
