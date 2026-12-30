@@ -69,6 +69,23 @@ export const prismaMock = {
     updateMany: vi.fn(),
     deleteMany: vi.fn(),
   },
+  sharedItem: {
+    findMany: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+    delete: vi.fn(),
+    deleteMany: vi.fn(),
+    count: vi.fn(),
+  },
+  sharedPhoto: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    deleteMany: vi.fn(),
+    count: vi.fn(),
+  },
   familyChange: {
     findMany: vi.fn(),
     findUnique: vi.fn(),

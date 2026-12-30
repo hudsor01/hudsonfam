@@ -593,10 +593,16 @@ describe('createR2SweepIO', () => {
 
   it('existingPhotoIds queries by id with no deletedAt filter', async () => {
     prismaMock.photo.findMany.mockResolvedValueOnce([{ id: 'p1' }]);
-    const found = await createR2SweepIO().existingPhotoIds(['p1', 'p2']);
-    expect(found).toEqual(new Set(['p1']));
+    prismaMock.sharedPhoto.findMany.mockResolvedValueOnce([{ id: 's1' }]);
+    const found = await createR2SweepIO().existingPhotoIds(['p1', 'p2', 's1']);
+    // A photo that is waiting for the owner, or was declined, still owns its files.
+    expect(found).toEqual(new Set(['p1', 's1']));
+    expect(prismaMock.sharedPhoto.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['p1', 'p2', 's1'] } },
+      select: { id: true },
+    });
     const arg = prismaMock.photo.findMany.mock.calls[0][0];
-    expect(arg).toEqual({ where: { id: { in: ['p1', 'p2'] } }, select: { id: true } });
+    expect(arg).toEqual({ where: { id: { in: ['p1', 'p2', 's1'] } }, select: { id: true } });
     expect(Object.keys(arg.where)).not.toContain('deletedAt');
   });
 
@@ -664,6 +670,7 @@ describe('createR2SweepIO', () => {
     prismaMock.photo.findMany.mockImplementation(async (arg: { where: { id?: { in: string[] } } }) =>
       (arg.where.id?.in ?? []).filter((i) => i.startsWith('live')).map((id) => ({ id })),
     );
+    prismaMock.sharedPhoto.findMany.mockResolvedValue([]);
     prismaMock.photo.count.mockResolvedValue(10);
 
     const r = await sweepOrphans(createR2SweepIO(), { now: NOW });

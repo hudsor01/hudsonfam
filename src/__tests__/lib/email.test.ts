@@ -13,6 +13,7 @@ import {
   sendAuthEmail,
   sendInviteEmail,
   sendTemplatedEmail,
+  sendWaitingEmail,
   withVerifyCallback,
 } from "@/lib/email";
 import { EMAIL_FROM } from "@/lib/email-templates";
@@ -69,6 +70,29 @@ afterEach(() => {
   for (const s of ["test-key", ADDR, URL_, TOKEN]) expect(logged).not.toContain(s);
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
+});
+
+describe("sendWaitingEmail", () => {
+  it("says how many are waiting and links to the list, once a day", async () => {
+    respondWith(ok);
+    expect(await sendWaitingEmail(ADDR, 3, "2026-12-30")).toEqual({ ok: true, id: "email_123" });
+    const { body, headers } = captured[0];
+    expect(body).toMatchObject({
+      from: EMAIL_FROM,
+      to: [ADDR],
+      subject: "3 things are waiting for you on The Hudson Family",
+    });
+    expect((body as { text: string }).text).toContain("/dashboard/shared");
+    expect(headers.get("idempotency-key")).toBe("waiting/2026-12-30");
+  });
+
+  it("sends nothing without an address or a key", async () => {
+    respondWith(ok);
+    expect(await sendWaitingEmail("", 1, "2026-12-30")).toEqual({ ok: false, reason: "invalid" });
+    vi.stubEnv("RESEND_API_KEY", "");
+    expect(await sendWaitingEmail(ADDR, 1, "2026-12-30")).toEqual({ ok: false, reason: "missing_key" });
+    expect(captured).toHaveLength(0);
+  });
 });
 
 describe("sendTemplatedEmail payload", () => {

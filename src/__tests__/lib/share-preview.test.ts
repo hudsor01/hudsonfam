@@ -14,6 +14,7 @@ import { SITE_URL } from '@/lib/site';
 import { metadata as home } from '@/app/layout';
 import { metadata as recipes } from '@/app/(public)/recipes/page';
 import { metadata as photos } from '@/app/(public)/photos/page';
+import { metadata as share } from '@/app/(public)/share/page';
 import { metadata as menu } from '@/app/(public)/my-menu/page';
 import { metadata as tree } from '@/app/(public)/family-tree/page';
 import { generateMetadata as recipe } from '@/app/(public)/recipes/[slug]/page';
@@ -40,6 +41,7 @@ describe('shared link previews', () => {
     ['photos', photos, '/photos'],
     ['family tree', tree, '/family-tree'],
     ['my menu', menu, '/my-menu'],
+    ['share', share, '/share'],
   ])('%s has its own title, text, address and card', (_name, meta, page) => {
     const p = og(meta);
     expect(p.url).toBe(`${SITE_URL}${page}`);

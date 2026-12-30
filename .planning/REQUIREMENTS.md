@@ -18,8 +18,8 @@
 ### In Memory — MEM
 
 - [x] **MEM-01**: A visitor to the In Memory page sees all the photos the owner added to it, with the portrait first, and can open each one full size. With only the portrait there, no empty gallery appears.
-- [ ] **MEM-02**: A visitor can read approved memories on the In Memory page, each with the name of the person who shared it.
-- [ ] **MEM-03**: A visitor can start sharing a memory or photo of him from the In Memory page, with the form already set to him.
+- [x] **MEM-02**: A visitor can read approved memories on the In Memory page, each with the name of the person who shared it.
+- [x] **MEM-03**: A visitor can start sharing a memory or photo of him from the In Memory page, with the form already set to him.
 - [x] **MEM-04**: His entry in the family tree links to the In Memory page, and the In Memory page links back to his entry.
 
 ### Photo Stories — STORY
@@ -33,19 +33,19 @@
 
 ### Sharing Without an Account — SHARE
 
-- [ ] **SHARE-01**: A visitor can find a "Share a photo or memory" button on the home, photos and In Memory pages and in the menu, and use it without signing in.
-- [ ] **SHARE-02**: A visitor can send photos, a written memory, or both, with their own name and, if they know it, who, when and where. iPhone photos work.
-- [ ] **SHARE-03**: A photo or memory waiting for approval can't be seen by anyone but the owner, including through a direct link, the image address or the sitemap.
-- [ ] **SHARE-04**: After sending, the visitor sees a thank-you that says it will be looked at before it appears. If sending fails, what they typed is still there and the message says what to do.
-- [ ] **SHARE-05**: Junk is limited without a third-party service: sends are capped per sender and for the whole site, files get the same checks as signed-in uploads, and a flood can't fill storage or block family who are signed in.
+- [x] **SHARE-01**: A visitor can find a "Share a photo or memory" button on the home, photos and In Memory pages and in the menu, and use it without signing in.
+- [x] **SHARE-02**: A visitor can send photos, a written memory, or both, with their own name and, if they know it, who, when and where. iPhone photos work.
+- [x] **SHARE-03**: A photo or memory waiting for approval can't be seen by anyone but the owner, including through a direct link, the image address or the sitemap.
+- [x] **SHARE-04**: After sending, the visitor sees a thank-you that says it will be looked at before it appears. If sending fails, what they typed is still there and the message says what to do.
+- [x] **SHARE-05**: Junk is limited without a third-party service: sends are capped per sender and for the whole site, files get the same checks as signed-in uploads, and a flood can't fill storage or block family who are signed in.
 
 ### Owner Approval — REVIEW
 
-- [ ] **REVIEW-01**: The owner sees how many items are waiting as soon as the dashboard opens, and can go through them in one list.
-- [ ] **REVIEW-02**: The owner can correct the words, names, date and place, choose an album or the In Memory page, and approve. The item then appears on the site within a minute.
-- [ ] **REVIEW-03**: The owner can decline an item, which goes to the Trash for 30 days and is then erased, files included.
-- [ ] **REVIEW-04**: The owner gets at most one email a day, and only when something is waiting.
-- [ ] **REVIEW-05**: The owner can edit or take down an approved memory at any time.
+- [x] **REVIEW-01**: The owner sees how many items are waiting as soon as the dashboard opens, and can go through them in one list.
+- [x] **REVIEW-02**: The owner can correct the words, names, date and place, choose an album or the In Memory page, and approve. The item then appears on the site within a minute.
+- [x] **REVIEW-03**: The owner can decline an item, which goes to the Trash for 30 days and is then erased, files included.
+- [x] **REVIEW-04**: The owner gets at most one email a day, and only when something is waiting.
+- [x] **REVIEW-05**: The owner can edit or take down an approved memory at any time.
 
 ### Inviting Relatives — INVITE
 
@@ -94,8 +94,8 @@ Only the owner can do these. Only the first one is needed to finish a phase (FIX
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | MEM-01 | Phase 51 | Complete |
-| MEM-02 | Phase 53 | Pending |
-| MEM-03 | Phase 53 | Pending |
+| MEM-02 | Phase 53 | Complete |
+| MEM-03 | Phase 53 | Complete |
 | MEM-04 | Phase 51 | Complete |
 | STORY-01 | Phase 52 | Complete |
 | STORY-02 | Phase 52 | Complete |
@@ -103,16 +103,16 @@ Only the owner can do these. Only the first one is needed to finish a phase (FIX
 | STORY-04 | Phase 52 | Complete |
 | STORY-05 | Phase 52 | Complete |
 | STORY-06 | Phase 52 | Complete |
-| SHARE-01 | Phase 53 | Pending |
-| SHARE-02 | Phase 53 | Pending |
-| SHARE-03 | Phase 53 | Pending |
-| SHARE-04 | Phase 53 | Pending |
-| SHARE-05 | Phase 53 | Pending |
-| REVIEW-01 | Phase 53 | Pending |
-| REVIEW-02 | Phase 53 | Pending |
-| REVIEW-03 | Phase 53 | Pending |
-| REVIEW-04 | Phase 53 | Pending |
-| REVIEW-05 | Phase 53 | Pending |
+| SHARE-01 | Phase 53 | Complete |
+| SHARE-02 | Phase 53 | Complete |
+| SHARE-03 | Phase 53 | Complete |
+| SHARE-04 | Phase 53 | Complete |
+| SHARE-05 | Phase 53 | Complete |
+| REVIEW-01 | Phase 53 | Complete |
+| REVIEW-02 | Phase 53 | Complete |
+| REVIEW-03 | Phase 53 | Complete |
+| REVIEW-04 | Phase 53 | Complete |
+| REVIEW-05 | Phase 53 | Complete |
 | INVITE-01 | Phase 55 | Pending |
 | INVITE-02 | Phase 55 | Pending |
 | INVITE-03 | Phase 55 | Pending |

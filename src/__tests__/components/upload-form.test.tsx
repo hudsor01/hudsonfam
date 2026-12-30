@@ -8,15 +8,15 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 
 const prepare = vi.hoisted(() => ({ prepareFile: vi.fn() }));
-vi.mock('@/app/(dashboard)/dashboard/photos/upload/prepare-image', async () => {
+vi.mock('@/lib/prepare-image', async () => {
   const actual = await vi.importActual<
-    typeof import('@/app/(dashboard)/dashboard/photos/upload/prepare-image')
-  >('@/app/(dashboard)/dashboard/photos/upload/prepare-image');
+    typeof import('@/lib/prepare-image')
+  >('@/lib/prepare-image');
   return { ...actual, prepareFile: prepare.prepareFile };
 });
 
 import { UploadForm } from '@/app/(dashboard)/dashboard/photos/upload/upload-form';
-import { PrepareError } from '@/app/(dashboard)/dashboard/photos/upload/prepare-image';
+import { PrepareError } from '@/lib/prepare-image';
 import { UPLOAD_COPY } from '@/lib/upload-constants';
 
 // ---- helpers ------------------------------------------------------------------

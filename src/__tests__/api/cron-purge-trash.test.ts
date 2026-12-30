@@ -32,6 +32,9 @@ vi.mock('@/lib/r2-sweep', () => ({
   createR2SweepIO: () => mockCreateR2SweepIO(),
 }));
 
+const mockPurgeExpiredShared = vi.fn();
+vi.mock('@/lib/shared-items', () => ({ purgeExpiredShared: () => mockPurgeExpiredShared() }));
+
 const mockRecordCleanupSuccess = vi.fn();
 vi.mock('@/lib/cleanup-heartbeat', () => ({
   recordCleanupSuccess: () => mockRecordCleanupSuccess(),
@@ -54,6 +57,7 @@ async function expectUnauthorized(res: Response) {
   expect(res.headers.get('Cache-Control')).toContain('no-store');
   expect(await res.json()).toEqual({ error: 'Unauthorized' });
   expect(mockPurgeExpiredTrash).not.toHaveBeenCalled();
+  expect(mockPurgeExpiredShared).not.toHaveBeenCalled();
   expect(mockRevalidateTag).not.toHaveBeenCalled();
   expect(mockSweepOrphans).not.toHaveBeenCalled();
   expect(mockCreateR2SweepIO).not.toHaveBeenCalled();
@@ -93,6 +97,7 @@ const ORIGINAL = process.env.CRON_SECRET;
 beforeEach(() => {
   vi.clearAllMocks();
   mockPurgeExpiredTrash.mockResolvedValue({ purged: 3, failed: 1, remaining: 0 });
+  mockPurgeExpiredShared.mockResolvedValue({ purged: 0, failed: 0 });
   mockSweepOrphans.mockResolvedValue(SWEEP_RESULT);
   mockRecordCleanupSuccess.mockResolvedValue(undefined);
   vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -375,8 +380,11 @@ describe('route module shape', () => {
 });
 
 describe('vercel.json cron schedule', () => {
-  it('declares exactly one daily cron for the purge route at 06:17 UTC', () => {
+  it('declares the purge at 06:17 UTC and the owner reminder at 14:00 UTC, each once a day', () => {
     const config = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'vercel.json'), 'utf8'));
-    expect(config.crons).toEqual([{ path: '/api/cron/purge-trash', schedule: '17 6 * * *' }]);
+    expect(config.crons).toEqual([
+      { path: '/api/cron/purge-trash', schedule: '17 6 * * *' },
+      { path: '/api/cron/waiting', schedule: '0 14 * * *' },
+    ]);
   });
 });

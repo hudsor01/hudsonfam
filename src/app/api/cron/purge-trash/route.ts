@@ -1,16 +1,13 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
+import { isCronRequest } from "@/lib/cron-auth";
+import { purgeExpiredShared } from "@/lib/shared-items";
 import { purgeExpiredTrash } from "@/lib/trash";
 import { NO_STORE_HEADERS } from "@/lib/image-cache";
 import { sweepOrphans, createR2SweepIO, type SweepResult } from "@/lib/r2-sweep";
 import { errorCode } from "@/lib/error-summary";
 import { recordCleanupSuccess } from "@/lib/cleanup-heartbeat";
-
-function sha256(value: string): Buffer {
-  return createHash("sha256").update(value).digest();
-}
 
 /**
  * GET /api/cron/purge-trash
@@ -54,11 +51,7 @@ function sha256(value: string): Buffer {
  * handler dynamic under Cache Components (no `dynamic` export).
  */
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const given = request.headers.get("authorization") ?? "";
-  const ok = !!secret && timingSafeEqual(sha256(given), sha256(`Bearer ${secret}`));
-
-  if (!ok) {
+  if (!isCronRequest(request)) {
     return NextResponse.json(
       { error: "Unauthorized" },
       { status: 401, headers: NO_STORE_HEADERS }
@@ -73,6 +66,14 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     purgeErrorCode = errorCode(err);
     console.error("purge-trash: purge failed", { code: purgeErrorCode });
+  }
+
+  // Declined and taken-down shared items, which were never public or no longer are.
+  let shared: Awaited<ReturnType<typeof purgeExpiredShared>> | null = null;
+  try {
+    shared = await purgeExpiredShared();
+  } catch (err) {
+    console.error("purge-trash: shared items failed", { code: errorCode(err) });
   }
 
   // DATA-08: route handlers cannot use updateTag; expire immediately. After a
@@ -120,7 +121,7 @@ export async function GET(request: NextRequest) {
     console.error("purge-trash: orphan sweep failed", { code: errorCode(err) });
   }
 
-  const clean = purge?.failed === 0 && sweep?.failed === 0 && !sweep.aborted;
+  const clean = purge?.failed === 0 && shared?.failed === 0 && sweep?.failed === 0 && !sweep.aborted;
   if (clean && process.env.VERCEL_ENV === "production") {
     try {
       await recordCleanupSuccess();

@@ -28,12 +28,14 @@ const PHASE_DIR = '.planning/milestones/v7.0-phases/47-correctness-data-integrit
  * be gone, so nothing stays exempt by accident.
  */
 export const ALLOWLIST: Record<string, string> = {
-  'src/app/(dashboard)/dashboard/photos/upload/prepare-image.ts':
+  'src/lib/prepare-image.ts':
     'Browser-side upload helper; `photo: {` is the upload response object, no database access.',
   'src/lib/permissions.ts':
     'Types only: `photo: { uploadedById }` is a parameter shape for the permission helpers, no query.',
   'src/lib/r2-sweep.ts':
     'Orphan sweep: trashed Photo rows must count as existing so their R2 objects are kept (Phase 50 D-07).',
+  'src/lib/shared-item.ts':
+    'Types only: `photos: { takenAt }` is the shape of an item sent in from /share, no query.',
   'src/lib/upload-limits.ts':
     'Upload-rate counts include trashed uploads by design (moving a photo to Trash must not refund the daily quota).',
 };

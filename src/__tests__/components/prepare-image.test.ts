@@ -18,7 +18,7 @@ import {
   classifyResponse,
   reasonCopy,
   type FailReason,
-} from '@/app/(dashboard)/dashboard/photos/upload/prepare-image';
+} from '@/lib/prepare-image';
 
 // ISO-BMFF ftyp box: size, 'ftyp', major brand, minor version, compatible brands.
 function ftyp(major: string, compatible: string[] = []): Uint8Array {
@@ -347,7 +347,7 @@ describe('prepareFile', () => {
     // between tests (IN-10).
     async function freshModule() {
       vi.resetModules();
-      return import('@/app/(dashboard)/dashboard/photos/upload/prepare-image');
+      return import('@/lib/prepare-image');
     }
     function rejectNativeDecode() {
       vi.stubGlobal(

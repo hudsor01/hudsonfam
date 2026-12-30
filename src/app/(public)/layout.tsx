@@ -6,14 +6,20 @@ import { UserNav } from "@/components/public/user-nav";
 import { CopyrightYear } from "@/components/public/copyright-year";
 import { MenuProvider } from "@/components/public/menu-provider";
 import { MenuIndicator } from "@/components/public/menu-indicator";
+import { cn } from "@/lib/utils";
 
-const navLinks = [
+// `short` is for the desktop bar, which has no room for the whole label.
+const navLinks: { href: string; label: string; short?: string }[] = [
   { href: "/", label: "Home" },
   { href: "/recipes", label: "Recipes" },
   { href: "/photos", label: "Photos" },
   { href: "/richard-hudson-sr", label: "In Memory" },
   { href: "/family-tree", label: "Hudson Family Tree" },
+  { href: "/share", label: "Share a photo or memory", short: "Share" },
 ];
+
+// The bar is full at tablet width, and the site name beside it leads home too.
+const HOME = "hidden lg:block";
 
 export default function PublicLayout({
   children,
@@ -37,15 +43,18 @@ export default function PublicLayout({
         <div className="hidden md:flex items-center gap-4 lg:gap-6 whitespace-nowrap text-sm tracking-wide">
           <Suspense fallback={
             navLinks.map((link) => (
-              <span key={link.href} className="text-muted-foreground transition-colors contrast-more:underline">
-                {link.label}
+              <span
+                key={link.href}
+                className={cn("text-muted-foreground transition-colors contrast-more:underline", link.href === "/" && HOME)}
+              >
+                {link.short ?? link.label}
               </span>
             ))
           }>
             {navLinks.map((link) => (
-              <NavLink key={link.href} href={link.href}>
-                {link.label}
-              </NavLink>
+              <div key={link.href} className={link.href === "/" ? HOME : undefined}>
+                <NavLink href={link.href}>{link.short ?? link.label}</NavLink>
+              </div>
             ))}
           </Suspense>
           <UserNav />

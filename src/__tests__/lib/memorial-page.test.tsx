@@ -3,8 +3,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const { readerMock, calls } = vi.hoisted(() => ({
+const { readerMock, memoriesMock, calls } = vi.hoisted(() => ({
   readerMock: vi.fn(),
+  memoriesMock: vi.fn(),
   calls: [] as string[],
 }));
 
@@ -19,6 +20,7 @@ vi.mock('@/lib/photo-queries', () => ({
     calls.push('reader');
     return readerMock(...args);
   },
+  getPublicMemories: (about: string) => memoriesMock(about),
 }));
 
 import RichardHudsonSrMemorialPage, { generateMetadata } from '@/app/(public)/richard-hudson-sr/page';
@@ -30,6 +32,7 @@ const CANONICAL = `${SITE_URL}/richard-hudson-sr`;
 
 beforeEach(() => {
   readerMock.mockReset();
+  memoriesMock.mockReset().mockResolvedValue([]);
   calls.length = 0;
 });
 
@@ -129,6 +132,22 @@ describe('memorial page render', () => {
     const first = await screen.findByRole('dialog', { name: 'Photo viewer' });
     expect(within(first).getByText('1 of 3')).toBeTruthy();
     expect(within(first).getByAltText('Richard Hudson Sr.').getAttribute('src')).toContain('/m1?size=medium');
+  });
+
+  it('shows approved memories with who shared them, and starts a new one set to him', async () => {
+    readerMock.mockResolvedValue([]);
+    memoriesMock.mockResolvedValue([
+      { name: 'Ann', memory: 'He taught me to fish.\nTwice.', date: 'about 1985', place: 'Port Aransas, Texas' },
+      { name: 'Bob', memory: 'He never missed a game.', date: null, place: null },
+    ]);
+    render(await RichardHudsonSrMemorialPage());
+    expect(memoriesMock).toHaveBeenCalledWith('memorial');
+    const [first, second] = screen.getAllByRole('figure').map((f) => f.textContent);
+    expect(first).toBe('He taught me to fish.\nTwice.Shared by Ann · about 1985 · Port Aransas, Texas');
+    expect(second).toBe('He never missed a game.Shared by Bob');
+    expect(screen.getByRole('link', { name: 'Share a photo or memory' }).getAttribute('href')).toBe(
+      '/share?about=memorial',
+    );
   });
 
   it('links to his entry in the family tree', async () => {

@@ -6,6 +6,7 @@ import prisma from "@/lib/prisma";
 import { normalizeEmail } from "@/lib/invite";
 import { resolveAuthOrigins } from "@/lib/auth-origins";
 import { EMAIL_FROM, EMAIL_TEMPLATES, type EmailKind } from "@/lib/email-templates";
+import { SITE_URL } from "@/lib/site";
 import { bumpWindowCounter } from "@/lib/window-counter";
 
 /**
@@ -132,44 +133,17 @@ function mapStatus(status: number, name: string | undefined): SendFailureReason 
   return "provider";
 }
 
-export async function sendTemplatedEmail(input: {
-  kind: EmailKind;
-  to: string;
-  userName: string | null | undefined;
-  actionUrl: string;
-  token: string;
-  /** Cap source: capSourceFromRequest(request) or OWNER_SEND_SOURCE (D-33). */
-  source: string;
-}): Promise<SendResult> {
-  const key = process.env.RESEND_API_KEY?.trim();
-  if (!key) return { ok: false, reason: "missing_key" };
-
-  if (!z.email().safeParse(input.to).success) return { ok: false, reason: "invalid" };
-  try {
-    const proto = new URL(input.actionUrl).protocol;
-    if (proto !== "https:" && proto !== "http:") return { ok: false, reason: "invalid" };
-  } catch {
-    return { ok: false, reason: "invalid" };
-  }
-
-  if (!(await consumeRecipientCap(input.to, input.source))) return { ok: false, reason: "capped" };
-
-  const idempotencyKey = `${input.kind}/${createHash("sha256").update(input.token).digest("hex").slice(0, 40)}`;
-  const body = JSON.stringify({
-    from: EMAIL_FROM,
-    to: [input.to],
-    template: {
-      id: EMAIL_TEMPLATES[input.kind].alias,
-      variables: {
-        user_name: escapeUserName(input.userName),
-        action_url: input.actionUrl,
-      },
-    },
-  });
+/** One send with one retry. The key makes a repeat of the same send a no-op at Resend. */
+async function postEmail(
+  payload: Record<string, unknown>,
+  apiKey: string,
+  idempotencyKey: string,
+): Promise<SendResult> {
+  const body = JSON.stringify({ from: EMAIL_FROM, ...payload });
   const init = (): RequestInit => ({
     method: "POST",
     headers: {
-      Authorization: `Bearer ${key}`,
+      Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
       "Idempotency-Key": idempotencyKey,
     },
@@ -204,6 +178,67 @@ export async function sendTemplatedEmail(input: {
     ok: false,
     reason: mapStatus(res.status, typeof rec.name === "string" ? rec.name : undefined),
   };
+}
+
+/**
+ * Tells the owner that shared items are waiting. `day` (YYYY-MM-DD) keeps it to
+ * one a day. Nothing the senders wrote goes into the email.
+ */
+export async function sendWaitingEmail(to: string, count: number, day: string): Promise<SendResult> {
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key) return { ok: false, reason: "missing_key" };
+  if (!z.email().safeParse(to).success) return { ok: false, reason: "invalid" };
+  const url = `${SITE_URL}/dashboard/shared`;
+  const what = count === 1 ? "1 thing is" : `${count} things are`;
+  return postEmail(
+    {
+      to: [to],
+      subject: `${what} waiting for you on The Hudson Family`,
+      text: `${what} waiting for you to look at. Nothing appears on the site until you approve it.\n\n${url}`,
+      html: `<p>${what} waiting for you to look at. Nothing appears on the site until you approve it.</p><p><a href="${url}">See what was sent</a></p><p>${url}</p>`,
+    },
+    key,
+    `waiting/${day}`,
+  );
+}
+
+export async function sendTemplatedEmail(input: {
+  kind: EmailKind;
+  to: string;
+  userName: string | null | undefined;
+  actionUrl: string;
+  token: string;
+  /** Cap source: capSourceFromRequest(request) or OWNER_SEND_SOURCE (D-33). */
+  source: string;
+}): Promise<SendResult> {
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key) return { ok: false, reason: "missing_key" };
+
+  if (!z.email().safeParse(input.to).success) return { ok: false, reason: "invalid" };
+  try {
+    const proto = new URL(input.actionUrl).protocol;
+    if (proto !== "https:" && proto !== "http:") return { ok: false, reason: "invalid" };
+  } catch {
+    return { ok: false, reason: "invalid" };
+  }
+
+  if (!(await consumeRecipientCap(input.to, input.source))) return { ok: false, reason: "capped" };
+
+  const idempotencyKey = `${input.kind}/${createHash("sha256").update(input.token).digest("hex").slice(0, 40)}`;
+  return postEmail(
+    {
+      to: [input.to],
+      template: {
+        id: EMAIL_TEMPLATES[input.kind].alias,
+        variables: {
+          user_name: escapeUserName(input.userName),
+          action_url: input.actionUrl,
+        },
+      },
+    },
+    key,
+    idempotencyKey,
+  );
 }
 
 function logSendFailure(kind: EmailKind, reason: SendFailureReason): void {

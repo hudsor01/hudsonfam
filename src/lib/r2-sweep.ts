@@ -7,11 +7,12 @@ import "server-only";
 //
 // An object is deleted only when ALL of these hold:
 //   - its key lives under originals/ or derived/ and parses to a photo id;
-//   - no Photo row (trashed rows included) has that id;
+//   - no Photo or SharedPhoto row (trashed rows included) has that id;
 //   - no Photo row stores that key (originalPath / thumbnailPath);
 //   - LastModified is older than SWEEP_MIN_AGE_MS (an upload PUTs its objects
 //     before the row is created, so a fresh object may legitimately have none).
-// Verified: only Photo stores R2 keys. Collection, CollectionPhoto, InviteToken,
+// Verified: only Photo and SharedPhoto store R2 keys, and a SharedPhoto's keys
+// always hold its own id. Collection, CollectionPhoto, InviteToken,
 // User, Session, Account, Verification and RateLimit have no key columns, and
 // the memorial is a surface Collection that references Photo rows.
 //
@@ -301,11 +302,11 @@ export function createR2SweepIO(): SweepIO {
     // so Trash and Restore keep them (Phase 50 D-07).
     async existingPhotoIds(ids) {
       if (ids.length === 0) return new Set<string>();
-      const rows = await prisma.photo.findMany({
-        where: { id: { in: ids } },
-        select: { id: true },
-      });
-      return new Set(rows.map((r) => r.id));
+      const args = { where: { id: { in: ids } }, select: { id: true } };
+      // Shared first: approving moves a photo from there to Photo, never back.
+      const shared = await prisma.sharedPhoto.findMany(args);
+      const rows = await prisma.photo.findMany(args);
+      return new Set([...shared, ...rows].map((r) => r.id));
     },
 
     // Same rule: trashed rows count.
