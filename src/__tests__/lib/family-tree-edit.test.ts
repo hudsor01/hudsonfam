@@ -1,0 +1,166 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const updateTag = vi.fn();
+vi.mock("next/cache", () => ({
+  updateTag: (tag: string) => updateTag(tag),
+  revalidatePath: vi.fn(),
+  cacheLife: vi.fn(),
+  cacheTag: vi.fn(),
+}));
+const redirect = vi.fn((to: string) => {
+  throw new Error(`redirect ${to}`);
+});
+vi.mock("next/navigation", () => ({ redirect: (to: string) => redirect(to) }));
+const requireRole = vi.fn();
+vi.mock("@/lib/session", () => ({ requireRole: (roles: string[]) => requireRole(roles) }));
+vi.mock("@/lib/auth", () => ({ auth: {} }));
+
+import "../mocks/prisma";
+import { passthroughTransaction, prismaMock } from "../mocks/prisma";
+import { deletePerson, savePerson, undoChange } from "@/lib/family-tree/actions";
+import {
+  assignParents,
+  changesBetween,
+  personFromForm,
+  personToForm,
+  samePerson,
+  treeProblem,
+  type People,
+} from "@/lib/family-tree/edit";
+import { PEOPLE } from "@/lib/family-tree/people";
+import { EMPTY_PERSON, personFormSchema } from "@/lib/family-tree/person-schema";
+import { fromRow, toRow } from "@/lib/family-tree/store";
+import { ROOT_ID } from "@/lib/family-tree/tree";
+
+const problem = (next: People) => treeProblem(next, changesBetween(PEOPLE, next));
+const withPerson = (id: string, change: object): People => ({
+  ...PEOPLE,
+  [id]: { ...PEOPLE[id], ...change },
+});
+const issues = (values: object) =>
+  (personFormSchema.safeParse({ ...EMPTY_PERSON, name: "A", ...values }).error?.issues ?? []).map((i) =>
+    i.path.join("."),
+  );
+
+describe("family tree rules", () => {
+  it("passes everyone already in the tree through the form and the database unchanged", () => {
+    for (const p of Object.values(PEOPLE)) {
+      const parsed = personFormSchema.safeParse(personToForm(p));
+      expect(parsed.error?.issues ?? [], p.name).toEqual([]);
+      const saved = personFromForm(p.id, parsed.data!, PEOPLE);
+      const parents = (x: typeof p) => [x.father, x.mother].filter(Boolean).sort();
+      expect(parents(saved)).toEqual(parents(p));
+      expect(samePerson({ ...saved, father: p.father, mother: p.mother }, p), p.name).toBe(true);
+      const row = { ...toRow(p), id: p.id, createdAt: new Date(), updatedAt: new Date() };
+      expect(samePerson(fromRow(row as never), p), p.name).toBe(true);
+    }
+    expect(treeProblem(PEOPLE, changesBetween({}, PEOPLE))).toBeNull();
+  });
+
+  it("puts parents in the right place whatever order they were chosen in", () => {
+    const pair = { father: "robert-winston", mother: "nora-odom" };
+    expect(assignParents(PEOPLE, ["nora-odom", "robert-winston"])).toEqual(pair);
+    expect(assignParents(PEOPLE, ["robert-winston", "nora-odom"])).toEqual(pair);
+    expect(assignParents(PEOPLE, ["", "ashley-govea"])).toEqual(
+      PEOPLE["ashley-govea"]?.sex === "F" ? { mother: "ashley-govea" } : expect.anything(),
+    );
+    expect(assignParents(PEOPLE, ["", ""])).toEqual({});
+  });
+
+  it("refuses a tree the chart can't draw", () => {
+    expect(problem(withPerson("robert-winston", { father: ROOT_ID }))).toMatch(/own ancestor/);
+    expect(problem(withPerson("evan-luther", { father: undefined }))).toMatch(/Evan Luther would not appear/);
+    expect(problem(withPerson("evan-luther", { father: "nobody" }))).toMatch(/isn't in the tree/);
+    const without = (id: string) => Object.fromEntries(Object.entries(PEOPLE).filter(([key]) => key !== id));
+    expect(problem(without(ROOT_ID))).toMatch(/can't be deleted/);
+    expect(problem(without("chris-luther"))).toMatch(/Evan Luther would be left/);
+    expect(problem(withPerson("evan-luther", { birth: "1900" }))).toBeNull();
+    expect(problem(withPerson("richard-sr", { birth: "1920" }))).toMatch(/can't be a child of/);
+    expect(problem(withPerson("richard-sr", { death: "1950" }))).toMatch(/before being born/);
+  });
+
+  it("keeps contact details, people-search sites and unsafe links out", () => {
+    expect(issues({})).toEqual([]);
+    expect(issues({ name: " " })).toEqual(["name"]);
+    expect(issues({ evidence: "Call 214-555-0100" })).toEqual(["evidence"]);
+    expect(issues({ notes: ["", "a@example.com"] })).toEqual(["notes.1"]);
+    const url = (u: string) => issues({ sources: [{ label: "S", url: u, detail: "" }] });
+    expect(url("https://example.com/a")).toEqual([]);
+    expect(url("javascript:alert(1)")).toEqual(["sources.0.url"]);
+    expect(url("https://www.spokeo.com/x")).toEqual(["sources.0.url"]);
+    expect(issues({ sources: [{ label: "", url: "https://example.com", detail: "" }] })).toEqual(["sources.0.label"]);
+    expect(issues({ birth: "a while ago" })).toEqual(["birth"]);
+    expect(issues({ living: true, death: "2001" })).toEqual(["death"]);
+  });
+});
+
+describe("family tree actions", () => {
+  const owner = { user: { role: "owner", email: "Owner@Test.com", emailVerified: true } };
+  const version = new Date("2026-01-01");
+  const child = { ...EMPTY_PERSON, name: "New Child", parentA: "evan-luther" };
+  const add = () => savePerson({ id: null, version: null, parentOf: null, values: child });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("OWNER_EMAIL", "owner@test.com");
+    requireRole.mockResolvedValue(owner);
+    passthroughTransaction();
+    prismaMock.familyPerson.findMany.mockResolvedValue(
+      Object.values(PEOPLE).map((p) => ({ ...toRow(p), id: p.id, createdAt: version, updatedAt: version })),
+    );
+  });
+
+  it.each([
+    ["another owner", { ...owner.user, email: "someone@test.com" }, "owner@test.com"],
+    ["an unverified address", { ...owner.user, emailVerified: false }, "owner@test.com"],
+    ["an admin with the address", { ...owner.user, role: "admin" }, "owner@test.com"],
+    ["everyone when OWNER_EMAIL is unset", owner.user, ""],
+  ])("turns away %s before touching the database", async (_who, user, setting) => {
+    vi.stubEnv("OWNER_EMAIL", setting);
+    requireRole.mockResolvedValue({ user });
+    for (const call of [add, () => deletePerson("evan-luther"), () => undoChange("c1")]) {
+      await expect(call()).rejects.toThrow("redirect /");
+    }
+    expect(requireRole).toHaveBeenCalledWith(["owner"]);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("adds a person, records it and refreshes the public page", async () => {
+    expect(await add()).toEqual({ ok: true });
+    expect(prismaMock.familyPerson.create.mock.calls[0][0].data).toMatchObject({ id: "new-child", fatherId: null });
+    expect(prismaMock.familyPerson.update.mock.calls[0][0].data).toMatchObject({ fatherId: "evan-luther" });
+    expect(prismaMock.familyChange.create.mock.calls[0][0].data.summary).toBe("Added New Child");
+    expect(updateTag).toHaveBeenCalledWith("family-tree");
+  });
+
+  it("writes nothing when a save is refused or out of date", async () => {
+    const evan = PEOPLE["evan-luther"];
+    const save = (v: string, values: object) =>
+      savePerson({ id: evan.id, version: v, parentOf: null, values: { ...personToForm(evan), ...values } });
+    expect(await save("old", {})).toMatchObject({ ok: false, message: expect.stringMatching(/changed since/) });
+    expect(await save(version.toISOString(), { parentA: "" })).toMatchObject({ ok: false });
+    expect(await deletePerson("chris-luther")).toMatchObject({ ok: false });
+    expect(await deletePerson(ROOT_ID)).toMatchObject({ ok: false });
+    for (const write of ["create", "update", "delete"] as const) {
+      expect(prismaMock.familyPerson[write]).not.toHaveBeenCalled();
+    }
+    expect(prismaMock.familyChange.create).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("undoes a change only while nobody in it has changed since", async () => {
+    const evan = PEOPLE["evan-luther"];
+    const change = (after: object) =>
+      prismaMock.familyChange.findUnique.mockResolvedValue({
+        summary: "Edited Evan",
+        people: [{ id: evan.id, before: { ...evan, nickname: "Ev" }, after }],
+      });
+    change({ ...evan, nickname: "Someone else" });
+    expect(await undoChange("c1")).toMatchObject({ ok: false });
+    expect(prismaMock.familyPerson.update).not.toHaveBeenCalled();
+    change(evan);
+    expect(await undoChange("c1")).toEqual({ ok: true });
+    expect(prismaMock.familyPerson.update.mock.calls[0][0].data.nickname).toBe("Ev");
+  });
+});

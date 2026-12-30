@@ -184,3 +184,46 @@ model RateLimit {
 
   @@map("rateLimit")
 }
+
+// Everyone in the public family tree (/family-tree), edited by the owner at
+// /dashboard/family-tree. Dates are free text ("about 1984"), as the records give them.
+model FamilyPerson {
+  id               String         @id
+  name             String
+  birthName        String?
+  nickname         String?
+  sex              String         @default("?") // "M" | "F" | "?" (no source states it)
+  birth            String?
+  birthPlace       String?
+  death            String?
+  deathPlace       String?
+  burial           String?
+  fatherId         String?
+  father           FamilyPerson?  @relation("FamilyFather", fields: [fatherId], references: [id], onDelete: Restrict)
+  motherId         String?
+  mother           FamilyPerson?  @relation("FamilyMother", fields: [motherId], references: [id], onDelete: Restrict)
+  evidence         String?
+  marriage         String?
+  occupation       String?
+  notes            String[]
+  sources          Json           @default("[]") // SourceRef[]
+  spouse           String?
+  living           Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  childrenAsFather FamilyPerson[] @relation("FamilyFather")
+  childrenAsMother FamilyPerson[] @relation("FamilyMother")
+
+  @@index([fatherId])
+  @@index([motherId])
+}
+
+// One row per saved edit, holding each person before and after it, so it can be undone.
+model FamilyChange {
+  id        String   @id @default(cuid())
+  summary   String
+  people    Json // { id, before: Person | null, after: Person | null }[]
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

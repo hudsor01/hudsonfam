@@ -17,7 +17,7 @@ function pageFiles(dir: string): string[] {
   });
 }
 
-const CHECK = /require(Role|Session)\(/;
+const CHECK = /require(Role|Session|FamilyTreeEditor)\(/;
 
 function rel(file: string): string {
   return path.relative(ROOT, file);

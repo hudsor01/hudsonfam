@@ -56,6 +56,17 @@ export const prismaMock = {
   session: {
     deleteMany: vi.fn(),
   },
+  familyPerson: {
+    findMany: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
+  familyChange: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+  },
   $transaction: vi.fn(),
   $queryRaw: vi.fn(),
   $disconnect: vi.fn(),

@@ -47,7 +47,7 @@ export function readInviteCookie(ctx: HookCtx): string | null {
   }
 }
 
-function isOwnerEmail(email: string): boolean {
+export function isOwnerEmail(email: string): boolean {
   const owner = process.env.OWNER_EMAIL;
   if (!owner || !owner.trim()) return false;
   return normalizeEmail(email) === normalizeEmail(owner);

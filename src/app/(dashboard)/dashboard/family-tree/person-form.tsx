@@ -1,0 +1,387 @@
+"use client";
+
+import { useId, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Plus, X } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
+import { savePerson } from "@/lib/family-tree/actions";
+import { personFormSchema, type PersonFormValues } from "@/lib/family-tree/person-schema";
+import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
+import { ParentPicker, type PersonOption } from "./parent-picker";
+
+const LIST_HREF = "/dashboard/family-tree";
+
+interface PersonFormProps {
+  /** null when adding someone. */
+  id: string | null;
+  version: string | null;
+  /** Set when adding someone as this person's parent. */
+  parentOf?: string;
+  initial: PersonFormValues;
+  options: PersonOption[];
+}
+
+type TextKey = {
+  [K in keyof PersonFormValues]: PersonFormValues[K] extends string ? K : never;
+}[keyof PersonFormValues];
+
+export function PersonForm({ id, version, parentOf, initial, options }: PersonFormProps) {
+  const router = useRouter();
+  const [refusal, setRefusal] = useState<string | null>(null);
+  // Next keeps the last few pages mounted but hidden, so there can be two of
+  // these forms in the document: ids must be unique, and the form is emptied
+  // on the way out so it doesn't come back with the last person in it.
+  const uid = useId();
+  const fieldId = (name: string) => `${uid}-${name}`;
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const form = useZodForm({
+    defaultValues: initial,
+    schema: personFormSchema,
+    onSubmit: async ({ value }) => {
+      setRefusal(null);
+      try {
+        const result = await savePerson({ id, version, parentOf: parentOf ?? null, values: value });
+        if (!result.ok) {
+          setRefusal(result.message);
+          return;
+        }
+        toast.success(id ? "Changes saved" : `${value.name.trim()} added`);
+        form.reset();
+        router.push(LIST_HREF);
+      } catch {
+        toast.error(ACTION_FALLBACK_MESSAGE);
+      }
+    },
+    // After the errors have rendered, move to the first one.
+    onSubmitInvalid: () => {
+      setTimeout(() => formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+    },
+  });
+
+  type Meta = { isBlurred: boolean; errors: unknown[] };
+  const errorOf = (meta: Meta) =>
+    meta.isBlurred || form.state.submissionAttempts > 0 ? fieldErrorMessage(meta.errors) : undefined;
+
+  const text = (name: TextKey, label: string, placeholder?: string) => (
+    <form.Field name={name}>
+      {(field) => (
+        <Input
+          id={fieldId(name)}
+          name={name}
+          label={label}
+          placeholder={placeholder}
+          value={field.state.value}
+          onChange={(e) => field.handleChange(e.target.value)}
+          onBlur={field.handleBlur}
+          error={errorOf(field.state.meta)}
+        />
+      )}
+    </form.Field>
+  );
+
+  const parent = (name: "parentA" | "parentB", label: string) => (
+    <form.Field name={name}>
+      {(field) => (
+        <ParentPicker
+          id={fieldId(name)}
+          label={label}
+          value={field.state.value}
+          options={options}
+          onChange={field.handleChange}
+          error={errorOf(field.state.meta)}
+        />
+      )}
+    </form.Field>
+  );
+
+  return (
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void form.handleSubmit();
+      }}
+      className="mt-6 space-y-6"
+    >
+      <Group title="Name">
+        {text("name", "Name")}
+        {text("birthName", "Name at birth, if different")}
+        {text("nickname", "Nickname")}
+        <form.Field name="sex">
+          {(field) => (
+            <div>
+              <Label htmlFor={fieldId("sex")} className="mb-1.5 block text-xs font-normal text-muted-foreground">
+                Sex
+              </Label>
+              <Select
+                value={field.state.value}
+                onValueChange={(v) => field.handleChange(v as PersonFormValues["sex"])}
+              >
+                <SelectTrigger id={fieldId("sex")} className="h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="F">Female</SelectItem>
+                  <SelectItem value="M">Male</SelectItem>
+                  <SelectItem value="?">Not recorded</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </form.Field>
+      </Group>
+
+      <Group title="Family">
+        {parentOf ? null : (
+          <>
+            {parent("parentA", "Parent")}
+            {parent("parentB", "Other parent")}
+          </>
+        )}
+        {text("spouse", "Spouse or partner")}
+        {text("marriage", "Marriage", "22 April 2010, Collin County, Texas")}
+      </Group>
+
+      <Group title="Life">
+        <div>
+          {text("birth", "Born", "7 June 1931, or about 1984")}
+          <form.Subscribe selector={(s) => s.values.living && /\d{1,2} [A-Za-z]+ \d{4}/.test(s.values.birth)}>
+            {(exact) =>
+              exact && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  This page is public. For someone living, the year alone is safer.
+                </p>
+              )
+            }
+          </form.Subscribe>
+        </div>
+        {text("birthPlace", "Birthplace")}
+        {text("death", "Died")}
+        {text("deathPlace", "Place of death")}
+        {text("burial", "Buried")}
+        {text("occupation", "Occupation")}
+        <form.Field name="living">
+          {(field) => (
+            <div className="flex items-center gap-2.5">
+              <Switch id={fieldId("living")} checked={field.state.value} onCheckedChange={field.handleChange} />
+              <Label htmlFor={fieldId("living")}>Living</Label>
+            </div>
+          )}
+        </form.Field>
+      </Group>
+
+      <Group title="Records">
+        <form.Field name="evidence">
+          {(field) => (
+            <Area
+              id={fieldId("evidence")}
+              name="evidence"
+              label="What the records show"
+              value={field.state.value}
+              onChange={field.handleChange}
+              onBlur={field.handleBlur}
+              error={errorOf(field.state.meta)}
+            />
+          )}
+        </form.Field>
+
+        <form.Field name="notes" mode="array">
+          {(notes) => (
+            <div className="space-y-3 sm:col-span-2">
+              {notes.state.value.map((_, i) => (
+                <div key={i} className="flex items-start gap-2">
+                  <form.Field name={`notes[${i}]`}>
+                    {(field) => (
+                      <Area
+                        id={fieldId(`note-${i}`)}
+                        name={`note-${i}`}
+                        label={`Note ${i + 1}`}
+                        value={field.state.value}
+                        onChange={field.handleChange}
+                        onBlur={field.handleBlur}
+                        error={errorOf(field.state.meta)}
+                      />
+                    )}
+                  </form.Field>
+                  <Remove label={`Remove note ${i + 1}`} onClick={() => notes.removeValue(i)} />
+                </div>
+              ))}
+              <Button type="button" variant="outline" size="sm" onClick={() => notes.pushValue("")}>
+                <Plus className="size-4" />
+                Add note
+              </Button>
+            </div>
+          )}
+        </form.Field>
+      </Group>
+
+      <Group title="Sources">
+        <form.Field name="sources" mode="array">
+          {(sources) => (
+            <div className="space-y-4 sm:col-span-2">
+              {sources.state.value.map((_, i) => (
+                <div key={i} className="flex items-start gap-2 rounded-lg border border-border p-4">
+                  <div className="grid min-w-0 flex-1 gap-4">
+                    {(
+                      [
+                        ["label", `Source ${i + 1} title`],
+                        ["url", "Web address"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <form.Field key={key} name={`sources[${i}].${key}`}>
+                        {(field) => (
+                          <Input
+                            id={fieldId(`source-${i}-${key}`)}
+                            name={`source-${i}-${key}`}
+                            label={label}
+                            type={key === "url" ? "url" : "text"}
+                            placeholder={key === "url" ? "https://" : undefined}
+                            value={field.state.value}
+                            onChange={(e) => field.handleChange(e.target.value)}
+                            onBlur={field.handleBlur}
+                            error={errorOf(field.state.meta)}
+                          />
+                        )}
+                      </form.Field>
+                    ))}
+                    <form.Field name={`sources[${i}].detail`}>
+                      {(field) => (
+                        <Area
+                          id={fieldId(`source-${i}-detail`)}
+                          name={`source-${i}-detail`}
+                          label="What it says"
+                          value={field.state.value}
+                          onChange={field.handleChange}
+                          onBlur={field.handleBlur}
+                          error={errorOf(field.state.meta)}
+                        />
+                      )}
+                    </form.Field>
+                  </div>
+                  <Remove label={`Remove source ${i + 1}`} onClick={() => sources.removeValue(i)} />
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => sources.pushValue({ label: "", url: "", detail: "" })}
+              >
+                <Plus className="size-4" />
+                Add source
+              </Button>
+            </div>
+          )}
+        </form.Field>
+      </Group>
+
+      {refusal && (
+        <div ref={(el) => el?.scrollIntoView({ block: "center" })}>
+          <Alert variant="destructive">
+            <AlertDescription>{refusal}</AlertDescription>
+          </Alert>
+        </div>
+      )}
+
+      <div className="flex gap-3">
+        <form.Subscribe selector={(s) => s.isSubmitting}>
+          {(saving) => (
+            <Button type="submit" disabled={saving}>
+              {saving ? "Saving…" : id ? "Save changes" : "Add to tree"}
+            </Button>
+          )}
+        </form.Subscribe>
+        <Button asChild variant="ghost">
+          <Link
+            href={LIST_HREF}
+            onClick={() => {
+              form.reset();
+              setRefusal(null);
+            }}
+          >
+            Cancel
+          </Link>
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="rounded-xl border border-border bg-card p-5">
+      <legend className="sr-only">{title}</legend>
+      <p aria-hidden className="mb-4 text-xs font-semibold uppercase tracking-[3px] text-primary">
+        {title}
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+function Area({
+  id,
+  name,
+  label,
+  value,
+  error,
+  onChange,
+  onBlur,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  value: string;
+  error?: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+}) {
+  return (
+    <div className="min-w-0 flex-1 sm:col-span-2">
+      <Label htmlFor={id} className="mb-1.5 block text-xs font-normal text-muted-foreground">
+        {label}
+      </Label>
+      <Textarea
+        id={id}
+        name={name}
+        rows={3}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+      />
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Remove({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" size="icon" aria-label={label} onClick={onClick} className="mt-5 shrink-0">
+      <X className="size-4" />
+    </Button>
+  );
+}
