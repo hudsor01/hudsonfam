@@ -37,8 +37,22 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 
 **Shipped:** **v7.0 Security & Dependency Hardening, closed 2026-12-29 (tag `v7.0`).** 61/61 requirements across 10 phases (41-50), live in production. _(Prior: v6.0 Photo Management Overhaul, closed 2026-06-27.)_
 
-**Current milestone:** none. The dependency batch and recipe search by ingredient followed v7.0; start the next milestone with `/gsd-new-milestone`.
+**Current milestone:** v8.0 Family Stories (below).
 **Re-platform context:** K3s homelab offline indefinitely (flood; equipment in storage). Data is safe but disconnected — recoverable later via FUTURE-01.
+
+## Current Milestone: v8.0 Family Stories
+
+**Goal:** Make it easy for relatives to add photos and memories, and make what is already here tell its story: who, when and where.
+
+**Target features:**
+- The In Memory page shows all his photos and the memories relatives share
+- Photos show who, when and where, and link to the family tree
+- A "Share a photo or memory" button that needs no account; the owner approves everything first
+- Ready to invite about five relatives, whose uploads also wait for approval
+- A home page with the newest photos and memories, the tree and the In Memory page
+- The smaller fixes from the 2026-12-30 audit: link previews, photo descriptions, faint text, recipes on a phone
+
+Requirements: `.planning/REQUIREMENTS.md` (32). Phases continue from 51.
 
 ## Last Milestone: v7.0 Security & Dependency Hardening (shipped 2026-12-29)
 
@@ -71,7 +85,7 @@ Details: `.planning/milestones/v7.0-ROADMAP.md`.
 **Carried forward (FUTURE backlog):**
 - **FUTURE-01:** Restore homelab Postgres → migrate data into Neon once equipment is back online (data safe but disconnected).
 - **FUTURE-02:** Re-enable live homelab monitoring (un-park the CLOUD-04 admin dashboard) when the cluster returns. (`src/proxy.ts` deleted in Phase 44; site-wide headers now live in `next.config.ts` `headers()`.)
-- **FUTURE-03:** Remaining recipe back-matter from the physical book — Menu Making prose, the ~100-menu Menus section (pairs with build-your-own-menu), Table Service.
+- **FUTURE-03:** Closed 2026-12-30 by the owner: the 1,000 recipes are enough. No Menu Making, Menus or Table Service pages.
 - **FUTURE-04:** Recipe full-text search across ingredients/steps. Done 2026-12-29.
 
 **Tech debt / deferred (from v5.0 close):**
@@ -106,6 +120,8 @@ Details: `.planning/milestones/v7.0-ROADMAP.md`.
 - **(v7.0, Phase 44)** Published photos cache `public, max-age=300` (CDN 55 min), never `immutable`; unpublished photos are `private, no-store`
 - **(v7.0, Phase 45)** No `.env.example`. This is a private family project, not open source, so no env template is kept. The env var names are documented in the CLAUDE.md "Environment Variables" section, and values live only in `.env.local` and Vercel. New env vars (e.g. `RESEND_API_KEY`) are added to CLAUDE.md and `src/lib/env.ts`, never to a template file.
 - **(v7.0, close)** Stay on Prisma 7 for now (2026-12-29): Prisma 8 needs a full data-layer rewrite, and 8.0.1 fails `bun audit` through `tar` 7.5.24. Prisma 7 is maintained until 2028-06-22. Until a stable 7.x ships a patched `mysql2`, an owner-approved override pins it to 3.27.0
+- **(v8.0)** Anything sent in by someone other than the owner waits for the owner's approval before it is public
+- **(v8.0)** Faint gold and grey text is darkened to 4.5:1. This changes the Phase 49 D-13 decision for that text only; button and link colours stay
 
 ## Evolution
 
@@ -123,4 +139,4 @@ This document evolves at phase transitions and milestone boundaries.
 3. Audit Out of Scope — reasons still valid?
 4. Update Context with current state
 
-Last updated: 2026-12-29 after v7.0 milestone
+Last updated: 2026-12-30, milestone v8.0 started
