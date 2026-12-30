@@ -23,7 +23,7 @@ export function UserNav() {
     return (
       <Link
         href="/login"
-        className="text-accent hover:text-accent/80 transition-colors contrast-more:underline"
+        className="text-primary hover:text-primary/80 transition-colors contrast-more:underline"
       >
         Sign In
       </Link>

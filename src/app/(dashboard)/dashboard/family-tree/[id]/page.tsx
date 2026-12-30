@@ -16,10 +16,16 @@ import { personOptions } from "../person-options";
 
 export const metadata: Metadata = { title: "Edit Family Tree" };
 
-export default async function EditPersonPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EditPersonPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string | string[] }>;
+}) {
   await connection();
   await requireFamilyTreeEditor();
-  const { id } = await params;
+  const [{ id }, { from }] = await Promise.all([params, searchParams]);
   const { people, versions } = await loadPeople();
   if (!Object.hasOwn(people, id)) notFound();
   const person = people[id];
@@ -66,6 +72,7 @@ export default async function EditPersonPage({ params }: { params: Promise<{ id:
         version={versions[id]}
         initial={personToForm(person)}
         options={personOptions(people, id)}
+        returnTo={from === "tree" ? `/family-tree?person=${id}` : undefined}
       />
     </div>
   );

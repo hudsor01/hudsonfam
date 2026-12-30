@@ -265,3 +265,37 @@ export function treeProblem(people: People, changed: PersonChange[]): string | n
   }
   return null;
 }
+
+/** Everything in a tree that is possible but unlikely enough to be a slip. */
+function doubts(people: People): Set<string> {
+  const found = new Set<string>();
+  const year = (s?: string) => Number(yearOf(s) ?? Number.NaN);
+  const listed = new Set<string>();
+  for (const p of Object.values(people)) {
+    const born = year(p.birth);
+    for (const [id, oldest, after] of [
+      [p.father, 80, 1],
+      [p.mother, 55, 0],
+    ] as const) {
+      const parent = id ? people[id] : undefined;
+      if (!parent) continue;
+      const age = born - year(parent.birth);
+      if (age < 13 || age > oldest) {
+        found.add(`${parent.name} would have been ${age} when ${p.name} was born.`);
+      }
+      if (born > year(parent.death) + after) {
+        found.add(`${p.name} (born ${born}) would have been born after ${parent.name} died (${year(parent.death)}).`);
+      }
+      const key = `${parent.id} ${p.name.trim().toLowerCase()}`;
+      if (listed.has(key)) found.add(`${parent.name} would have two children called ${p.name}.`);
+      listed.add(key);
+    }
+  }
+  return found;
+}
+
+/** The doubts this edit brings in. Ones already in the tree have been accepted, or come from the records. */
+export function newDoubts(before: People, after: People): string[] {
+  const known = doubts(before);
+  return [...doubts(after)].filter((d) => !known.has(d));
+}

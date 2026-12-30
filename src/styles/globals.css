@@ -149,7 +149,7 @@
   --card-foreground: #43342a;
   --popover: #fffdf8;
   --popover-foreground: #43342a;
-  --primary: #c0673f; /* terracotta */
+  --primary: #ad5833; /* terracotta */
   --primary-foreground: #fffdf8;
   --secondary: #f0e7d6; /* light warm beige */
   --secondary-foreground: #43342a;
@@ -161,7 +161,7 @@
   --destructive-foreground: #fffdf8;
   --border: #eadfce; /* warm beige */
   --input: #eadfce;
-  --ring: #c0673f;
+  --ring: #ad5833;
 
   /* Custom tokens */
   --text-dim: #9a8c7c; /* light taupe */
@@ -171,12 +171,12 @@
   /* Sidebar */
   --sidebar: #fffdf8;
   --sidebar-foreground: #43342a;
-  --sidebar-primary: #c0673f;
+  --sidebar-primary: #ad5833;
   --sidebar-primary-foreground: #fffdf8;
   --sidebar-accent: #d9a24b;
   --sidebar-accent-foreground: #43342a;
   --sidebar-border: #eadfce;
-  --sidebar-ring: #c0673f;
+  --sidebar-ring: #ad5833;
 }
 
 /* ───────────────────────────────────────────────────────────────────────────

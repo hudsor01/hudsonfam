@@ -89,6 +89,12 @@ describe('globals.css base layer', () => {
     expect(base).not.toMatch(/outline-color: color-mix/);
   });
 
+  it('keeps primary readable as small text and behind white text (>= 4.5:1)', () => {
+    for (const surface of ['background', 'card', 'primary-foreground']) {
+      expect(contrast(rootToken('primary'), rootToken(surface))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('keeps the ring token at WCAG 1.4.11 focus contrast (>= 3:1) on page and card surfaces', () => {
     const ring = rootToken('ring');
     expect(contrast(ring, rootToken('background'))).toBeGreaterThanOrEqual(3);

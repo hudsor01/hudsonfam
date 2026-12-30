@@ -65,3 +65,22 @@ svg[role="tree"] g[role="treeitem"]:focus-visible {
   outline-offset: 2px;
   border-radius: 10px;
 }
+
+/* The chart is printed sideways, as it is far wider than it is tall. The class is
+   only there while it prints: the page stays in the document, hidden, after the
+   reader moves on, and must not turn a recipe on its side. */
+@page family-tree {
+  size: landscape;
+  margin: 1cm;
+}
+
+@media print {
+  .printing-tree body {
+    page: family-tree;
+  }
+
+  /* Or their height runs on to a second, blank sheet. */
+  .printing-tree .min-h-screen {
+    min-height: 0;
+  }
+}

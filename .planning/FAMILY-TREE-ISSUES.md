@@ -1,16 +1,89 @@
-# Family tree: issues from the live Chrome test
+# Family tree: issues
+
+## Round 3: full retest, 2026-12-30
+
+Tested (Central time) after PR #56: the live site in the owner's Chrome and in Chromium and WebKit (phone, tablet, landscape, touch, keyboard, slow connection, axe accessibility check), and the editor on a local copy with test data. Nothing was saved to the live tree. 19 to 41 are fixed on branch `fix/family-tree-round-3`; 42 and 43 are for the owner. The text below describes how things were.
+
+### Fix first
+
+- [x] **19. Search misses people unless the words are typed exactly as written.** "robert hudson" finds no one, because the entries have a middle name or initial. Same in the People tab and the editor's list. The parent picker already matches word by word (`matchNames`): use it in all three.
+- [x] **20. The person panel leaves out the husband or wife.** The card says "m. <name>", the panel never does (`DetailPanel.tsx`). 14 people have a spouse recorded; for 8 of them the panel shows nothing about a marriage at all.
+- [x] **21. On a phone, the panel hides the card you tapped.** It covers most of the chart, and tapping outside does not close it. In WebKit the page behind also shows through the panel text (`bg-paper/95`).
+- [x] **22. The chart is hard to use from a keyboard.** At full depth it takes 108 presses of Tab to get from Depth to the zoom buttons. Arrow keys do nothing, Escape does not close the panel, and after Close the keyboard position is lost.
+- [x] **23. Opening someone does not change the address.** A person can't be shared by copying it, and Back leaves the tree instead of going to the previous person. `?person=` links already work.
+
+### Public page
+
+- [x] **24. Screen readers get the wrong Depth and no selection.** The slider reads "4" while the page says "6 gens"; the selected card is not marked and the panel has no name.
+- [x] **25. Low contrast** (4.5:1 is the minimum for small text). White on terracotta, such as the selected tab, and small terracotta headings are 3.93:1. "Sign In" in the menu is 2.08:1. These are site-wide colours.
+- [x] **26. The hint is wrong on touch screens:** it says "scroll to zoom" and "click". Dragging and pinching both work.
+- [x] **27. Very little chart on a sideways phone or at 200% browser zoom:** about 213 and 245 px high, two rows of cards. The header and footer take the rest.
+- [x] **28. The People search is cleared** after opening someone, so going through several matches means typing it again each time.
+- [x] **29. A shared link shows the general site preview,** "The Hudson Family, Photos and memories…", not the family tree.
+- [x] **30. A link to someone no longer in the tree** opens the normal chart without saying so.
+- [x] **31. One long name is cut though the card has room:** the last letters, "V" for the fifth, are lost (`cardName` counts letters, not width).
+
+### Editor
+
+- [x] **32. The same person can be added twice.** An exact name under the same parent is accepted without a warning.
+- [x] **33. Unlikely dates are accepted.** A parent aged 1 or 115 at the birth passes. A child older than the parent is refused correctly. Warn, don't block: old records can be odd.
+- [x] **34. Save is far away on a phone:** about 3,000 px below the top of the form. Keep it in view.
+- [x] **35. After Edit from the tree, saving goes to the editor's list,** not back to that person in the tree.
+- [x] **36. "Add source" does not move to the new boxes,** so they have to be clicked. "Add note" uses the same code.
+- [x] **37. An editor page for someone who doesn't exist** shows the public "Page Not Found" inside the dashboard, with a second site header and no way back to the editor.
+- [x] **38. Browser Back does not ask about unsaved edits.** Forward brings the draft back, so little is lost.
+- [x] **39. Breadcrumbs are built incorrectly for screen readers** (list items outside their list). Affects the whole dashboard.
+
+### Improvements
+
+- [x] **40. List brothers and sisters in the panel,** next to parents and children.
+- [x] **41. Printing:** today it cuts the chart off at the right and prints the buttons and slider. Print the whole chart on one page.
+
+### For the owner
+
+- [ ] **42. One date to check.** Joseph Sasser's death is 16 December 1806, but James Gale Hale Sasser is recorded as his son, born 1810. Not a site fault; the records need a look.
+- [ ] **43. The family tree is not in the sitemap** given to search engines, although every other public section checked is. Decide whether to add it.
+
+### Worked
+
+Opening on 3 generations, Depth, zoom, Fit, drag, pinch, hover label, tabs keeping the view, the button strip, parent and child links, Edit link only for the owner. Editor: add, edit, double-click on Save, saving while offline (draft kept), too-long and blank names, missing year, no parent, death before birth. No sideways scrolling on a phone and no console errors on live.
+
+Speed on a slow phone connection: main content at 1.8 s, nothing jumps while loading, zooming stays smooth at full depth.
+
+Source links: 16 of 27 answered an automated check. The other 11 are on sites that refuse one; 6 of those were opened in Chrome and all work, 5 were not opened.
+
+Live tree: 107 people, all identical to the original records.
+
+### How they were fixed, and the limits
+
+- Terracotta is slightly darker across the whole site (`#c0673f` to `#ad5833`), so small text in it is 4.55:1 or better. The three email templates in `docs/email-templates/` match, but the copies hosted at Resend keep the old colour until they are uploaded again.
+- The panel also lists who someone had children with. It does not call them a spouse, because the records do not always say so.
+- Unlikely details are questioned once, when they are entered: a parent under 13, a mother over 55, a father over 80, a birth after a parent's death, or the same name twice under one parent. What is already in the tree is not questioned.
+- Asking before the browser's Back needs a browser with the Navigation API. Elsewhere Back still leaves, and Forward brings the draft back.
+- Printing uses the depth on screen. With every generation shown, one page is too small to read on paper; save it as a PDF and zoom in. Printing from an iPhone was not tested.
+- Found while fixing: pressing Back again within a fifth of a second of "Keep editing" left the dialog behind its own backdrop, where it could not be clicked. Fixed in the shared dialog.
+- The accessibility check still flags some card labels. That is a false alarm: it joins the lines on a card without a space.
+
+## Round 2: 2026-12-30, fixed in PR #56
+
+- [x] Names too small when opening someone far back.
+- [x] Chart left tiny, with the wrong person's panel, after lowering Depth.
+- [x] Switching tabs lost the zoom and position.
+- [x] Zoom buttons covered cards.
+
+## Round 1: live Chrome test, 2026-12-29, fixed in PR #55
 
 Tested 2026-12-29 (Central) on production, signed in as the owner, Chrome at 1680 px wide.
-All fixed on branch `fix/family-tree-issues`, except 17, which was not a bug. The text below describes how things were. Paths: editor = `src/app/(dashboard)/dashboard/family-tree/`, tree = `src/components/family-tree/`.
+All fixed, except 17, which was not a bug. The text below describes how things were. Paths: editor = `src/app/(dashboard)/dashboard/family-tree/`, tree = `src/components/family-tree/`.
 
-## Fix first
+### Fix first
 
 - [x] **1. Unsaved edits are lost without a warning.** Reloading the edit page discards the form silently. Clicking away gives no warning either, though Back restores the draft. Cause: no unsaved-changes guard anywhere in `src`.
 - [x] **2. Some text is too pale to read comfortably** (4.5:1 is the minimum for small text). "born …" on chart cards 2.24:1 (`fill-gold`, `FamilyChart.tsx:409`); footer link 2.08:1 (`text-accent/70`, `(public)/layout.tsx:101`, every public page); `text-dim` 2.99:1 (counts in the People tab, last line of Method).
 - [x] **3. An old Undo comes back after a later change.** After delete, undo, delete again, both deletions offer Undo. The older one is out of date. Cause: `canUndo` in `store.ts` only compares the person's current state, not whether a newer change exists.
 - [x] **4. Delete is offered when it will be refused.** For someone with children, the dialog says they leave the tree right away and only refuses after Delete is pressed. It should say so up front (`delete-person.tsx`).
 
-## Editor
+### Editor
 
 - [x] **5. Parent search matches too loosely.** "angela" also lists Elizabeth Garlington. Cause: the picker's default fuzzy matching, which also searches the hidden id (`parent-picker.tsx`).
 - [x] **6. "Changes saved" appears when nothing changed.** No history entry is added, so only the message is wrong (`person-form.tsx:64`).
@@ -19,7 +92,7 @@ All fixed on branch `fix/family-tree-issues`, except 17, which was not a bug. Th
 - [x] **9. The "Living" switch has no visible effect.** It is saved and checked against "Died", but the public page never uses it. Explain it or remove it.
 - [x] **10. Side panel: hover looks the same as the current page,** so two items can look selected (`sidebar.tsx:477`, both use `sidebar-accent`). Affects the whole dashboard.
 
-## Public page
+### Public page
 
 - [x] **11. The hint text overlaps cards** at the bottom left of the chart (`FamilyChart.tsx:314`, no background).
 - [x] **12. The opening view cuts off the bottom row of cards** on a 1680 x 968 screen.
@@ -28,7 +101,7 @@ All fixed on branch `fix/family-tree-issues`, except 17, which was not a bug. Th
 - [x] **15. The person panel stays open on the Method tab,** where it is unrelated to the text and narrows it.
 - [x] **16. No way to edit from the tree.** The owner has to go back to the editor and search for the person again.
 
-## Speed
+### Speed
 
 Nothing in the family tree was slow.
 
@@ -45,13 +118,13 @@ Nothing in the family tree was slow.
 - [x] **17. Not a bug: side panel links are requested twice.** The two requests fetch different parts of each page, its outline and then its content. That is how Next.js loads links in advance.
 - [x] **18. Recent photos on the dashboard overview appear late** on first load: two of the four were blank for a moment. Not timed.
 
-## Limits of the fixes
+### Limits of the fixes
 
 - 12: the chart now opens on 3 generations (owner decision 2026-12-29), which fit on a desktop screen. With Depth at its maximum, the newest rows are still below the edge on screens under about 900 px tall.
 - 13: the whole tree still can't be readable at once. Pointing at a card now shows the name and dates at normal size.
 - 2: fixed in the tree and the footers. Other pages still use the same pale colours (`text-dim`, `text-accent`), including "Sign In" in the public menu.
 
-## Worked
+### Worked
 
 Search (name and nickname), add, edit, delete, undo, view in tree, picking parents, People and Method tabs, depth, zoom, fit, drag, links between relatives. Refused correctly: no name, a date without a year, a phone number in a note, a `javascript:` address, removing the only parent, deleting someone with children. The root person has no Delete button. No console errors in the pages checked.
 

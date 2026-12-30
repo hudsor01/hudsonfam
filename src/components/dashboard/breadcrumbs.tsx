@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -28,7 +29,7 @@ export function DashboardBreadcrumbs({ items }: DashboardBreadcrumbsProps) {
         {items.map((item, i) => {
           const isLast = i === items.length - 1;
           return (
-            <span key={i} className="contents">
+            <Fragment key={i}>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
                 {isLast || !item.href ? (
@@ -41,7 +42,7 @@ export function DashboardBreadcrumbs({ items }: DashboardBreadcrumbsProps) {
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>
-            </span>
+            </Fragment>
           );
         })}
       </BreadcrumbList>

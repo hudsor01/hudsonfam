@@ -24,6 +24,7 @@ import {
   assignParents,
   changesBetween,
   describeChange,
+  newDoubts,
   personFromForm,
   personToForm,
   samePerson,
@@ -32,6 +33,7 @@ import {
   type People,
   type SavedChange,
 } from "@/lib/family-tree/edit";
+import { matchesNames } from "@/lib/family-tree/names";
 import { PEOPLE } from "@/lib/family-tree/people";
 import { EMPTY_PERSON, personFormSchema } from "@/lib/family-tree/person-schema";
 import { fromRow, toRow } from "@/lib/family-tree/store";
@@ -146,11 +148,47 @@ describe("family tree history", () => {
   });
 });
 
+describe("family tree search", () => {
+  it("finds a name by any of its words, in any order", () => {
+    const names = ["Robert Winston Hudson Sr.", undefined, "Bob O\u2019Neil"];
+    for (const typed of ["", "robert hudson", "hudson rob", "Hudson,  Robert", "bob", "o'neil"]) {
+      expect(matchesNames(typed, names), typed).toBe(true);
+    }
+    expect(matchesNames("robert moak", names)).toBe(false);
+    expect(matchesNames("jose", ["Jos\u00e9 Garc\u00eda"])).toBe(true);
+  });
+});
+
+describe("family tree doubts", () => {
+  const alice = PEOPLE["alice-moak"]; // born 1875
+  const withChild = (child: object) => ({
+    ...PEOPLE,
+    kid: { id: "kid", name: "Kid", sex: "?", mother: alice.id, ...child } as const,
+  });
+
+  it("questions a parent's age, a birth after a parent's death, and a name used twice", () => {
+    expect(newDoubts(PEOPLE, withChild({ birth: "1900" }))).toEqual([]);
+    expect(newDoubts(PEOPLE, withChild({ birth: "1876" }))).toEqual([
+      "Alice Moak would have been 1 when Kid was born.",
+    ]);
+    expect(newDoubts(PEOPLE, withChild({ birth: "1990" }))).toHaveLength(1);
+    const twice = { ...PEOPLE, twin: { ...PEOPLE["evan-luther"], id: "twin" } };
+    expect(newDoubts(PEOPLE, twice).join()).toMatch(/two children called Evan Luther/);
+    const orphan = { ...withChild({ birth: "1900" }), [alice.id]: { ...alice, death: "1890" } };
+    expect(newDoubts(PEOPLE, orphan).join()).toMatch(/after Alice Moak died \(1890\)/);
+  });
+
+  it("does not repeat a doubt the tree already had", () => {
+    const before = withChild({ birth: "1876" });
+    expect(newDoubts(before, { ...before, kid: { ...before.kid, notes: ["A"] } })).toEqual([]);
+  });
+});
+
 describe("family tree actions", () => {
   const owner = { user: { role: "owner", email: "Owner@Test.com", emailVerified: true } };
   const version = new Date("2026-01-01");
   const child = { ...EMPTY_PERSON, name: "New Child", parentA: "evan-luther" };
-  const add = () => savePerson({ id: null, version: null, parentOf: null, values: child });
+  const add = () => savePerson({ id: null, version: null, parentOf: null, values: child, confirmed: false });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -185,10 +223,19 @@ describe("family tree actions", () => {
     expect(updateTag).toHaveBeenCalledWith("family-tree");
   });
 
+  it("asks about something unlikely, and saves it once confirmed", async () => {
+    const values = { ...child, name: "Evan Luther", parentA: "chris-luther" };
+    const save = (confirmed: boolean) =>
+      savePerson({ id: null, version: null, parentOf: null, values, confirmed });
+    expect(await save(false)).toMatchObject({ ok: false, unlikely: true });
+    expect(prismaMock.familyPerson.create).not.toHaveBeenCalled();
+    expect(await save(true)).toEqual({ ok: true, changed: true });
+  });
+
   it("writes nothing when a save is refused or out of date", async () => {
     const evan = PEOPLE["evan-luther"];
     const save = (v: string, values: object) =>
-      savePerson({ id: evan.id, version: v, parentOf: null, values: { ...personToForm(evan), ...values } });
+      savePerson({ id: evan.id, version: v, parentOf: null, values: { ...personToForm(evan), ...values }, confirmed: false });
     expect(await save("old", {})).toMatchObject({ ok: false, message: expect.stringMatching(/changed since/) });
     expect(await save(version.toISOString(), { parentA: "" })).toMatchObject({ ok: false });
     expect(await deletePerson("chris-luther")).toMatchObject({ ok: false });
@@ -202,7 +249,7 @@ describe("family tree actions", () => {
 
   it("says so, and writes nothing, when a save changes nothing", async () => {
     const evan = PEOPLE["evan-luther"];
-    const same = { id: evan.id, version: version.toISOString(), parentOf: null, values: personToForm(evan) };
+    const same = { id: evan.id, version: version.toISOString(), parentOf: null, values: personToForm(evan), confirmed: false };
     expect(await savePerson(same)).toEqual({ ok: true, changed: false });
     expect(prismaMock.familyChange.create).not.toHaveBeenCalled();
     expect(updateTag).not.toHaveBeenCalled();

@@ -80,7 +80,7 @@ export function MobileNav({ links }: { links: NavLink[] }) {
               <Link
                 href="/login"
                 onClick={() => setOpen(false)}
-                className="px-3 py-2.5 rounded-md text-sm text-accent hover:bg-background transition-colors block"
+                className="px-3 py-2.5 rounded-md text-sm text-primary hover:bg-background transition-colors block"
               >
                 Sign In
               </Link>

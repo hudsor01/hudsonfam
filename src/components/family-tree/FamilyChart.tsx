@@ -10,6 +10,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
+import { flushSync } from "react-dom";
 import { NODE_W, NODE_H, lifespan } from "@/lib/family-tree/tree";
 import type { FamilyLayout, FamilyNode } from "@/lib/family-tree/family";
 
@@ -17,6 +18,8 @@ interface Props {
   layout: FamilyLayout;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** A click or tap on the empty part of the chart. */
+  onClear: () => void;
   /** Held by the page, so the chart comes back as it was left after another tab. */
   view: View;
   setView: Dispatch<SetStateAction<View>>;
@@ -66,6 +69,7 @@ export default function FamilyChart({
   layout,
   selectedId,
   onSelect,
+  onClear,
   view,
   setView,
   trackRef,
@@ -95,6 +99,10 @@ export default function FamilyChart({
   /** The card under the pointer or focus, named in full when the cards are too small to read. */
   const [pointedAt, setPointedAt] = useState<string | null>(null);
   const [isDragging, setDragging] = useState(false);
+  /** The card last reached from the keyboard, and who was open at the time. */
+  const [focused, setFocused] = useState<{ id: string; open: string | null } | null>(null);
+  /** On paper the chart is drawn whole, whatever part of it is on screen. */
+  const [isPrinting, setPrinting] = useState(false);
   /** Fingers or mouse buttons currently down, by pointer id. */
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   /** How far this press has moved, so the end of a drag is not taken as a click. */
@@ -241,6 +249,39 @@ export default function FamilyChart({
     return () => el.removeEventListener("wheel", onWheel);
   }, [zoomAt]);
 
+  useEffect(() => {
+    const sheet = document.documentElement.classList;
+    const start = () => {
+      sheet.add("printing-tree");
+      flushSync(() => setPrinting(true));
+    };
+    const end = () => {
+      sheet.remove("printing-tree");
+      setPrinting(false);
+    };
+    window.addEventListener("beforeprint", start);
+    window.addEventListener("afterprint", end);
+    return () => {
+      window.removeEventListener("beforeprint", start);
+      window.removeEventListener("afterprint", end);
+    };
+  }, []);
+
+  // One stop for Tab in the whole chart; the arrow keys move between cards.
+  const tabStop =
+    [focused?.open === selectedId ? focused?.id : null, selectedId].find(
+      (id) => id && layout.byId.has(id),
+    ) ?? layout.nodes.find((n) => n.isRoot)?.person.id;
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const from = layout.byId.get((e.target as Element).getAttribute("data-person") ?? "");
+    if (!from || e.altKey || e.ctrlKey || e.metaKey) return;
+    const to = neighbour(layout, from, e.key);
+    if (to === undefined) return;
+    e.preventDefault();
+    if (to) focusPerson(wrapRef.current, to.person.id);
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     (e.target as Element).setPointerCapture?.(e.pointerId);
     if (pointers.current.size === 0) travel.current = 0;
@@ -281,9 +322,9 @@ export default function FamilyChart({
     pointedAt && !isDragging && view.k < MIN_READABLE_K ? layout.byId.get(pointedAt) : undefined;
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-canvas">
+    <div className="relative h-full w-full overflow-hidden bg-canvas print:h-auto">
       {/* Dot grid, drawn as an SVG pattern: the site allows no CSS gradients. */}
-      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.55]">
+      <svg aria-hidden="true" className="no-print pointer-events-none absolute inset-0 h-full w-full opacity-[0.55]">
         <pattern id="tree-grid" width="28" height="28" patternUnits="userSpaceOnUse">
           <circle cx="1" cy="1" r="1" fill="var(--tree-grid)" />
         </pattern>
@@ -292,7 +333,7 @@ export default function FamilyChart({
 
       <div
         ref={wrapRef}
-        className={`absolute inset-y-0 left-0 right-12 ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
+        className={`absolute inset-y-0 left-0 right-12 print:static print:mt-6 ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -302,9 +343,20 @@ export default function FamilyChart({
           // Letting go after a drag still fires a click on the card underneath.
           if (travel.current > 5) e.stopPropagation();
         }}
+        onClick={onClear}
+        onKeyDown={onKeyDown}
       >
-        <svg className="h-full w-full" role="tree" aria-label="Hudson family tree">
-          <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
+        <svg
+          className="h-full w-full print:h-auto print:max-h-[6.5in]"
+          role="tree"
+          aria-label="Hudson family tree. Use the arrow keys to move between people."
+          viewBox={isPrinting ? `-4 -4 ${layout.width + 8} ${layout.height + 8}` : undefined}
+        >
+          <g
+            transform={
+              isPrinting ? undefined : `translate(${view.x},${view.y}) scale(${view.k})`
+            }
+          >
             {/* Connectors first, so the cards sit on top of them.
 
                 One bracket per couple, never a line per child. Routing each
@@ -393,6 +445,8 @@ export default function FamilyChart({
                 key={n.person.id}
                 node={n}
                 selected={selectedId === n.person.id}
+                tabStop={tabStop === n.person.id}
+                onFocus={(id) => setFocused({ id, open: selectedId })}
                 onSelect={(id) => {
                   clicked.current = id;
                   onSelect(id);
@@ -408,7 +462,7 @@ export default function FamilyChart({
       {named && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute w-max max-w-56 -translate-x-1/2 -translate-y-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-center text-[13px] text-ink shadow-card"
+          className="no-print pointer-events-none absolute w-max max-w-56 -translate-x-1/2 -translate-y-full rounded-md border border-line bg-paper px-2.5 py-1.5 text-center text-[13px] text-ink shadow-card"
           // Kept clear of the edges, where half of it would be cut off.
           style={{
             left: `clamp(7.5rem, ${view.x + (named.x + NODE_W / 2) * view.k}px, calc(100% - 7.5rem))`,
@@ -424,7 +478,7 @@ export default function FamilyChart({
 
       {/* A strip of their own, so they never cover a card. The buttons sit high
           enough to clear the floating "My Menu" button. */}
-      <div className="absolute inset-y-0 right-0 flex w-12 flex-col items-center justify-end gap-1.5 border-l border-line bg-canvas pb-10">
+      <div className="no-print absolute inset-y-0 right-0 flex w-12 flex-col items-center justify-end gap-1.5 border-l border-line bg-canvas pb-10">
         <ControlBtn onClick={() => zoomBy(1.3)} label="Zoom in">+</ControlBtn>
         <ControlBtn onClick={() => zoomBy(1 / 1.3)} label="Zoom out">
           −
@@ -436,11 +490,51 @@ export default function FamilyChart({
         </ControlBtn>
       </div>
 
-      <p className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-canvas/95 px-2 py-1 text-[11px] text-muted-foreground">
-        Drag to pan · scroll to zoom · click anyone for their sources
+      {/* No longer needed once someone is open, when the chart has less room. */}
+      <p
+        hidden={selectedId !== null}
+        className="no-print pointer-events-none absolute bottom-3 left-3 rounded-md bg-canvas/95 px-2 py-1 text-[11px] text-muted-foreground"
+      >
+        <span className="pointer-coarse:hidden">
+          Drag to pan · scroll to zoom · click anyone for their sources
+        </span>
+        <span className="hidden pointer-coarse:inline">
+          Drag to move · pinch to zoom · tap anyone for their sources
+        </span>
       </p>
     </div>
   );
+}
+
+/** Moves the keyboard to someone's card, or to their row in the People tab. */
+export function focusPerson(within: Element | null, id: string) {
+  within
+    ?.querySelector<HTMLElement | SVGElement>(`[data-person="${CSS.escape(id)}"]`)
+    ?.focus({ preventScroll: true });
+}
+
+/**
+ * Who an arrow key leads to: up to a parent, down to a child, sideways along the
+ * row. Null when there is no one that way, undefined for any other key.
+ */
+function neighbour(layout: FamilyLayout, from: FamilyNode, key: string) {
+  const nearest = (nodes: FamilyNode[]) =>
+    nodes.reduce<FamilyNode | null>(
+      (a, b) => (a && Math.abs(a.x - from.x) <= Math.abs(b.x - from.x) ? a : b),
+      null,
+    );
+  const row = (side: (n: FamilyNode) => boolean) =>
+    nearest(layout.nodes.filter((n) => n.depth === from.depth && side(n)));
+  switch (key) {
+    case "ArrowUp":
+      return nearest(layout.nodes.filter((n) => from.parents.includes(n.person.id)));
+    case "ArrowDown":
+      return nearest(layout.nodes.filter((n) => n.parents.includes(from.person.id)));
+    case "ArrowLeft":
+      return row((n) => n.x < from.x);
+    case "ArrowRight":
+      return row((n) => n.x > from.x);
+  }
 }
 
 function ControlBtn({
@@ -467,13 +561,17 @@ function ControlBtn({
 function PersonCard({
   node,
   selected,
+  tabStop,
   onSelect,
+  onFocus,
   onReveal,
   onPoint,
 }: {
   node: FamilyNode;
   selected: boolean;
+  tabStop: boolean;
   onSelect: (id: string) => void;
+  onFocus: (id: string) => void;
   onReveal: (id: string) => void;
   onPoint: (id: string | null) => void;
 }) {
@@ -486,6 +584,7 @@ function PersonCard({
   // its subject relates to Richard — that would make one person the centre of
   // everyone else's entry.
   const caption = person.spouse ? `m. ${person.spouse}` : "";
+  const birthSurname = person.birthName?.split(" ").at(-1);
 
   return (
     <g
@@ -495,10 +594,16 @@ function PersonCard({
         onSelect(person.id);
       }}
       className="cursor-pointer"
-      tabIndex={0}
+      data-person={person.id}
+      tabIndex={tabStop ? 0 : -1}
       role="treeitem"
-      aria-label={dates ? `${person.name}, ${dates}` : person.name}
+      aria-selected={selected}
+      aria-level={node.depth + 1}
+      aria-label={[person.name, dates, birthSurname && `born ${birthSurname}`, caption]
+        .filter(Boolean)
+        .join(", ")}
       onFocus={(e) => {
+        onFocus(person.id);
         // Tabbing can land on a card that is off screen; a click cannot.
         if (!e.currentTarget.matches(":focus-visible")) return;
         onReveal(person.id);
@@ -535,13 +640,13 @@ function PersonCard({
           out as "born X": the genealogical né/née is shorter, but it asks the
           reader to know a French abbreviation and to notice an accent that
           changes with sex. */}
-      {(dates || person.birthName) && (
+      {(dates || birthSurname) && (
         <text x={22} y={42} className="fill-muted-foreground text-[11px]">
           {dates}
-          {person.birthName && (
+          {birthSurname && (
             <>
               {dates ? "  ·  born " : "born "}
-              {truncate(person.birthName.split(" ").slice(-1)[0], 14)}
+              {truncate(birthSurname, 14)}
             </>
           )}
         </text>
@@ -562,12 +667,25 @@ function PersonCard({
  * is in the panel and the label.
  */
 function cardName(name: string) {
-  if (name.length <= 25) return name;
+  if (fitsCard(name)) return name;
   const parts = name.split(" ");
   const short = parts.map((w, i) =>
     i > 0 && i < parts.length - 2 && /^[A-Z][a-z]+$/.test(w) ? `${w[0]}.` : w,
   );
-  return truncate(short.join(" "), 25);
+  let text = short.join(" ");
+  if (fitsCard(text)) return text;
+  while (!fitsCard(`${text}…`)) text = text.slice(0, -1);
+  return `${text}…`;
+}
+
+/** Judged from rough letter widths, as the server can't measure text. */
+function fitsCard(name: string) {
+  const ems = [...name].reduce((sum, c) => {
+    if (/[iljtfrI.,'\u2019 ]/.test(c)) return sum + 0.33;
+    if (/[mwMW]/.test(c)) return sum + 0.9;
+    return sum + (/[A-Z]/.test(c) ? 0.69 : 0.59);
+  }, 0);
+  return ems * 13 <= NODE_W - 22 - 10;
 }
 
 function truncate(s: string, n: number) {

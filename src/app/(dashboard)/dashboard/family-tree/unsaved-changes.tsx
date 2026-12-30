@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertDialog,
@@ -16,10 +16,14 @@ import {
 /**
  * While `active`, asks before a link, a reload or closing the tab throws away
  * what was typed. Links marked `data-discards-changes` go straight through.
+ * Back and Forward can only be held in browsers with the Navigation API; in the
+ * others the draft is still there on returning.
  */
 export function UnsavedChanges({ active, onDiscard }: { active: boolean; onDiscard: () => void }) {
   const router = useRouter();
-  const [leavingFor, setLeavingFor] = useState<string | null>(null);
+  /** Continues to wherever the reader was going. */
+  const [leave, setLeave] = useState<{ go: () => void } | null>(null);
+  const leaving = useRef(false);
 
   useEffect(() => {
     if (!active) return;
@@ -32,19 +36,30 @@ export function UnsavedChanges({ active, onDiscard }: { active: boolean; onDisca
       if ("discardsChanges" in link.dataset) return;
       e.preventDefault();
       e.stopPropagation();
-      setLeavingFor(link.pathname + link.search + link.hash);
+      const href = link.pathname + link.search + link.hash;
+      setLeave({ go: () => router.push(href) });
     };
+    const history = window.navigation;
+    const onNavigate = (e: NavigateEvent) => {
+      if (leaving.current || e.navigationType !== "traverse" || !e.cancelable) return;
+      const { key } = e.destination;
+      e.preventDefault();
+      setLeave({ go: () => void history.traverseTo(key) });
+    };
+    leaving.current = false;
+    history?.addEventListener("navigate", onNavigate);
     window.addEventListener("beforeunload", onBeforeUnload);
     // Captured on the window, so it runs before the link's own handler.
     window.addEventListener("click", onClick, true);
     return () => {
+      history?.removeEventListener("navigate", onNavigate);
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("click", onClick, true);
     };
-  }, [active]);
+  }, [active, router]);
 
   return (
-    <AlertDialog open={leavingFor !== null} onOpenChange={(open) => !open && setLeavingFor(null)}>
+    <AlertDialog open={leave !== null} onOpenChange={(open) => !open && setLeave(null)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
@@ -54,8 +69,9 @@ export function UnsavedChanges({ active, onDiscard }: { active: boolean; onDisca
           <AlertDialogCancel>Keep editing</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
+              leaving.current = true;
               onDiscard();
-              if (leavingFor) router.push(leavingFor);
+              leave?.go();
             }}
           >
             Discard changes
