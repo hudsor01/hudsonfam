@@ -14,10 +14,18 @@ interface PersonToolsProps {
   isAncestor: boolean;
   onAdd: (kind: "child" | "parent") => void;
   onDeleted: () => void;
+  onDeletedFocus: () => void;
 }
 
 /** What the owner can do with the person who is open, besides editing them. */
-export default function PersonTools({ id, tree, isAncestor, onAdd, onDeleted }: PersonToolsProps) {
+export default function PersonTools({
+  id,
+  tree,
+  isAncestor,
+  onAdd,
+  onDeleted,
+  onDeletedFocus,
+}: PersonToolsProps) {
   const { people, rootId } = tree;
   const person = people[id];
   const problem = useMemo(() => {
@@ -39,7 +47,13 @@ export default function PersonTools({ id, tree, isAncestor, onAdd, onDeleted }: 
         </Button>
       )}
       {id !== rootId && (
-        <DeletePerson id={id} name={person.name} problem={problem} onDeleted={onDeleted} />
+        <DeletePerson
+          id={id}
+          name={person.name}
+          problem={problem}
+          onDeleted={onDeleted}
+          onDeletedFocus={onDeletedFocus}
+        />
       )}
     </div>
   );

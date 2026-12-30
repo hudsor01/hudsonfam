@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -24,12 +24,15 @@ interface DeletePersonProps {
   /** Why they can't be deleted as the tree stands; null when they can. */
   problem: string | null;
   onDeleted: () => void;
+  /** Once this has closed: the button that opened it went with their panel. */
+  onDeletedFocus: () => void;
 }
 
-export function DeletePerson({ id, name, problem, onDeleted }: DeletePersonProps) {
+export function DeletePerson({ id, name, problem, onDeleted, onDeletedFocus }: DeletePersonProps) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const deleted = useRef(false);
 
   async function handleDelete() {
     setLoading(true);
@@ -41,6 +44,7 @@ export function DeletePerson({ id, name, problem, onDeleted }: DeletePersonProps
         return;
       }
       toast.success(`${name} deleted`);
+      deleted.current = true;
       onDeleted();
     } catch {
       setError(ACTION_FALLBACK_MESSAGE);
@@ -68,7 +72,13 @@ export function DeletePerson({ id, name, problem, onDeleted }: DeletePersonProps
           Delete
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={(e) => {
+          if (!deleted.current) return;
+          e.preventDefault();
+          onDeletedFocus();
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             {problem ? `${name} can't be deleted yet` : `Delete ${name}?`}

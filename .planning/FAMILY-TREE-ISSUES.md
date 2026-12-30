@@ -1,5 +1,69 @@
 # Family tree: issues
 
+## Round 5: end-to-end test, 2026-12-30
+
+Tested after PR #59 (Central time): the live site signed out and its records, read only; everything that saves, on a local copy. Chromium, WebKit and Firefox; five phone sizes, 320 px, wide screen, rotation and resizing; forced colours, more contrast, large text, no JavaScript, slow connection; odd input, expired sign-in, replayed saves, two windows. Nothing was saved to the live tree. Items 49 to 73 and 75 are fixed on `fix/family-tree-round-5`; how, where it differs from the suggestion:
+
+- 52: all nine cards would only fit a phone at a size nobody can read. It opens where the most cards are whole: five, with none cut, from 375 px wide (four at 320 px).
+- 56: a sideways swipe moves the chart, a pinch zooms about ten times faster than before. Scrolling up and down still zooms, as the hint says.
+- 72: always A to Z now, with no switch. Someone who changed their surname is listed under both.
+- 73: the title changes in the browser. A preview of a shared link still shows the page's own title, as the page does not read who is open on the server.
+
+### Fix first
+
+- [x] **49. The "Living" mark is sent to every visitor.** The editor says "Not shown on the public page". It is not on screen, but the page's source carries it for all 31 people marked. Remove it from what visitors are sent.
+- [x] **50. No reminder when adding a child with an exact birthday.** "The year alone is safer" appears only once Living is switched on, and it starts off. A child born 4 March 2015 was saved to the public page without a word. Also show it for anyone born in the last 110 years with no death.
+- [x] **51. If the sign-in runs out while editing, what was typed is lost.** Save goes to the sign-in page with "Something went wrong". Keep the form open, say so, and let the owner sign in in another tab.
+- [x] **52. On a phone the opening chart shows 3 of its 9 cards whole,** at every size tested, and cuts names at the edge. Fit the three generations, or start centred on one couple's line.
+- [x] **53. Impossible dates are accepted.** "45 June 1931" and the year 9999 save without a question when the parent has no dates. "12345" is read as 1234, and the header then says "back to about 1234". Refuse a day or month that doesn't exist, a year in the future, and digits that aren't a four-digit year.
+
+### Public page
+
+- [x] **54. Search does not find husbands and wives.** 14 people have a spouse recorded by name only; searching for that name says 0 people. Match it and show whose spouse they are.
+- [x] **55. Resizing the window can push the open person off the chart.** From 1440 to 800 px wide, their card ends up outside while the panel stays open. Turning a phone is fine.
+- [x] **56. Trackpads:** a sideways swipe does nothing and a pinch barely zooms (12% for 20 steps, simulated). Swipe should move the chart and pinch should zoom faster.
+- [x] **57. The right mouse button drags the chart.** Only the main button should.
+- [x] **58. Small phones:** at 320 px the hint covers two cards and the Fit button. With the panel open, Zoom in is cut off there and on a 375 x 553 screen (iPhone SE).
+- [x] **59. With forced colours (Windows high contrast), nothing shows which of Chart, People or Method is chosen.**
+- [x] **60. A larger text setting in the browser is only half followed.** Some text doubles and some, such as names in the lists, notes and the buttons, stays small, because it is set in pixels.
+- [x] **61. A very long word or web address runs out of the panel,** which then scrolls sideways.
+- [x] **62. Screen readers meet a stray "Command Palette" heading** at the end of every page. Site-wide, not only the tree.
+
+### Editor
+
+- [x] **63. Contact details get through in some forms:** ten digits with no spaces, a seven-digit number and a street address are all saved. Numbers with dashes or brackets are refused correctly.
+- [x] **64. The keyboard position is lost after deleting someone.** Move to a parent's card.
+- [x] **65. Back after deleting someone** returns to their address with no panel and no "isn't in the tree" notice.
+- [x] **66. "Changes saved" covers part of Save and Cancel** if another form is opened within a few seconds, on a computer. On a phone it sits below them.
+- [x] **67. On a phone, pressing People with a form open** marks People as chosen but the form still covers it.
+- [x] **68. If someone is deleted in another window while being edited,** the message says to refresh, which loses what was typed. Same idea as 46.
+
+- [x] **75. The whole tree went blank while the editor downloaded,** the first time Edit was pressed. Found while fixing 55.
+
+### Improvements
+
+- [x] **69. Nothing on the chart says there is more above.** It opens on 3 of 11 generations and the only clue is the small Depth slider. Mark cards whose parents are hidden, and open them with a press.
+- [x] **70. Fill in the other parent when adding a child** to someone who has children with only one person. Today it starts as "Not recorded", which is easy to miss and splits the family into two brackets.
+- [x] **71. "M. JIM JOHNSON" on a card reads like an initial.** The line is in capitals. Use "Married Jim Johnson" in normal letters.
+- [x] **72. The People tab lists the largest family first,** so a name has to be hunted for. Offer A to Z. Women are listed only under their married name; list the birth name too.
+- [x] **73. Every person's page has the same title,** so browser history, bookmarks and shared links can't be told apart. Put the name in it, and add a Copy link button to the panel. The page also has no preferred ("canonical") address for search engines.
+
+### For the owner
+
+- [ ] **74. One entry born after 1925 has no death date and is not marked Living.** Turn it on, or add the date.
+- 42 (the Sasser dates) and 43 (the sitemap) are still open.
+- 35 people have no dates and 9 have nothing under "What the records show". Everyone has at least one source.
+
+### Worked
+
+- Same results in Chromium, WebKit and Firefox: wheel zoom, drag, Fit, panel, Escape, arrow keys, search, Back.
+- Slow phone connection: main content at 1.2 s, nothing jumps, zooming at full depth stays at 60 frames a second. Without JavaScript the opening chart is still drawn.
+- Editor: add, edit, delete, undo, Enter to save, save with no change, no parent, unsaved-edit warnings, Firefox editing.
+- Access: a save replayed by a signed-out visitor or a family member is refused, and nothing changes.
+- Live: 107 people, identical to the original records, no page errors.
+
+Not tested: a real iPhone or trackpad, a real screen reader, printing from a phone. Source links were not opened again; they were checked in round 3.
+
 ## Round 4: retest after editing moved into the tree, 2026-12-30
 
 44 to 48 are fixed on branch `fix/family-tree-editor-scroll`. The text describes how things were.

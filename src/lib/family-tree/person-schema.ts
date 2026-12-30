@@ -1,15 +1,28 @@
 import { z } from "zod";
 import { FIELD_TOO_LONG_MESSAGE } from "@/lib/action-result";
 import { idSchema } from "@/lib/schemas";
+import { dateProblem } from "./dates";
 
 const short = z.string().trim().max(200, FIELD_TOO_LONG_MESSAGE);
 const long = z.string().trim().max(4000, FIELD_TOO_LONG_MESSAGE);
-/** Free text, but the chart prints a year, so one has to be in there. */
-const date = short.refine((v) => !v || /\d{4}/.test(v), "Include a four-digit year, such as “about 1984”.");
+const date = short.superRefine((v, ctx) => {
+  const message = v && dateProblem(v);
+  if (message) ctx.addIssue({ code: "custom", message });
+});
 const parent = z.union([z.literal(""), idSchema]);
 
 // The page is public: no contact details, and no people-search sites as sources.
-const CONTACT = /\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b|[\w.+-]+@[\w-]+\.\w+/;
+const CONTACT = [
+  // Phone numbers: with separators, ten digits in a row, or without the area code.
+  /\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b/,
+  /(?<!\d)1?[2-9]\d{2}[2-9]\d{6}(?!\d)/,
+  /(?<![\d.-])[2-9]\d{2}[-.]\d{4}(?![\d-])/,
+  /[\w.+-]+@[\w-]+\.\w+/,
+  // A house number and a street. A year or a day of the month in front isn't one,
+  // and "Lane" or "St" must end the name: they can also begin or be a person's.
+  /\b(?!(?:1[5-9]|20)\d\d )(?!\d+ (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z.]* \d)\d{1,5}[A-Z]? (?:[NSEW]\.? )?(?:[A-Z0-9][\w.'\u2019-]* ){1,3}(?:(?:Street|Avenue|Boulevard|Road|Drive|Parkway|Highway)\b|(?:Lane|Court|Circle|Trail|St|Ave|Blvd|Rd|Dr|Ln|Ct|Cir|Trl|Pkwy|Hwy)\b\.?(?=,|$|\n| \d))/,
+];
+const hasContact = (text: string) => CONTACT.some((pattern) => pattern.test(text));
 const PEOPLE_SEARCH =
   /spokeo|instantcheckmate|fastpeoplesearch|truepeoplesearch|beenverified|whitepages|\b411\.com|veripages/i;
 
@@ -54,14 +67,14 @@ export const personFormSchema = z
     if (v.living && v.death) issue(["death"], "Clear this, or turn off “Living”.");
     if (v.parentA && v.parentA === v.parentB) issue(["parentB"], "Choose two different people.");
 
-    const contact = "Leave out phone numbers and email addresses: this page is public.";
+    const contact = "Leave out phone numbers, email addresses and street addresses: this page is public.";
     for (const [key, value] of Object.entries(v)) {
-      if (typeof value === "string" && CONTACT.test(value)) issue([key], contact);
+      if (typeof value === "string" && hasContact(value)) issue([key], contact);
     }
-    v.notes.forEach((n, i) => CONTACT.test(n) && issue(["notes", i], contact));
+    v.notes.forEach((n, i) => hasContact(n) && issue(["notes", i], contact));
     v.sources.forEach((s, i) => {
-      if (CONTACT.test(s.label)) issue(["sources", i, "label"], contact);
-      if (CONTACT.test(s.detail)) issue(["sources", i, "detail"], contact);
+      if (hasContact(s.label)) issue(["sources", i, "label"], contact);
+      if (hasContact(s.detail)) issue(["sources", i, "detail"], contact);
     });
   });
 
