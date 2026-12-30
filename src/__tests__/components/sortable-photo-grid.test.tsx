@@ -69,6 +69,9 @@ describe('SortablePhotoGrid control names (IN-B05)', () => {
       'Remove photo 3',
       'Remove photo 4',
     ]);
+    expect(screen.getAllByRole('combobox').map((b) => b.getAttribute('aria-label'))).toEqual(
+      names.map((name) => name?.replace('Remove', 'Layout for')),
+    );
     expect(new Set(names).size).toBe(names.length);
     expect(screen.getByText('Drag photo 3 to reorder')).toBeDefined();
     expect(screen.getByText('Drag Lake day to reorder')).toBeDefined();

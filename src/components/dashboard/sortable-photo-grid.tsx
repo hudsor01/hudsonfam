@@ -183,7 +183,7 @@ export function SortablePhotoGrid({
                   value={item.layout}
                   onValueChange={(v) => handleLayoutChange(item.photoId, v)}
                 >
-                  <SelectTrigger className="h-7 w-full text-xs">
+                  <SelectTrigger aria-label={`Layout for ${label}`} className="h-7 w-full text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
