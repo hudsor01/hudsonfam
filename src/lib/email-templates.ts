@@ -70,7 +70,7 @@ export const EMAIL_COLORS = {
   card: "#fffdf8",
   border: "#eadfce",
   foreground: "#43342a",
-  primary: "#c0673f",
+  primary: "#ad5833",
   primaryForeground: "#fffdf8",
   mutedForeground: "#7a6a5a",
 } as const;

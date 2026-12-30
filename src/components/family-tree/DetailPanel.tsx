@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useId, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { Person } from "@/lib/family-tree/people";
@@ -21,6 +22,14 @@ export default function DetailPanel({
   onClose: () => void;
   onSelect: (id: string) => void;
 }) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLElement>(null);
+  // Someone opened from this panel or the People tab takes the button that was
+  // pressed with them, so the keyboard carries on from here.
+  useEffect(() => {
+    if (document.activeElement === document.body) panelRef.current?.focus({ preventScroll: true });
+  }, []);
+
   const p = PEOPLE[id];
   if (!p) return null;
 
@@ -32,12 +41,24 @@ export default function DetailPanel({
   const children = Object.values(PEOPLE)
     .filter((c) => c.father === id || c.mother === id)
     .sort((a, b) => birthYear(a.birth) - birthYear(b.birth));
+  const siblings = Object.values(PEOPLE)
+    .filter((s) => s.id !== id && parents.some((a) => s.father === a.id || s.mother === a.id))
+    .sort((a, b) => birthYear(a.birth) - birthYear(b.birth));
+  /** The other parent of their children, who may or may not have been a spouse. */
+  const partners = [...new Set(children.flatMap((c) => [c.father, c.mother]))]
+    .filter((x): x is string => Boolean(x) && x !== id && Boolean(PEOPLE[x!]))
+    .map((x) => PEOPLE[x]);
 
   return (
-    <aside className="flex h-full w-full flex-col border-l border-line bg-paper/95 backdrop-blur">
+    <aside
+      ref={panelRef}
+      tabIndex={-1}
+      aria-labelledby={titleId}
+      className="flex h-full w-full flex-col border-l border-line bg-paper outline-none max-lg:portrait:border-l-0 max-lg:portrait:border-t"
+    >
       <header className="flex items-start justify-between gap-3 border-b border-line p-5">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold leading-tight text-ink">{p.name}</h2>
+          <h2 id={titleId} className="text-lg font-semibold leading-tight text-ink">{p.name}</h2>
           {lifespan(p) && <p className="mt-0.5 text-sm text-muted-foreground">{lifespan(p)}</p>}
           {p.birthName && (
             <p className="mt-1.5 text-xs text-muted-foreground">Born {p.birthName}</p>
@@ -47,7 +68,7 @@ export default function DetailPanel({
         <div className="flex shrink-0 items-center gap-1.5">
           {canEdit && (
             <Button asChild variant="outline" size="sm">
-              <Link href={`/dashboard/family-tree/${id}`} prefetch={false} aria-label={`Edit ${p.name}`}>
+              <Link href={`/dashboard/family-tree/${id}?from=tree`} prefetch={false} aria-label={`Edit ${p.name}`}>
                 Edit
               </Link>
             </Button>
@@ -68,6 +89,7 @@ export default function DetailPanel({
         <dl className="space-y-2.5 text-sm">
           <Fact label="Born" value={p.birth} sub={p.birthPlace} />
           <Fact label="Died" value={p.death} sub={p.deathPlace} />
+          <Fact label="Spouse" value={p.spouse} />
           <Fact label="Married" value={p.marriage} />
           <Fact label="Buried" value={p.burial} />
           <Fact label="Occupation" value={p.occupation} />
@@ -98,35 +120,10 @@ export default function DetailPanel({
           </section>
         )}
 
-        {parents.length > 0 && (
-          <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Parents
-            </h3>
-            <ul className="space-y-0.5">
-              {parents.map((a) => (
-                <li key={a.id}>
-                  <RelativeButton person={a} onSelect={onSelect} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {children.length > 0 && (
-          <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Children
-            </h3>
-            <ul className="space-y-0.5">
-              {children.map((c) => (
-                <li key={c.id}>
-                  <RelativeButton person={c} onSelect={onSelect} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <Relatives title="Parents" people={parents} onSelect={onSelect} />
+        <Relatives title="Brothers and sisters" people={siblings} onSelect={onSelect} />
+        <Relatives title="Had children with" people={partners} onSelect={onSelect} />
+        <Relatives title="Children" people={children} onSelect={onSelect} />
 
         {p.sources && p.sources.length > 0 && (
           <section>
@@ -171,6 +168,32 @@ function Fact({ label, value, sub }: { label: string; value?: string; sub?: stri
         {sub && <span className="block text-[13px] text-muted-foreground">{sub}</span>}
       </dd>
     </div>
+  );
+}
+
+function Relatives({
+  title,
+  people,
+  onSelect,
+}: {
+  title: string;
+  people: Person[];
+  onSelect: (id: string) => void;
+}) {
+  if (!people.length) return null;
+  return (
+    <section>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        {title}
+      </h3>
+      <ul className="space-y-0.5">
+        {people.map((p) => (
+          <li key={p.id}>
+            <RelativeButton person={p} onSelect={onSelect} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

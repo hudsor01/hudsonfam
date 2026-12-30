@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/command";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { matchesNames } from "@/lib/family-tree/names";
 
 export interface PersonOption {
   id: string;
@@ -24,8 +25,7 @@ export interface PersonOption {
 
 /** Everyone whose names contain each word typed. The built-in matching is looser: "angela" finds "Elizabeth Garlington". */
 export function matchNames(_value: string, search: string, names: string[] = []) {
-  const text = names.join(" ").toLowerCase();
-  return search.toLowerCase().split(/\s+/).every((word) => text.includes(word)) ? 1 : 0;
+  return matchesNames(search, names) ? 1 : 0;
 }
 
 interface ParentPickerProps {

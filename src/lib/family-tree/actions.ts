@@ -12,6 +12,7 @@ import { requireFamilyTreeEditor } from "./access";
 import {
   assignParents,
   changesBetween,
+  newDoubts,
   personFromForm,
   treeProblem,
   undoableChanges,
@@ -21,8 +22,13 @@ import { personFormSchema } from "./person-schema";
 import { loadChanges, loadPeople, toRow } from "./store";
 
 // These return a sentence rather than a code: most of them have to name people.
-/** `changed` is false when what was saved is what was already there. */
-export type FamilyEditResult = { ok: true; changed: boolean } | { ok: false; message: string };
+/**
+ * `changed` is false when what was saved is what was already there. `unlikely`
+ * means it can still be saved, by sending it again as confirmed.
+ */
+export type FamilyEditResult =
+  | { ok: true; changed: boolean }
+  | { ok: false; message: string; unlikely?: boolean };
 
 const fail = (message: string): FamilyEditResult => ({ ok: false, message });
 const INVALID = "That didn't look right. Check the form and try again.";
@@ -45,11 +51,14 @@ async function commit(
     versions: Record<string, string>,
     tx: Prisma.TransactionClient,
   ) => Edit | string | Promise<Edit | string>,
+  confirmed = true,
 ): Promise<FamilyEditResult> {
   let changed = true;
+  let unlikely = false;
   try {
     const problem = await prisma.$transaction(
       async (tx) => {
+        unlikely = false;
         const { people, versions } = await loadPeople(tx);
         const next = await edit(people, versions, tx);
         if (typeof next === "string") return next;
@@ -60,6 +69,11 @@ async function commit(
         if (!changed) return null;
         const refused = treeProblem(next.people, changes);
         if (refused) return refused;
+        const unsure = confirmed ? [] : newDoubts(people, next.people);
+        if (unsure.length) {
+          unlikely = true;
+          return unsure.join(" ");
+        }
 
         // New people go in without parents first, and deletions go last, so no
         // row ever points at one that isn't there.
@@ -83,7 +97,7 @@ async function commit(
       },
       { isolationLevel: "Serializable" },
     );
-    if (problem) return fail(problem);
+    if (problem) return { ok: false, message: problem, unlikely };
   } catch (err) {
     if (isTransactionConflict(err)) return fail(STALE);
     throw err;
@@ -105,13 +119,15 @@ const saveSchema = z.object({
   /** Adding someone as this person's parent. */
   parentOf: idSchema.nullable(),
   values: personFormSchema,
+  /** Saves it even if something looks unlikely. */
+  confirmed: z.boolean(),
 });
 
 export async function savePerson(input: z.input<typeof saveSchema>): Promise<FamilyEditResult> {
   await requireFamilyTreeEditor();
   const parsed = saveSchema.safeParse(input);
   if (!parsed.success) return fail(INVALID);
-  const { version, parentOf, values } = parsed.data;
+  const { version, parentOf, values, confirmed } = parsed.data;
 
   return commit((people, versions) => {
     if (parsed.data.id) {
@@ -132,7 +148,7 @@ export async function savePerson(input: z.input<typeof saveSchema>): Promise<Fam
       next[parentOf] = { ...child, father: undefined, mother: undefined, ...parents };
     }
     return { people: next, summary: `Added ${values.name}` };
-  });
+  }, confirmed);
 }
 
 export async function deletePerson(id: string): Promise<FamilyEditResult> {

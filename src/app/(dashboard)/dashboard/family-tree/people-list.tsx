@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
+import { matchesNames } from "@/lib/family-tree/names";
 
 interface PersonRow {
   id: string;
@@ -15,10 +16,7 @@ interface PersonRow {
 
 export function PeopleList({ people }: { people: PersonRow[] }) {
   const [query, setQuery] = useState("");
-  const term = query.trim().toLowerCase();
-  const shown = people.filter((p) =>
-    [p.name, p.birthName, p.nickname].some((n) => n?.toLowerCase().includes(term)),
-  );
+  const shown = people.filter((p) => matchesNames(query, [p.name, p.birthName, p.nickname]));
 
   return (
     <section className="mt-4">

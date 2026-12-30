@@ -1,14 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import FamilyChart, {
   START_TRACK,
   START_VIEW,
+  focusPerson,
   type ChartTrack,
   type View,
 } from "@/components/family-tree/FamilyChart";
 import DetailPanel from "@/components/family-tree/DetailPanel";
 import { Input } from "@/components/ui/input";
+import { matchesNames } from "@/lib/family-tree/names";
 import { lifespan, yearOf, type FamilyData } from "@/lib/family-tree/tree";
 import { buildFamilyLayout, type FamilyLayout } from "@/lib/family-tree/family";
 
@@ -25,24 +28,40 @@ function depthShowing(tree: FamilyData, id: string, depth: number): number {
   return depth;
 }
 
+/**
+ * Who is open is kept in the address, so they can be shared and the browser's
+ * Back returns to the person before. Next keeps useSearchParams in step.
+ */
+function openInAddress(id: string | null) {
+  const { pathname } = window.location;
+  window.history.pushState(null, "", id ? `${pathname}?person=${encodeURIComponent(id)}` : pathname);
+}
+
 export default function FamilyTree({
   tree,
-  initialPerson,
   canEdit = false,
 }: {
   tree: FamilyData;
-  /** Opens on this person, for links from the editor. */
-  initialPerson?: string;
   /** Shows a link from each person to their page in the editor. */
   canEdit?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>("chart");
+  const [query, setQuery] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const linked = useSearchParams().get("person");
+  const selected = linked && Object.hasOwn(tree.people, linked) ? linked : null;
+
+  // Someone beyond the chosen depth is not drawn, so go just deep enough.
+  // Once per person: Depth can still be lowered past them afterwards.
   const [maxGen, setMaxGen] = useState(() =>
-    initialPerson ? depthShowing(tree, initialPerson, OPENING_DEPTH) : OPENING_DEPTH,
+    selected ? depthShowing(tree, selected, OPENING_DEPTH) : OPENING_DEPTH,
   );
-  const [selected, setSelected] = useState<string | null>(
-    initialPerson && tree.people[initialPerson] ? initialPerson : null,
-  );
+  const [reached, setReached] = useState(selected);
+  if (selected !== reached) {
+    setReached(selected);
+    if (selected) setMaxGen(depthShowing(tree, selected, maxGen));
+  }
 
   const [view, setView] = useState<View>(START_VIEW);
   const trackRef = useRef<ChartTrack>({ ...START_TRACK });
@@ -62,32 +81,58 @@ export default function FamilyTree({
     };
   }, [whole]);
 
-  // Someone beyond the chosen depth is not drawn, so go just deep enough.
   const select = (id: string) => {
-    if (!shown.byId.has(id)) setMaxGen(depthShowing(tree, id, maxGen));
-    setSelected(id);
+    if (id !== selected) openInAddress(id);
   };
+
+  const close = useCallback(() => {
+    if (!selected) return;
+    openInAddress(null);
+    // Back to their card, or the keyboard would start again from the top.
+    focusPerson(rootRef.current, selected);
+  }, [selected]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // In the search box, Escape clears the search.
+      if (e.target instanceof HTMLInputElement && e.target.type === "search") return;
+      close();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selected, close]);
 
   // The panel belongs to someone on the chart, so it closes when they leave it.
   const changeDepth = (depth: number) => {
     setMaxGen(depth);
-    if (selected && !buildFamilyLayout(tree, depth).byId.has(selected)) setSelected(null);
+    if (selected && !buildFamilyLayout(tree, depth).byId.has(selected)) openInAddress(null);
   };
 
   return (
-    <div className="flex h-[calc(100dvh-var(--site-header)-var(--site-footer))] flex-col bg-canvas text-ink">
+    // On a very short screen it takes the whole height, and the page scrolls.
+    <div
+      ref={rootRef}
+      className="flex h-[max(calc(100dvh-var(--site-header)-var(--site-footer)),min(100dvh,26rem))] flex-col bg-canvas text-ink print:block print:h-auto"
+    >
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
         <div>
           <h1 className="text-[15px] font-semibold tracking-tight">
             The Hudson Family Tree
           </h1>
-          <p className="text-xs text-muted-foreground">
+          {/* Dropped on a phone held sideways, so the controls fit on one line. */}
+          <p className="text-xs text-muted-foreground max-lg:landscape:hidden">
             {stats.generations} generations · {stats.people} people · back to about{" "}
             {stats.earliest}
           </p>
         </div>
 
-        <nav className="flex gap-0.5 rounded-lg bg-band p-0.5 text-[13px]">
+        <div
+          role="group"
+          aria-label="Show"
+          className="no-print flex gap-0.5 rounded-lg bg-band p-0.5 text-[13px]"
+        >
           {(
             [
               ["chart", "Chart"],
@@ -103,16 +148,16 @@ export default function FamilyTree({
               className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition ${
                 tab === k
                   ? "bg-brand text-paper"
-                  : "text-muted-foreground hover:text-ink"
+                  : "text-ink hover:bg-paper/60"
               }`}
             >
               {label}
             </button>
           ))}
-        </nav>
+        </div>
 
         {tab === "chart" && (
-          <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div className="no-print ml-auto flex flex-wrap items-center gap-x-4 gap-y-1.5">
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               Depth
               <input
@@ -121,7 +166,8 @@ export default function FamilyTree({
                 max={whole.topGen}
                 value={Math.min(maxGen, whole.topGen)}
                 onChange={(e) => changeDepth(Number(e.target.value))}
-                className="w-28 accent-brand"
+                aria-valuetext={`${shown.depths} generations`}
+                className="h-6 w-28 accent-brand"
               />
               <span className="w-16 tabular-nums text-muted-foreground">
                 {shown.depths} gens
@@ -131,13 +177,31 @@ export default function FamilyTree({
         )}
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1">
+      {linked && !selected && (
+        <div
+          role="status"
+          className="no-print flex shrink-0 items-center justify-between gap-3 border-b border-line bg-band px-4 py-2 text-[13px] text-ink"
+        >
+          <p>That person isn&rsquo;t in the tree. They may have been removed, or the link is wrong.</p>
+          <button
+            type="button"
+            onClick={() => openInAddress(null)}
+            className="shrink-0 font-medium underline underline-offset-2"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Upright, a phone or tablet has the panel below the chart, not over it. */}
+      <div className="flex min-h-0 flex-1 max-lg:portrait:flex-col print:block">
+        <div className="min-h-0 min-w-0 flex-1">
           {tab === "chart" && (
             <FamilyChart
               layout={shown}
               selectedId={selected}
               onSelect={select}
+              onClear={close}
               view={view}
               setView={setView}
               trackRef={trackRef}
@@ -146,6 +210,8 @@ export default function FamilyTree({
           {tab === "people" && (
             <PeopleIndex
               layout={whole}
+              query={query}
+              setQuery={setQuery}
               onSelect={(id) => {
                 select(id);
                 setTab("chart");
@@ -156,12 +222,13 @@ export default function FamilyTree({
         </div>
 
         {selected && tab !== "about" && (
-          <div className="w-[370px] shrink-0 max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:w-[88vw] max-lg:max-w-[370px] max-lg:shadow-2xl">
+          <div className="no-print w-[370px] max-w-[55%] shrink-0 max-lg:portrait:h-[55%] max-lg:portrait:w-full max-lg:portrait:max-w-none">
             <DetailPanel
+              key={selected}
               people={tree.people}
               id={selected}
               canEdit={canEdit}
-              onClose={() => setSelected(null)}
+              onClose={close}
               onSelect={select}
             />
           </div>
@@ -196,24 +263,21 @@ function surnameOf(name: string): string {
 
 function PeopleIndex({
   layout,
+  query,
+  setQuery,
   onSelect,
 }: {
   layout: FamilyLayout;
+  /** Held by the page, so a search is still there after opening someone. */
+  query: string;
+  setQuery: (query: string) => void;
   onSelect: (id: string) => void;
 }) {
-  const [query, setQuery] = useState("");
-
   const groups = useMemo(() => {
     const everyone = layout.nodes.map((n) => n.person);
-    const term = query.trim().toLowerCase();
-    const matching = term
-      ? everyone.filter(
-          (p) =>
-            p.name.toLowerCase().includes(term) ||
-            (p.birthName ?? "").toLowerCase().includes(term) ||
-            (p.nickname ?? "").toLowerCase().includes(term),
-        )
-      : everyone;
+    const matching = everyone.filter((p) =>
+      matchesNames(query, [p.name, p.birthName, p.nickname]),
+    );
 
     const byFamily = new Map<string, typeof everyone>();
     for (const p of matching) {
@@ -232,9 +296,9 @@ function PeopleIndex({
   const total = groups.reduce((n, g) => n + g.people.length, 0);
 
   return (
-    <div className="h-full overflow-y-auto px-5 py-8">
+    <div className="h-full overflow-y-auto px-5 py-8 print:h-auto">
       <div className="mx-auto max-w-3xl">
-        <label className="block">
+        <label className="no-print block">
           <span className="sr-only">Search everyone in the tree</span>
           <Input
             type="search"
@@ -261,6 +325,7 @@ function PeopleIndex({
                 {g.people.map((p) => (
                   <li key={p.id}>
                     <button
+                      data-person={p.id}
                       onClick={() => onSelect(p.id)}
                       className="flex w-full items-baseline justify-between gap-3 rounded-md border border-transparent px-3 py-2 text-left transition hover:border-line hover:bg-paper"
                     >
@@ -288,7 +353,13 @@ function PeopleIndex({
 
 function About() {
   return (
-    <div className="h-full overflow-y-auto px-5 py-8">
+    <div
+      role="region"
+      aria-label="Method"
+      // Nothing in it takes the keyboard, so it does: the arrow keys scroll it.
+      tabIndex={0}
+      className="h-full overflow-y-auto px-5 py-8 print:h-auto"
+    >
       <div className="mx-auto max-w-2xl space-y-8 text-[14px] leading-relaxed text-ink">
         <section>
           <h2 className="text-xl font-semibold text-ink">How this tree was built</h2>

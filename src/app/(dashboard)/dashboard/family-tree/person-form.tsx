@@ -6,6 +6,16 @@ import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,15 +45,27 @@ interface PersonFormProps {
   parentOf?: string;
   initial: PersonFormValues;
   options: PersonOption[];
+  /** Where saving and Cancel lead. */
+  returnTo?: string;
 }
 
 type TextKey = {
   [K in keyof PersonFormValues]: PersonFormValues[K] extends string ? K : never;
 }[keyof PersonFormValues];
 
-export function PersonForm({ id, version, parentOf, initial, options }: PersonFormProps) {
+export function PersonForm({
+  id,
+  version,
+  parentOf,
+  initial,
+  options,
+  returnTo = LIST_HREF,
+}: PersonFormProps) {
   const router = useRouter();
   const [refusal, setRefusal] = useState<string | null>(null);
+  /** Something unlikely in what was typed, to confirm before it is saved. */
+  const [doubt, setDoubt] = useState<string | null>(null);
+  const confirmed = useRef(false);
   // Next keeps the last few pages mounted but hidden, so there can be two of
   // these forms in the document: ids must be unique, and the form is emptied
   // on the way out so it doesn't come back with the last person in it.
@@ -56,16 +78,25 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
     schema: personFormSchema,
     onSubmit: async ({ value }) => {
       setRefusal(null);
+      const sure = confirmed.current;
+      confirmed.current = false;
       try {
-        const result = await savePerson({ id, version, parentOf: parentOf ?? null, values: value });
+        const result = await savePerson({
+          id,
+          version,
+          parentOf: parentOf ?? null,
+          values: value,
+          confirmed: sure,
+        });
         if (!result.ok) {
-          setRefusal(result.message);
+          if (result.unlikely) setDoubt(result.message);
+          else setRefusal(result.message);
           return;
         }
         if (!result.changed) toast.info("Nothing to save: no details changed");
         else toast.success(id ? "Changes saved" : `${value.name.trim()} added`);
         form.reset();
-        router.push(LIST_HREF);
+        router.push(returnTo);
       } catch {
         toast.error(ACTION_FALLBACK_MESSAGE);
       }
@@ -111,6 +142,11 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
       )}
     </form.Field>
   );
+
+  /** Moves to a box that was just added, once it is there. */
+  const focusSoon = (name: string) => {
+    setTimeout(() => document.getElementById(fieldId(name))?.focus());
+  };
 
   const discard = () => {
     form.reset();
@@ -242,7 +278,16 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
                   <Remove label={`Remove note ${i + 1}`} onClick={() => notes.removeValue(i)} />
                 </div>
               ))}
-              <Button type="button" variant="outline" size="sm" onClick={() => notes.pushValue("")}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const added = notes.state.value.length;
+                  notes.pushValue("");
+                  focusSoon(`note-${added}`);
+                }}
+              >
                 <Plus className="size-4" />
                 Add note
               </Button>
@@ -301,7 +346,11 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => sources.pushValue({ label: "", url: "", detail: "" })}
+                onClick={() => {
+                  const added = sources.state.value.length;
+                  sources.pushValue({ label: "", url: "", detail: "" });
+                  focusSoon(`source-${added}-label`);
+                }}
               >
                 <Plus className="size-4" />
                 Add source
@@ -319,7 +368,8 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
         </div>
       )}
 
-      <div className="flex gap-3">
+      {/* Always in reach: on a phone the form is several screens long. */}
+      <div className="sticky bottom-0 z-10 flex gap-3 border-t border-border bg-background py-3">
         <form.Subscribe selector={(s) => s.isSubmitting}>
           {(saving) => (
             <Button type="submit" disabled={saving}>
@@ -329,7 +379,7 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
         </form.Subscribe>
         <Button asChild variant="ghost">
           <Link
-            href={LIST_HREF}
+            href={returnTo}
             data-discards-changes
             onClick={discard}
           >
@@ -337,6 +387,27 @@ export function PersonForm({ id, version, parentOf, initial, options }: PersonFo
           </Link>
         </Button>
       </div>
+
+      <AlertDialog open={doubt !== null} onOpenChange={(open) => !open && setDoubt(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Is this right?</AlertDialogTitle>
+            <AlertDialogDescription>{doubt}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Go back</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+              onClick={() => {
+                confirmed.current = true;
+                void form.handleSubmit();
+              }}
+            >
+              Save anyway
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <form.Subscribe selector={(s) => !s.isDefaultValue}>
         {(unsaved) => <UnsavedChanges active={unsaved} onDiscard={discard} />}
