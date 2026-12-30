@@ -99,8 +99,6 @@ describe('review projection', () => {
   it('toAltReviewPhoto drops dates', () => {
     const out = toAltReviewPhoto({
       altText: 'a dog',
-      captionSuggestion: 'Dog',
-      caption: null,
       altReviewedAt: null,
       altRequestedAt: null,
       altAttemptedAt: T2,
@@ -108,8 +106,6 @@ describe('review projection', () => {
     });
     expect(out).toEqual({
       altText: 'a dog',
-      captionSuggestion: 'Dog',
-      caption: null,
       state: 'review',
       requested: false,
       lastAttemptFailed: true,
@@ -118,8 +114,6 @@ describe('review projection', () => {
   it('toAltReviewPhoto keeps the request flag separate from the state', () => {
     const out = toAltReviewPhoto({
       altText: 'a dog',
-      captionSuggestion: null,
-      caption: null,
       altReviewedAt: null,
       altRequestedAt: T2,
       altAttemptedAt: null,

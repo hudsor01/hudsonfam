@@ -233,6 +233,7 @@ describe("family tree actions", () => {
     vi.stubEnv("OWNER_EMAIL", "owner@test.com");
     getActiveSession.mockResolvedValue(owner);
     passthroughTransaction();
+    prismaMock.photoPerson.findMany.mockResolvedValue([]);
     prismaMock.familyPerson.findMany.mockResolvedValue(
       Object.values(PEOPLE).map((p) => ({ ...toRow(p), id: p.id, createdAt: version, updatedAt: version })),
     );
@@ -259,6 +260,32 @@ describe("family tree actions", () => {
     expect(prismaMock.familyPerson.update.mock.calls[0][0].data).toMatchObject({ fatherId: "evan-luther" });
     expect(prismaMock.familyChange.create.mock.calls[0][0].data.summary).toBe("Added New Child");
     expect(updateTag).toHaveBeenCalledWith("family-tree");
+    expect(updateTag).toHaveBeenCalledWith("public-photos");
+  });
+
+  // STORY-06: a photo must never show, or link to, the wrong person.
+  it("never gives someone new the id of someone deleted who is still in a photo", async () => {
+    prismaMock.photoPerson.findMany.mockResolvedValue([{ personId: "new-child" }]);
+    expect(await add()).toMatchObject({ ok: true, id: "new-child-2" });
+  });
+
+  it("carries a new name to that person's photos, and leaves photos alone otherwise", async () => {
+    const evan = PEOPLE["evan-luther"];
+    const save = (values: object) =>
+      savePerson({
+        id: evan.id,
+        version: version.toISOString(),
+        parentOf: null,
+        values: { ...personToForm(evan), ...values },
+        confirmed: true,
+      });
+    await save({ nickname: "Ev" });
+    expect(prismaMock.photoPerson.updateMany).not.toHaveBeenCalled();
+    await save({ name: "Evan L. Luther" });
+    expect(prismaMock.photoPerson.updateMany.mock.calls).toEqual([
+      [{ where: { personId: evan.id }, data: { name: "Evan L. Luther" } }],
+    ]);
+    expect(prismaMock.photoPerson.deleteMany).not.toHaveBeenCalled();
   });
 
   it("leaves the Living mark out of what visitors are sent", async () => {

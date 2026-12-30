@@ -29,7 +29,7 @@ const HIS_NAME = "Richard Hudson Sr.";
 // by his name; the others keep their own descriptions.
 const getMemorialPhotos = cache(async (): Promise<PublicPhoto[]> => {
   const photos = await getPublicMemorialPhotos();
-  return photos.map(({ id, alt }, i) => ({ id, alt: i === 0 ? HIS_NAME : alt }));
+  return photos.map((photo, i) => (i === 0 ? { ...photo, alt: HIS_NAME } : photo));
 });
 
 export async function generateMetadata(): Promise<Metadata> {

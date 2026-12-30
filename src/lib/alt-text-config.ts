@@ -12,9 +12,8 @@ export const GENERIC_ALT = "The Hudson Family photo";
 
 export const ALT_TEXT_MAX = 300;
 /**
- * Caption limit for every path that writes `Photo.caption` (upload and alt-text
- * review). `TEXT_LIMITS.caption` in schemas.ts points here, so a caption accepted
- * at upload never blocks a later alt-text review.
+ * Limit for the dashboard-only `Photo.caption` (upload) and for the public
+ * `Photo.storyCaption` (photo details), so the first always fits the second.
  */
 export const ALT_CAPTION_MAX = 1000;
 
@@ -37,12 +36,6 @@ export const ALT_COPY = {
   description:
     "Alt text is read aloud to people who can't see the photo. Describe what's visible. Add names only if you want them there.",
   altLabel: "Alt text",
-  captionLabel: "Caption (optional)",
-  captionHelper: "Only shown in the dashboard.",
-  // CR-B01: an existing caption is never replaced silently; the AI caption is
-  // offered next to it instead.
-  captionSuggestionLabel: "Suggested caption",
-  useSuggestion: "Use suggestion",
   rejectHelper: "Write your own alt text. It can't be empty.",
 
   accept: "Accept",
@@ -65,7 +58,6 @@ export const ALT_COPY = {
 
   altRequired: "Alt text is required",
   altTooLong: `Alt text must be ${ALT_TEXT_MAX} characters or fewer`,
-  captionTooLong: `Caption must be ${ALT_CAPTION_MAX} characters or fewer`,
 
   queueMissing: "Queue missing",
   queueDisabledTooltip: "Every photo already has a suggestion or is queued.",

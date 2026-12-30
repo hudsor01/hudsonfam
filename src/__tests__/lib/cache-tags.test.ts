@@ -88,6 +88,7 @@ describe('cached public readers (DATA-08)', () => {
     'getPublicAlbumCards',
     'readPublicAlbumBySlug',
     'getPublicMemorialPhotos',
+    'getPhotosByPerson',
   ];
 
   it.each(CACHED)('%s opens with the remote cache directive, the tag and cacheLife("hours")', (name) => {
@@ -182,6 +183,13 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
     expect(body(src, name)).toContain(UPDATE_TAG);
   });
 
+  it.each([
+    ['photo details', 'src/lib/photo-details-actions.ts', 'savePhotoDetails'],
+    ['every family tree edit', 'src/lib/family-tree/actions.ts', 'commit'],
+  ])('%s calls updateTag with the tag', (_label, file, name) => {
+    expect(body(read(file), name)).toContain(UPDATE_TAG);
+  });
+
   it('trash-actions exports exactly restorePhoto, purgePhoto and emptyTrash', () => {
     const exported = [...TRASH_ACTIONS.matchAll(/^export async function (\w+)\(/gm)].map((m) => m[1]);
     expect(exported.sort()).toEqual(['emptyTrash', 'purgePhoto', 'restorePhoto']);
@@ -205,14 +213,16 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
     }
   });
 
-  it('every module that writes Photo, Collection or CollectionPhoto rows is covered', () => {
-    const WRITE = /\b(?:prisma|tx)\.(?:photo|collection|collectionPhoto)\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany)\(/;
+  it('every module that writes Photo, Collection, CollectionPhoto or PhotoPerson rows is covered', () => {
+    const WRITE = /\b(?:prisma|tx)\.(?:photo|collection|collectionPhoto|photoPerson)\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany)\(/;
     const writers = SOURCES.filter(({ src }) => WRITE.test(src)).map(({ rel }) => rel).sort();
     expect(writers).toEqual([
       'src/app/api/photos/route.ts',
       'src/lib/collection-actions.ts',
       'src/lib/dashboard-actions.ts',
+      'src/lib/family-tree/actions.ts',
       'src/lib/photo-alt-actions.ts',
+      'src/lib/photo-details-actions.ts',
       'src/lib/trash-actions.ts',
       // The purge helper: invalidated by its only callers (below).
       'src/lib/trash.ts',

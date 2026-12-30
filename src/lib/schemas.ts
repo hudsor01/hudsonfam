@@ -10,7 +10,7 @@ import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from "@/lib/action-result"
 z.config({ jitless: true });
 
 // 255 because the upload form sends the file's base name as the photo title.
-// caption is ALT_CAPTION_MAX: upload and alt-text review share one caption limit.
+// caption is ALT_CAPTION_MAX: upload and photo details share one caption limit.
 export const TEXT_LIMITS = {
   title: 255,
   description: 2000,
@@ -36,12 +36,10 @@ const altTextField = z
   .trim()
   .min(1, ALT_COPY.altRequired)
   .max(ALT_TEXT_MAX, ALT_COPY.altTooLong);
-const altCaptionField = z.string().trim().max(ALT_CAPTION_MAX, ALT_COPY.captionTooLong);
 
-/** Dialog form: no photo id; caption trimmed but not mapped to null (empty stays ""). */
+/** Dialog form: no photo id. */
 export const altTextReviewFormSchema = z.object({
   altText: altTextField,
-  caption: altCaptionField,
 });
 
 export type AltTextReviewFormValues = z.infer<typeof altTextReviewFormSchema>;
@@ -53,7 +51,6 @@ export const idSchema = z.string().min(1).max(64);
 export const altTextReviewSchema = z.object({
   photoId: idSchema,
   altText: altTextField,
-  caption: altCaptionField.transform((v) => v || null),
 });
 export { PHOTO_ID_LIST_MAX };
 export const photoIdListSchema = z.array(idSchema).min(1).max(PHOTO_ID_LIST_MAX);

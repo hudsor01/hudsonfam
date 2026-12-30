@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { GENERIC_ALT } from "@/lib/alt-text-config";
-import type { PublicPhoto } from "@/lib/public-photo";
+import { personHref } from "@/lib/family-tree/tree";
+import type { PhotoStory, PublicPhoto } from "@/lib/public-photo";
+import { cn } from "@/lib/utils";
 
 interface LightboxProps {
   photos: PublicPhoto[];
@@ -22,6 +25,8 @@ interface LightboxProps {
   onOpenChange: (open: boolean) => void;
   /** Called on close so the grid can put focus back on the opening thumbnail. */
   onCloseAutoFocus?: (event: Event) => void;
+  /** Set on the family tree page, where opening someone needs no page load. */
+  onSelectPerson?: (id: string) => void;
 }
 
 const CONTROL_CLASS =
@@ -42,6 +47,7 @@ export default function Lightbox({
   open,
   onOpenChange,
   onCloseAutoFocus,
+  onSelectPerson,
 }: LightboxProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -159,10 +165,26 @@ export default function Lightbox({
             width={1200}
             height={800}
             sizes="100vw"
-            className="max-w-full max-h-[75vh] object-contain rounded"
+            // Room for the words below it, on a phone held sideways too.
+            className={cn("max-w-full object-contain rounded", photo.story ? "max-h-[55dvh]" : "max-h-[75vh]")}
             draggable={false}
             unoptimized
           />
+
+          {photo.story && (
+            <Story
+              key={photo.id}
+              story={photo.story}
+              onPerson={(e, id) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return; // opening a new tab
+                if (onSelectPerson) {
+                  e.preventDefault();
+                  onSelectPerson(id);
+                }
+                onOpenChange(false);
+              }}
+            />
+          )}
 
           <p
             role="status"
@@ -174,5 +196,48 @@ export default function Lightbox({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** What the owner wrote about the photo. Nothing is shown for what they left out. */
+function Story({
+  story: { caption, date, place, people },
+  onPerson,
+}: {
+  story: PhotoStory;
+  onPerson: (e: React.MouseEvent, id: string) => void;
+}) {
+  const whenWhere = [date, place].filter(Boolean).join(" \u00b7 ");
+  return (
+    <div
+      data-slot="photo-story"
+      className="mt-3 max-h-[24dvh] w-full max-w-xl overflow-y-auto text-center text-overlay-foreground wrap-anywhere"
+    >
+      {caption && <p className="text-base leading-relaxed whitespace-pre-line">{caption}</p>}
+      {whenWhere && <p className="mt-1 text-sm text-overlay-foreground/80">{whenWhere}</p>}
+      {people && (
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 text-sm">
+          <span className="text-overlay-foreground/80">In this photo:</span>
+          <ul className="contents">
+            {people.map((p, i) => (
+              <li key={i}>
+                {p.id ? (
+                  <Link
+                    href={personHref(p.id)}
+                    prefetch={false}
+                    onClick={(e) => onPerson(e, p.id!)}
+                    className="inline-flex min-h-11 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {p.name}
+                  </Link>
+                ) : (
+                  <span className="inline-flex min-h-11 items-center">{p.name}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }

@@ -3,12 +3,9 @@ import prisma from "@/lib/prisma";
 import { PUBLIC_PHOTOS_TAG } from "@/lib/cache-tags";
 import { FEATURED_SLUG, FEATURED_MAX } from "@/lib/featured";
 import { NOT_DELETED, PUBLIC_PHOTO } from "@/lib/soft-delete";
-import { toPublicPhoto } from "@/lib/public-photo";
-import type {
-  PublicPhoto,
-  PublicAlbumCard,
-  PublicMemorialPhoto,
-} from "@/lib/public-photo";
+import { yearOf } from "@/lib/family-tree/tree";
+import { toPublicPhoto, toStoryPhoto } from "@/lib/public-photo";
+import type { PublicPhoto, PublicAlbumCard, StoryRow } from "@/lib/public-photo";
 
 /**
  * Collection kind constants matching prisma/schema.prisma Collection.kind values.
@@ -25,6 +22,26 @@ const PUBLISHED_PHOTO = { photo: PUBLIC_PHOTO } as const;
 
 /** sortOrder, then id: legacy duplicate positions render in a stable order (DATA-01). */
 const BY_SORT_ORDER = [{ sortOrder: "asc" }, { id: "asc" }] as const;
+
+/** What the photo viewer shows. */
+const STORY_SELECT = {
+  id: true,
+  altText: true,
+  storyCaption: true,
+  storyDate: true,
+  storyPlace: true,
+  people: { orderBy: { position: "asc" }, select: { personId: true, name: true } },
+} as const;
+
+/** Links each person in the photos to their family tree entry, if they still have one. */
+async function withStories(rows: StoryRow[]): Promise<PublicPhoto[]> {
+  const ids = [...new Set(rows.flatMap((r) => r.people.flatMap((p) => p.personId ?? [])))];
+  const found = ids.length
+    ? await prisma.familyPerson.findMany({ where: { id: { in: ids } }, select: { id: true } })
+    : [];
+  const inTree = new Set(found.map((p) => p.id));
+  return rows.map((row) => toStoryPhoto(row, inTree));
+}
 
 /**
  * getFeaturedPhotos — Homepage featured grid (published, not trashed, ids only; SEC-03).
@@ -90,9 +107,9 @@ export async function getPublicUncollectedPhotos(): Promise<PublicPhoto[]> {
       },
     },
     orderBy: { createdAt: "desc" },
-    select: { id: true, altText: true },
+    select: STORY_SELECT,
   });
-  return rows.map(toPublicPhoto);
+  return withStories(rows);
 }
 
 /**
@@ -190,7 +207,7 @@ async function readPublicAlbumBySlug(slug: string): Promise<PublicAlbum | null> 
       photos: {
         where: PUBLISHED_PHOTO,
         orderBy: [...BY_SORT_ORDER],
-        select: { photo: { select: { id: true, altText: true } } },
+        select: { photo: { select: STORY_SELECT } },
       },
     },
   });
@@ -201,26 +218,42 @@ async function readPublicAlbumBySlug(slug: string): Promise<PublicAlbum | null> 
     title: album.title,
     description: album.description,
     kind: album.kind,
-    photos: album.photos.map((cp) => toPublicPhoto(cp.photo)),
+    photos: await withStories(album.photos.map((cp) => cp.photo)),
   };
 }
 
 /** Memorial page photos: published, non-trashed only. */
-export async function getPublicMemorialPhotos(): Promise<PublicMemorialPhoto[]> {
+export async function getPublicMemorialPhotos(): Promise<PublicPhoto[]> {
   "use cache: remote";
   cacheTag(PUBLIC_PHOTOS_TAG);
   cacheLife("hours");
   const rows = await prisma.collectionPhoto.findMany({
     where: { collection: { slug: "memorial" }, ...PUBLISHED_PHOTO },
     orderBy: [...BY_SORT_ORDER],
-    select: {
-      caption: true,
-      photo: { select: { id: true, altText: true } },
-    },
+    select: { photo: { select: STORY_SELECT } },
   });
 
-  return rows.map((cp) => ({
-    ...toPublicPhoto(cp.photo),
-    caption: cp.caption ?? null,
-  }));
+  return withStories(rows.map((cp) => cp.photo));
+}
+
+/** Each person's photos for their family tree entry, oldest first; undated ones last. */
+export async function getPhotosByPerson(): Promise<Record<string, PublicPhoto[]>> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
+  const rows = await prisma.photo.findMany({
+    where: { ...PUBLIC_PHOTO, people: { some: { personId: { not: null } } } },
+    orderBy: { createdAt: "asc" },
+    select: STORY_SELECT,
+  });
+  const year = (p: PublicPhoto) => Number(yearOf(p.story?.date) ?? Number.POSITIVE_INFINITY);
+  const photos = (await withStories(rows)).sort((a, b) => (year(a) < year(b) ? -1 : year(a) > year(b) ? 1 : 0));
+
+  const byPerson: Record<string, PublicPhoto[]> = {};
+  for (const photo of photos) {
+    for (const { id } of photo.story?.people ?? []) {
+      if (id) (byPerson[id] ??= []).push(photo);
+    }
+  }
+  return byPerson;
 }

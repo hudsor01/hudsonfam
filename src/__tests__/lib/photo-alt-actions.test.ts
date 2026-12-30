@@ -39,7 +39,7 @@ const member = session('member-1', 'member');
 const live = (uploadedById: string) => ({ uploadedById, deletedAt: null });
 const trashed = (uploadedById: string) => ({ uploadedById, deletedAt: new Date('2026-12-01T00:00:00Z') });
 
-const input = { photoId: 'p1', altText: '  a dog on a porch ', caption: ' Rex ' };
+const input = { photoId: 'p1', altText: '  a dog on a porch ' };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -88,8 +88,6 @@ describe('reviewAltText', () => {
       where: { id: 'p1', deletedAt: null },
       data: {
         altText: 'a dog on a porch',
-        caption: 'Rex',
-        captionSuggestion: null,
         altReviewedAt: expect.any(Date),
         altRequestedAt: null,
       },
@@ -100,9 +98,9 @@ describe('reviewAltText', () => {
     }
   });
 
-  it('stores an empty caption as null', async () => {
-    await reviewAltText({ ...input, caption: '' });
-    expect(prismaMock.photo.updateMany.mock.calls[0][0].data.caption).toBeNull();
+  it('leaves both captions alone', async () => {
+    await reviewAltText(input);
+    expect(Object.keys(prismaMock.photo.updateMany.mock.calls[0][0].data).join()).not.toMatch(/caption/i);
   });
 
   it.each([['owner', owner], ['admin', admin]])('%s skips the ownership lookup', async (_n, s) => {

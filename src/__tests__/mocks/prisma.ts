@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 export const prismaMock = {
   photo: {
     findMany: vi.fn(),
+    findFirst: vi.fn(),
     findUnique: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
@@ -61,6 +62,12 @@ export const prismaMock = {
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+  },
+  photoPerson: {
+    findMany: vi.fn(),
+    createMany: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
   },
   familyChange: {
     findMany: vi.fn(),

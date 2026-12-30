@@ -1,10 +1,21 @@
 // SEC-03: the only photo fields public pages and client components receive.
 // Never add user ids or R2 object keys.
 
-// alt is the one public field beyond the id (D-05, D-09): before review it is
-// the AI suggestion, after review the reviewer's text. Title, caption and
-// captionSuggestion never cross to public pages.
-export type PublicPhoto = { id: string; alt: string | null };
+/** Someone in a photo. `id` is their entry in the family tree, null when they have none. */
+export type PhotoPerson = { name: string; id: string | null };
+
+/** What the owner wrote about a photo. Only what was filled in is there. */
+export type PhotoStory = {
+  caption?: string;
+  date?: string;
+  place?: string;
+  people?: PhotoPerson[];
+};
+
+// alt (D-05, D-09): before review it is the AI suggestion, after review the
+// reviewer's text. story is what the owner saved in Photo details. Title,
+// `Photo.caption` and captionSuggestion never cross to public pages.
+export type PublicPhoto = { id: string; alt: string | null; story?: PhotoStory };
 
 export function toPublicPhoto(row: {
   id: string;
@@ -12,6 +23,31 @@ export function toPublicPhoto(row: {
 }): PublicPhoto {
   const alt = row.altText?.trim();
   return { id: row.id, alt: alt ? alt : null };
+}
+
+export type StoryRow = {
+  id: string;
+  altText: string | null;
+  storyCaption: string | null;
+  storyDate: string | null;
+  storyPlace: string | null;
+  people: { personId: string | null; name: string }[];
+};
+
+/** `inTree` holds the people who still have an entry: only they get a link. */
+export function toStoryPhoto(row: StoryRow, inTree: ReadonlySet<string>): PublicPhoto {
+  const story: PhotoStory = {
+    ...(row.storyCaption && { caption: row.storyCaption }),
+    ...(row.storyDate && { date: row.storyDate }),
+    ...(row.storyPlace && { place: row.storyPlace }),
+    ...(row.people.length > 0 && {
+      people: row.people.map(({ personId, name }) => ({
+        name,
+        id: personId && inTree.has(personId) ? personId : null,
+      })),
+    }),
+  };
+  return { ...toPublicPhoto(row), ...(Object.keys(story).length > 0 && { story }) };
 }
 
 export type PublicAlbumCard = {
@@ -23,7 +59,3 @@ export type PublicAlbumCard = {
   coverPhotoId: string | null;
   photoCount: number;
 };
-
-// caption is the memorial's own CollectionPhoto.caption only; Photo.caption is
-// dashboard-only (D-19). alt is the same public alt as every other public photo.
-export type PublicMemorialPhoto = PublicPhoto & { caption: string | null };

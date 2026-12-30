@@ -15,6 +15,7 @@ import { matchesNames } from "@/lib/family-tree/names";
 import { lifespan, yearOf, type FamilyData } from "@/lib/family-tree/tree";
 import { buildFamilyLayout, type FamilyLayout } from "@/lib/family-tree/family";
 import type { Person } from "@/lib/family-tree/people";
+import type { PublicPhoto } from "@/lib/public-photo";
 import type { RecentChange } from "@/lib/family-tree/store";
 
 // Fetched only for the owner: nobody else downloads the editor. Each is used in
@@ -59,9 +60,12 @@ const formCovers = () => window.matchMedia("(width < 64rem) and (orientation: po
 
 export default function FamilyTree({
   tree,
+  photos = {},
   editor,
 }: {
   tree: FamilyData;
+  /** Each person's photos. */
+  photos?: Record<string, PublicPhoto[]>;
   /** Only for the owner: lets them change the tree here. The server checks every save. */
   editor?: Editor;
 }) {
@@ -332,6 +336,7 @@ export default function FamilyTree({
                 key={selected}
                 people={tree.people}
                 id={selected}
+                photos={photos[selected]}
                 onEdit={editor && (() => setTask({ kind: "edit", id: selected }))}
                 tools={
                   editor && (

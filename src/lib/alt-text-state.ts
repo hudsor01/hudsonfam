@@ -63,14 +63,11 @@ export function altFilterWhere(filter: AltFilter): AltWhere {
   }
 }
 
-export type AltReviewRow = StateInput &
-  AttemptInput & { captionSuggestion: string | null; caption: string | null };
+export type AltReviewRow = StateInput & AttemptInput;
 
 /** What crosses to the client: no dates. */
 export type AltReviewPhoto = {
   altText: string | null;
-  captionSuggestion: string | null;
-  caption: string | null;
   state: AltState;
   /** A fresh suggestion is queued for the worker (drives the dialog's status line, not the badge). */
   requested: boolean;
@@ -80,8 +77,6 @@ export type AltReviewPhoto = {
 export function toAltReviewPhoto(row: AltReviewRow): AltReviewPhoto {
   return {
     altText: row.altText,
-    captionSuggestion: row.captionSuggestion,
-    caption: row.caption,
     state: altReviewState(row),
     requested: row.altRequestedAt !== null,
     lastAttemptFailed: altLastAttemptFailed(row),

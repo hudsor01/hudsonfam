@@ -8,8 +8,8 @@ last_activity: 2026-12-30
 progress:
   total_phases: 5
   completed_phases: 0
-  total_plans: 1
-  completed_plans: 1
+  total_plans: 2
+  completed_plans: 2
   percent: 0
 ---
 
@@ -24,10 +24,10 @@ See: `.planning/PROJECT.md` (updated 2026-12-30)
 
 ## Current Position
 
-Phase: 51 (In Memory Gallery and Audit Fixes), first of 51-55
-Plan: 51-01 built
-Status: Pull request open; waiting for the owner to merge, then to review the 19 photo descriptions (FIX-03)
-Last activity: 2026-12-30 — Phase 51 built
+Phase: 52 (Photo Stories), second of 51-55
+Plan: 52-01 built
+Status: Pull request open; the migration must run on the live database before the merge, on the owner's go. Phase 51 is live (#62) and waits for the owner's review of the 19 photo descriptions (FIX-03)
+Last activity: 2026-12-30 — Phase 52 built
 
 ## What's Done
 
@@ -37,7 +37,7 @@ Last activity: 2026-12-30 — Phase 51 built
 
 ## What's Next
 
-v8.0 Family Stories: roadmap approved by the owner 2026-12-30. Phase 51 is built; Phase 52 (Photo Stories) is next.
+v8.0 Family Stories: roadmap approved by the owner 2026-12-30. Phase 51 is live, Phase 52 (Photo Stories) is built; Phase 53 is next.
 
 ## Accumulated Context
 

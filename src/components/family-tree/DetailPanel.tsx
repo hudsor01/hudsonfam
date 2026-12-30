@@ -3,8 +3,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, Link2, Pencil } from "lucide-react";
+import PersonPhotos from "@/components/family-tree/PersonPhotos";
 import { Button } from "@/components/ui/button";
 import type { Person } from "@/lib/family-tree/people";
+import type { PublicPhoto } from "@/lib/public-photo";
 import { lifespan, MEMORIAL_ID, MEMORIAL_PATH, partnersOf, yearOf, type FamilyData } from "@/lib/family-tree/tree";
 
 /** yearOf returns the printed year as text; sorting needs a number. */
@@ -13,6 +15,7 @@ const birthYear = (s?: string) => Number(yearOf(s) ?? Number.POSITIVE_INFINITY);
 export default function DetailPanel({
   people: PEOPLE,
   id,
+  photos = [],
   onEdit,
   tools,
   onClose,
@@ -20,6 +23,8 @@ export default function DetailPanel({
 }: {
   people: FamilyData["people"];
   id: string;
+  /** Photos they are in. */
+  photos?: PublicPhoto[];
   /** Shows the edit icon. Only for the owner. */
   onEdit?: () => void;
   /** What else the owner can do with this person. */
@@ -111,6 +116,8 @@ export default function DetailPanel({
             Visit his In Memory page
           </Link>
         )}
+
+        {photos.length > 0 && <PersonPhotos photos={photos} onSelect={onSelect} />}
 
         {p.evidence && (
           <section>

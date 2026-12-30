@@ -38,6 +38,12 @@ vi.mock('next/navigation', () => ({
   redirect: (url: string) => mockRedirect(url),
 }));
 
+vi.mock('@/lib/family-tree/store', () => ({ getFamilyTree: async () => ({ people: {} }) }));
+
+vi.mock('@/app/(dashboard)/dashboard/photos/photo-details', () => ({
+  PhotoDetails: () => <button type="button" data-testid="photo-details" />,
+}));
+
 vi.mock('@/lib/dashboard-actions', () => ({ deletePhoto: vi.fn() }));
 
 vi.mock('@/app/(dashboard)/dashboard/photos/photo-actions', () => ({
@@ -76,6 +82,7 @@ function photos(n: number) {
     title: `Photo ${i}`,
     uploadedById: 'owner-1',
     collections: [],
+    people: [],
   }));
 }
 
@@ -198,6 +205,15 @@ describe('dashboard Photos page Trash entry point (DATA-06, D-08)', () => {
     calls.length = 0;
   });
 
+  it.each([['owner', 2], ['admin', 0], ['member', 0]] as const)(
+    'lets only the owner write photo details: %s sees %i buttons',
+    async (role, buttons) => {
+      setupRole(role, 2, 0);
+      await renderPage();
+      expect(screen.queryAllByTestId('photo-details')).toHaveLength(buttons);
+    },
+  );
+
   it('shows the owner a plain "Trash" link when the Trash is empty', async () => {
     setupRole('owner', 5, 0);
     await renderPage();
@@ -283,7 +299,7 @@ describe('dashboard Photos page Featured link and photo labels', () => {
     mockRequireRole.mockResolvedValue({ user: { id: 'owner-1', role: 'owner' }, session: { id: 's-1' } });
     prismaMock.photo.count.mockResolvedValue(1);
     prismaMock.photo.findMany.mockResolvedValue([
-      { id: 'p-0', title: null, uploadedById: 'owner-1', collections: [] },
+      { id: 'p-0', title: null, uploadedById: 'owner-1', collections: [], people: [] },
     ]);
     prismaMock.collection.findMany.mockResolvedValue([]);
     await renderPage();
@@ -340,6 +356,7 @@ describe('dashboard Photos page alt-text review surface (QUAL-09)', () => {
     title: `Photo ${id}`,
     uploadedById: 'owner-1',
     collections: [],
+    people: [],
     altText: null,
     altReviewedAt: null,
     altRequestedAt: null,
