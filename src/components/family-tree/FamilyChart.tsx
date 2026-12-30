@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import { NODE_W, NODE_H, lifespan } from "@/lib/family-tree/tree";
 import type { FamilyLayout, FamilyNode } from "@/lib/family-tree/family";
 
@@ -8,6 +17,10 @@ interface Props {
   layout: FamilyLayout;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** Held by the page, so the chart comes back as it was left after another tab. */
+  view: View;
+  setView: Dispatch<SetStateAction<View>>;
+  trackRef: RefObject<ChartTrack>;
 }
 
 const PAD = 40;
@@ -15,12 +28,29 @@ const MIN_READABLE_K = 0.55;
 /** The opening view may shrink this far to get every generation on screen. */
 const MIN_OPENING_K = 0.45;
 const OPENING_PAD = 16;
+/** Below this, someone picked by name is hard to make out on their card... */
+const MIN_PICKED_K = 0.6;
+/** ...so the chart comes in this close to them. */
+const PICKED_K = 0.9;
 
-interface View {
+export interface View {
   x: number;
   y: number;
   k: number;
 }
+
+/** What the chart has to remember between visits, besides where it is. */
+export interface ChartTrack {
+  /** What the view follows: the opening view or Fit, until the reader moves the chart. */
+  mode: "opening" | "fit" | "moved";
+  /** The layout on screen before the latest change of depth. */
+  drawn: FamilyLayout | null;
+  /** The last selected person brought into view. */
+  revealed: string | null;
+}
+
+export const START_VIEW: View = { x: 0, y: 0, k: 1 };
+export const START_TRACK: ChartTrack = { mode: "opening", drawn: null, revealed: null };
 
 function cardInView(v: View, node: FamilyNode, w: number, h: number) {
   const left = v.x + node.x * v.k;
@@ -32,7 +62,14 @@ function centredOn(k: number, node: FamilyNode, w: number, h: number): View {
   return { k, x: w / 2 - (node.x + NODE_W / 2) * k, y: h / 2 - (node.y + NODE_H / 2) * k };
 }
 
-export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
+export default function FamilyChart({
+  layout,
+  selectedId,
+  onSelect,
+  view,
+  setView,
+  trackRef,
+}: Props) {
   // Children grouped by the exact set of parents they share, so one bracket is
   // drawn per couple rather than one line per child.
   const families = useMemo(() => {
@@ -55,7 +92,6 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
   }, [layout]);
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 });
   /** The card under the pointer or focus, named in full when the cards are too small to read. */
   const [pointedAt, setPointedAt] = useState<string | null>(null);
   const [isDragging, setDragging] = useState(false);
@@ -63,56 +99,71 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   /** How far this press has moved, so the end of a drag is not taken as a click. */
   const travel = useRef(0);
-  /** What the view follows: the opening view or Fit, until the reader moves the chart. */
-  const mode = useRef<"opening" | "fit" | "moved">("opening");
-  /** The layout on screen before the latest change of depth. */
-  const drawn = useRef<FamilyLayout | null>(null);
-  const revealed = useRef<string | null>(null);
+  /** The card last clicked here: its reader can see it, so the zoom is left alone. */
+  const clicked = useRef<string | null>(null);
 
   // Two different jobs, deliberately kept apart:
-  //   fitAll: what the Fit button does. Show the whole tree, however small.
-  //   settle: the opening view. The tree is far too wide to show legibly on
-  //           one screen, so it opens on the middle of it, with the oldest
-  //           generation across the top and, where the screen is tall enough,
-  //           the newest along the bottom.
-  const fitAll = useCallback(() => {
+  //   fitView: what the Fit button does. Show the whole tree, however small.
+  //   openingView: the tree is far too wide to show legibly on one screen, so
+  //           it opens on the middle of it, with the oldest generation across
+  //           the top and, where the screen is tall enough, the newest along
+  //           the bottom.
+  const fitView = useCallback((): View | null => {
     const el = wrapRef.current;
-    if (!el) return;
-    mode.current = "fit";
+    if (!el) return null;
     const { clientWidth: w, clientHeight: h } = el;
     const k = Math.min((w - PAD * 2) / layout.width, (h - PAD * 2) / layout.height, 1);
-    setView({ x: (w - layout.width * k) / 2, y: (h - layout.height * k) / 2, k });
+    return { x: (w - layout.width * k) / 2, y: (h - layout.height * k) / 2, k };
   }, [layout]);
 
-  const settle = useCallback(() => {
+  const openingView = useCallback((): View | null => {
     const el = wrapRef.current;
-    if (!el) return;
+    const whole = fitView();
+    if (!el || !whole || whole.k >= MIN_READABLE_K) return whole;
     const { clientWidth: w, clientHeight: h } = el;
-    const whole = Math.min((w - PAD * 2) / layout.width, (h - PAD * 2) / layout.height, 1);
-
-    if (whole >= MIN_READABLE_K) {
-      setView({ x: (w - layout.width * whole) / 2, y: (h - layout.height * whole) / 2, k: whole });
-      return;
-    }
-
     const tall = (h - OPENING_PAD * 2) / layout.height;
     const k = Math.min(MIN_READABLE_K, Math.max(MIN_OPENING_K, tall));
     const y = Math.max(OPENING_PAD, (h - layout.height * k) / 2);
-    setView({ x: w / 2 - (layout.width / 2) * k, y, k });
-  }, [layout]);
+    return { x: w / 2 - (layout.width / 2) * k, y, k };
+  }, [layout, fitView]);
 
-  /** Centre someone who is out of view; leave the chart still if they can be seen. */
+  /** Put the view back where it belongs, unless the reader has moved it. */
+  const refresh = useCallback(() => {
+    const { mode } = trackRef.current;
+    const v = mode === "opening" ? openingView() : mode === "fit" ? fitView() : null;
+    if (v) setView(v);
+  }, [openingView, fitView, setView, trackRef]);
+
+  const fitAll = () => {
+    trackRef.current.mode = "fit";
+    refresh();
+  };
+
+  /**
+   * Bring someone into view, and close enough to read unless `keepZoom`. Leaves
+   * the chart still if they can already be seen.
+   */
   const reveal = useCallback(
-    (id: string) => {
+    (id: string, keepZoom: boolean) => {
       const el = wrapRef.current;
       const node = layout.byId.get(id);
       if (!el || !node) return;
-      if (mode.current === "fit") return; // everyone is on screen
-      mode.current = "moved";
       const { clientWidth: w, clientHeight: h } = el;
-      setView((v) => (cardInView(v, node, w, h) ? v : centredOn(v.k, node, w, h)));
+      const seen = (v: View) =>
+        cardInView(v, node, w, h) && (keepZoom || v.k >= MIN_PICKED_K);
+      const track = trackRef.current;
+      if (track.mode === "fit" && keepZoom) return; // everyone is on screen
+      if (track.mode !== "moved") {
+        const v = track.mode === "fit" ? fitView() : openingView();
+        if (v && seen(v)) return;
+      }
+      track.mode = "moved";
+      setView((v) => {
+        if (seen(v)) return v;
+        return centredOn(keepZoom ? v.k : Math.max(v.k, PICKED_K), node, w, h);
+      });
     },
-    [layout],
+    [layout, fitView, openingView, setView, trackRef],
   );
 
   /** A change of depth moves the cards: hold the one nearest the middle of the screen still. */
@@ -134,46 +185,47 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
         return cardInView(next, to, w, h) ? next : centredOn(v.k, to, w, h);
       });
     },
-    [layout],
+    [layout, setView],
   );
 
   // A new depth or a resize (opening the side panel is one) settles an
   // untouched view again and refits a fitted one, but leaves alone a view the
   // reader has moved.
   useEffect(() => {
-    const refresh = () => {
-      if (mode.current === "opening") settle();
-      else if (mode.current === "fit") fitAll();
-    };
-    const before = drawn.current;
-    drawn.current = layout;
-    if (mode.current === "moved" && before && before !== layout) holdStill(before);
+    const track = trackRef.current;
+    const before = track.drawn;
+    track.drawn = layout;
+    // The person the chart had gone to is no longer on it: start over.
+    if (track.revealed && !layout.byId.has(track.revealed)) track.mode = "opening";
+    if (track.mode === "moved" && before && before !== layout) holdStill(before);
     else refresh();
     const ro = new ResizeObserver(refresh);
     if (wrapRef.current) ro.observe(wrapRef.current);
     return () => ro.disconnect();
-  }, [layout, settle, fitAll, holdStill]);
+  }, [layout, refresh, holdStill, trackRef]);
 
-  // After settle, so someone picked in the People tab is on screen at once.
-  // Once per pick: a change of depth must not jump back to them.
+  // After the view settles, so someone picked in the People tab is on screen at
+  // once. Once per pick: a change of depth must not jump back to them.
   useEffect(() => {
-    if (!selectedId) revealed.current = null;
-    else if (revealed.current !== selectedId && layout.byId.has(selectedId)) {
-      revealed.current = selectedId;
-      reveal(selectedId);
+    const track = trackRef.current;
+    if (!selectedId) track.revealed = null;
+    else if (track.revealed !== selectedId && layout.byId.has(selectedId)) {
+      track.revealed = selectedId;
+      reveal(selectedId, clicked.current === selectedId);
     }
-  }, [selectedId, layout, reveal]);
+    clicked.current = null;
+  }, [selectedId, layout, reveal, trackRef]);
 
   /** Zoom by a factor, keeping the point (px, py) of the chart area still. */
   const zoomAt = useCallback((px: number, py: number, factor: number) => {
-    mode.current = "moved";
+    trackRef.current.mode = "moved";
     setView((v) => {
       // Fit can go below 0.12 on a small screen; never jump back in from there.
       const k = Math.min(2.5, Math.max(Math.min(0.12, v.k), v.k * factor));
       const ratio = k / v.k;
       return { k, x: px - (px - v.x) * ratio, y: py - (py - v.y) * ratio };
     });
-  }, []);
+  }, [setView, trackRef]);
 
   // Attached by hand: React's own wheel listeners are passive, so
   // preventDefault would fail and the page would scroll while zooming.
@@ -212,7 +264,7 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
       if (before > 0) zoomAt(other.x - rect.left, other.y - rect.top, after / before);
       return;
     }
-    mode.current = "moved";
+    trackRef.current.mode = "moved";
     setView((v) => ({ ...v, x: v.x + to.x - from.x, y: v.y + to.y - from.y }));
   };
   const endDrag = (e: React.PointerEvent) => {
@@ -240,7 +292,7 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
 
       <div
         ref={wrapRef}
-        className={`relative h-full w-full ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
+        className={`absolute inset-y-0 left-0 right-12 ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -341,8 +393,11 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
                 key={n.person.id}
                 node={n}
                 selected={selectedId === n.person.id}
-                onSelect={onSelect}
-                onReveal={reveal}
+                onSelect={(id) => {
+                  clicked.current = id;
+                  onSelect(id);
+                }}
+                onReveal={(id) => reveal(id, true)}
                 onPoint={setPointedAt}
               />
             ))}
@@ -367,8 +422,9 @@ export default function FamilyChart({ layout, selectedId, onSelect }: Props) {
         </div>
       )}
 
-      {/* High enough to clear the floating "My Menu" button. */}
-      <div className="absolute bottom-10 right-4 flex flex-col gap-1.5">
+      {/* A strip of their own, so they never cover a card. The buttons sit high
+          enough to clear the floating "My Menu" button. */}
+      <div className="absolute inset-y-0 right-0 flex w-12 flex-col items-center justify-end gap-1.5 border-l border-line bg-canvas pb-10">
         <ControlBtn onClick={() => zoomBy(1.3)} label="Zoom in">+</ControlBtn>
         <ControlBtn onClick={() => zoomBy(1 / 1.3)} label="Zoom out">
           −
@@ -401,7 +457,7 @@ function ControlBtn({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="grid h-8 w-8 place-items-center rounded-md border border-line bg-paper/90 text-sm text-ink backdrop-blur transition hover:border-brand"
+      className="grid h-8 w-8 place-items-center rounded-md border border-line bg-paper text-sm text-ink transition hover:border-brand"
     >
       {children}
     </button>

@@ -25,4 +25,21 @@ describe("FamilyTree", () => {
     render(<FamilyTree tree={tree} initialPerson="evan-luther" />);
     expect(screen.getByText("4 gens")).toBeInTheDocument();
   });
+
+  it("closes the panel when Depth takes the person off the chart", () => {
+    render(<FamilyTree tree={tree} initialPerson="evan-luther" />);
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "1" } });
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("keeps the zoom when another tab is opened and closed", () => {
+    render(<FamilyTree tree={tree} />);
+    const place = () => screen.getByRole("tree").querySelector("g")?.getAttribute("transform");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const before = place();
+    fireEvent.click(screen.getByRole("button", { name: "Method" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chart" }));
+    expect(place()).toBe(before);
+  });
 });
