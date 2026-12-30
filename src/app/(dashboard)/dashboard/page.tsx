@@ -3,6 +3,8 @@ import Image from "next/image";
 import prisma from "@/lib/prisma";
 import { connection } from "next/server";
 import { requireRole } from "@/lib/session";
+import { actorFromSession } from "@/lib/permissions";
+import { waitingCount } from "@/lib/shared-items";
 import { NOT_DELETED } from "@/lib/soft-delete";
 import { Card } from "@/components/ui/card";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -11,8 +13,9 @@ import { CollapsibleCard } from "@/components/dashboard/collapsible-card";
 export default async function DashboardPage() {
   await connection();
   // AUTHZ-07: own check; the layout's check runs inside Suspense, concurrently with this page.
-  await requireRole(["owner", "admin", "member"]);
-  const [photoCount, collectionCount, recentPhotos] = await Promise.all([
+  const session = await requireRole(["owner", "admin", "member"]);
+  const isOwner = actorFromSession(session).role === "owner";
+  const [photoCount, collectionCount, recentPhotos, waiting] = await Promise.all([
     prisma.photo.count({ where: NOT_DELETED }),
     prisma.collection.count({ where: { kind: "album" } }),
     prisma.photo.findMany({
@@ -21,6 +24,7 @@ export default async function DashboardPage() {
       take: 4,
       select: { id: true, title: true },
     }),
+    isOwner ? waitingCount() : 0,
   ]);
 
   const stats = [
@@ -34,6 +38,16 @@ export default async function DashboardPage() {
         title="Dashboard"
         subtitle="Manage family content"
       />
+
+      {waiting > 0 && (
+        <Link
+          href="/dashboard/shared"
+          className="mt-6 flex min-h-12 items-center justify-between gap-4 rounded-lg border border-primary/40 bg-card px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-primary"
+        >
+          {waiting === 1 ? "1 thing is" : `${waiting} things are`} waiting for you to look at
+          <span className="shrink-0 text-primary">Look now &rarr;</span>
+        </Link>
+      )}
 
       {/* Stats grid */}
       <div className="@container grid grid-cols-2 gap-4 mt-6">

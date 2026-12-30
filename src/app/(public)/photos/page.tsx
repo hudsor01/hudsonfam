@@ -3,10 +3,13 @@ import Image from "next/image";
 import { connection } from "next/server";
 import Link from "next/link";
 import { SectionHeader } from "@/components/ui/section-header";
+import { Memories } from "@/components/public/memories";
+import { ShareLink } from "@/components/public/share-link";
 import AlbumPhotoGrid from "@/components/public/album-photo-grid";
 import { sharePreview } from "@/lib/share-preview";
 import {
   getPublicAlbumCards,
+  getPublicMemories,
   getPublicUncollectedPhotos,
 } from "@/lib/photo-queries";
 
@@ -21,16 +24,18 @@ export const metadata: Metadata = {
 
 export default async function PhotosPage() {
   await connection();
-  const [collections, allPhotos] = await Promise.all([
+  const [collections, allPhotos, memories] = await Promise.all([
     // Every album is listed (D-15); covers and counts are published-only.
     getPublicAlbumCards(),
     // All Photos = published photos in NO album-kind collection.
     getPublicUncollectedPhotos(),
+    getPublicMemories("family"),
   ]);
 
   return (
     <div className="max-w-5xl mx-auto px-7 py-12">
       <SectionHeader title="Photos" subtitle="Family moments captured" />
+      <ShareLink />
 
       {/* Albums */}
       {collections.length > 0 && (
@@ -127,6 +132,15 @@ export default async function PhotosPage() {
           </p>
         )}
       </section>
+
+      {memories.length > 0 && (
+        <section className="mt-12">
+          <h2 className="text-xs font-sans font-semibold tracking-[3px] text-primary uppercase">
+            Memories
+          </h2>
+          <Memories memories={memories} />
+        </section>
+      )}
     </div>
   );
 }

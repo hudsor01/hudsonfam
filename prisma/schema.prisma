@@ -49,6 +49,7 @@ model Photo {
   storyCaption      String? // shown to visitors; `caption` above stays dashboard-only
   storyDate         String? // free text: "about 1985", "Summer 1992"
   storyPlace        String?
+  sharedBy          String? // who sent it in from /share; dashboard-only
   people            PhotoPerson[]
   collections       CollectionPhoto[]
   coverOf           Collection[]      @relation("CollectionCover")
@@ -71,6 +72,40 @@ model PhotoPerson {
 
   @@unique([photoId, personId])
   @@index([personId])
+}
+
+// Something sent in from /share. It waits until the owner approves it. Kept apart
+// from Photo so that no page, photo address or list can show a waiting photo.
+// Approving turns the photos into Photo rows; a memory stays here, with approvedAt set.
+model SharedItem {
+  id         String        @id // random, made in the sender's browser so a retry can't send twice
+  name       String // the sender, shown with their memory
+  about      String // "memorial" | "family"
+  memory     String?
+  who        String? // as typed by the sender, for the owner to turn into people
+  date       String?
+  place      String?
+  createdAt  DateTime      @default(now())
+  approvedAt DateTime? // null = waiting
+  deletedAt  DateTime? // declined or taken down: erased after 30 days
+  photos     SharedPhoto[]
+
+  @@index([deletedAt, approvedAt])
+}
+
+// Its id becomes the Photo's id, so approving moves no files.
+model SharedPhoto {
+  id            String     @id
+  itemId        String
+  item          SharedItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  originalPath  String
+  thumbnailPath String
+  width         Int
+  height        Int
+  takenAt       DateTime?
+  createdAt     DateTime   @default(now())
+
+  @@index([itemId])
 }
 
 model Collection {

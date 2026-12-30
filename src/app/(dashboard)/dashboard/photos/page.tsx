@@ -290,6 +290,9 @@ export default async function PhotosPage({
                       .map((c) => albumMap.get(c.collectionId))
                       .find(Boolean) ?? "All Photos"}
                   </p>
+                  {isOwner && photo.sharedBy && (
+                    <p className="text-xs text-muted-foreground truncate">Shared by {photo.sharedBy}</p>
+                  )}
                   {canEditPhoto(actor, photo) && (
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <AltTextReview

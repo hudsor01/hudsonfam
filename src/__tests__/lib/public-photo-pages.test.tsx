@@ -34,6 +34,7 @@ vi.mock('@/lib/photo-queries', () => ({
     calls.push('getPublicUncollectedPhotos');
     return mockUncollected();
   },
+  getPublicMemories: async () => [],
 }));
 
 vi.mock('@/lib/recipes', () => ({

@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import sharp from 'sharp';
 import exifr from 'exifr/dist/lite.esm.mjs';
-import { exifDateOptions } from '@/app/(dashboard)/dashboard/photos/upload/prepare-image';
+import { exifDateOptions } from '@/lib/prepare-image';
 import { exifDateToTakenAt } from '@/lib/taken-at';
 
 async function jpeg(withDate: boolean): Promise<Buffer> {

@@ -22,7 +22,7 @@ function walk(dir: string): string[] {
 }
 
 describe('public client components receive ids only', () => {
-  const components = ['album-photo-grid.tsx', 'lightbox.tsx', 'photo-grid-preview.tsx'];
+  const components = ['album-photo-grid.tsx', 'lightbox.tsx', 'photo-grid-preview.tsx', 'memories.tsx'];
   for (const name of components) {
     it(`${name} references no photo storage or user fields`, () => {
       const src = read(path.join(SRC, 'components/public', name));

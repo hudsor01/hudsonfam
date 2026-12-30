@@ -42,7 +42,8 @@ function noStoreRedirect(request: NextRequest, photoId: string) {
  * Auth: photos with `published: true` are public; unpublished photos
  *   require an authenticated, non-banned session. A trashed photo (DATA-06,
  *   D-18) is served only to an owner session, as private, no-store, noindex,
- *   so the Trash can show thumbnails; everyone else gets a no-store 404.
+ *   so the Trash can show thumbnails; everyone else gets a no-store 404. A photo
+ *   sent in from /share and not approved yet is treated the same way.
  *
  * Graceful degradation (CLOUD-03): if the R2 object is missing (NoSuchKey / 404),
  * returns a 307 redirect to /api/images/placeholder/{photoId} — which serves an
@@ -77,7 +78,15 @@ export async function GET(
     select: { id: true, published: true, originalPath: true, deletedAt: true },
   });
 
-  if (!photo) {
+  // Sent in from /share and not approved: for the owner only, like the Trash.
+  const shared = photo
+    ? null
+    : await prisma.sharedPhoto.findUnique({
+        where: { id: photoId },
+        select: { originalPath: true },
+      });
+
+  if (!photo && !shared) {
     return NextResponse.json(
       { error: "Photo not found" },
       { status: 404, headers: NO_STORE_HEADERS }
@@ -93,7 +102,8 @@ export async function GET(
   // Vercel CDN cached before the photo was trashed can keep being served from
   // the CDN for up to 55 minutes; moving to Trash is not an instant takedown
   // (documented in docs/recovery-runbook.md).
-  if (photo.deletedAt) {
+  const ownerOnly = !photo || Boolean(photo.deletedAt);
+  if (ownerOnly) {
     const session = await getActiveSession();
     if (!session || actorFromSession(session).role !== "owner") {
       return NextResponse.json(
@@ -113,7 +123,7 @@ export async function GET(
   // This is by design for the single-trusted-family threat model and should not
   // be flagged as an authorization gap.
   // A trashed photo already passed the stricter owner check above.
-  const requiresAuth = !photo.published && !photo.deletedAt;
+  const requiresAuth = !ownerOnly && !photo.published;
 
   if (requiresAuth) {
     const session = await getActiveSession();
@@ -126,7 +136,7 @@ export async function GET(
   }
 
   // Resolve R2 object key (server-generated from photoId/albumId — no client path)
-  const objectKey = resolveImageKey(photoId, size, photo.originalPath ?? undefined);
+  const objectKey = resolveImageKey(photoId, size, (photo ?? shared)?.originalPath);
 
   // Fetch from R2
   const s3 = getS3Client();
@@ -183,11 +193,7 @@ export async function GET(
     status: 200,
     headers: {
       "Content-Type": contentType,
-      ...(photo.deletedAt
-        ? AUTH_IMAGE_HEADERS
-        : photo.published
-          ? PUBLIC_IMAGE_HEADERS
-          : AUTH_IMAGE_HEADERS),
+      ...(!ownerOnly && photo.published ? PUBLIC_IMAGE_HEADERS : AUTH_IMAGE_HEADERS),
       "Content-Length": fileBuffer.length.toString(),
     },
   });

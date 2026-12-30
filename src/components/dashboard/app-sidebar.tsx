@@ -7,6 +7,7 @@ import {
   Image,
   Users,
   Heart,
+  Inbox,
   Home,
   LogOut,
   ChevronsUpDown,
@@ -35,6 +36,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Overview: LayoutDashboard,
   Photos: Image,
   "Hudson Family Tree": TreeDeciduous,
+  Shared: Inbox,
   Members: Users,
   Memorial: Heart,
 };

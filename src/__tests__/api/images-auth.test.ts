@@ -283,6 +283,26 @@ describe('trashed photos (DATA-06 / D-18)', () => {
     );
   });
 
+  // SHARE-03: a photo sent in from /share is nobody's but the owner's until it is approved.
+  it.each([
+    ['nobody signed in', null, 404],
+    ['a member', 'member', 404],
+    ['an admin', 'admin', 404],
+    ['the owner', 'owner', 200],
+  ])('a photo waiting for approval, asked for by %s', async (_who, role, status) => {
+    prismaMock.photo.findUnique.mockResolvedValue(null);
+    prismaMock.sharedPhoto.findUnique.mockResolvedValue({ originalPath: 'originals/unassigned/s1.webp' });
+    mockGetSession.mockResolvedValue(role && makeSession({ role }));
+    mockSend.mockClear();
+
+    const res = await call('s1');
+
+    expect(res.status).toBe(status);
+    expect(res.headers.get('Cache-Control')).toContain('no-store');
+    expect(res.headers.get('Vercel-CDN-Cache-Control')).toBeNull();
+    expect(mockSend).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+  });
+
   it.each([true, false])('is a no-store 404 with no session (published %s), with no R2 call', async (published) => {
     prismaMock.photo.findUnique.mockResolvedValue({ id: 'p1', published, originalPath: null, deletedAt: trashedAt } as never);
     mockGetSession.mockResolvedValue(null);

@@ -89,6 +89,7 @@ describe('cached public readers (DATA-08)', () => {
     'readPublicAlbumBySlug',
     'getPublicMemorialPhotos',
     'getPhotosByPerson',
+    'getPublicMemories',
   ];
 
   it.each(CACHED)('%s opens with the remote cache directive, the tag and cacheLife("hours")', (name) => {
@@ -186,6 +187,7 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
   it.each([
     ['photo details', 'src/lib/photo-details-actions.ts', 'savePhotoDetails'],
     ['every family tree edit', 'src/lib/family-tree/actions.ts', 'commit'],
+    ['approving, taking down and erasing shared items', 'src/lib/shared-actions.ts', 'refresh'],
   ])('%s calls updateTag with the tag', (_label, file, name) => {
     expect(body(read(file), name)).toContain(UPDATE_TAG);
   });
@@ -223,6 +225,7 @@ describe('every photo and collection mutation invalidates the tag (DATA-08)', ()
       'src/lib/family-tree/actions.ts',
       'src/lib/photo-alt-actions.ts',
       'src/lib/photo-details-actions.ts',
+      'src/lib/shared-actions.ts',
       'src/lib/trash-actions.ts',
       // The purge helper: invalidated by its only callers (below).
       'src/lib/trash.ts',

@@ -10,7 +10,7 @@ const text = (max: number) =>
   z
     .string()
     .trim()
-    .max(max, FIELD_TOO_LONG_MESSAGE)
+    .max(max, { error: FIELD_TOO_LONG_MESSAGE, abort: true })
     .refine((v) => !hasContact(v), CONTACT_MESSAGE);
 
 export const photoDetailsSchema = z.object({
@@ -32,6 +32,7 @@ export const photoDetailsSchema = z.object({
 export type PhotoDetailsValues = z.infer<typeof photoDetailsSchema>;
 
 const CAMERA_DAY = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+export const cameraDay = (takenAt: Date) => CAMERA_DAY.format(takenAt);
 
 type DetailsRow = {
   storyCaption: string | null;
@@ -52,7 +53,7 @@ export function toPhotoDetails(row: DetailsRow): {
   return {
     values: {
       caption: row.storyCaption ?? "",
-      date: row.storyDate ?? (row.takenAt ? CAMERA_DAY.format(row.takenAt) : ""),
+      date: row.storyDate ?? (row.takenAt ? cameraDay(row.takenAt) : ""),
       place: row.storyPlace ?? "",
       people: row.people.map(({ personId, name }) => ({ personId, name })),
     },

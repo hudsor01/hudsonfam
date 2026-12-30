@@ -185,7 +185,7 @@
 ### Phases
 
 - [ ] **Phase 51: In Memory Gallery and Audit Fixes** - All his photos on the In Memory page, links to and from the family tree, and the six smaller fixes. No database change
-- [ ] **Phase 52: Photo Stories** - Photos show who, when and where, and link to the family tree. Database change
+- [x] **Phase 52: Photo Stories** - Photos show who, when and where, and link to the family tree. Database change
 - [ ] **Phase 53: Sharing and Owner Approval** - Anyone can send a photo or memory without an account, and the owner approves it first. Database change
 - [ ] **Phase 54: Home Page** - The newest photos and memories, with direct links to the family tree and the In Memory page
 - [ ] **Phase 55: Inviting Relatives** - An invited relative can add a first photo on a phone without help, and it waits for approval
@@ -222,7 +222,7 @@
   4. A visitor can choose a person in a photo to open their family tree entry, and sees that person's photos in the entry
   5. After the owner edits, deletes or undoes a change to a person in the tree, every photo still opens and no photo shows a wrong name
 
-**Plans**: 1/1 built (52-01); waiting for the owner to run the migration and merge
+**Plans**: 1/1 complete (52-01), merged as #63; migration run in production 2026-12-30
 **Notes**: Database change; needs its own go from the owner before it runs in production. Previews use the production database, so the change must not break the live site before the merge.
 **UI hint**: yes
 
@@ -239,7 +239,7 @@
   4. The owner sees how many items are waiting when the dashboard opens, and gets at most one email a day, only when something is waiting. From one list the owner can correct an item, choose where it goes and approve it, and it appears on the site within a minute. A declined item goes to the Trash for 30 days and is then erased, files included
   5. A visitor can read approved memories on the In Memory page, each with the name of the person who shared it, and the owner can edit or take one down at any time
 
-**Plans**: TBD
+**Plans**: 1/1 built (53-01); waiting for the owner to run the migration and merge
 **Notes**: Database change; needs its own go from the owner before it runs in production. Two things today don't fit and must be settled in planning: every photo must belong to a user account, and any signed-in person can open an unpublished photo by its address. The daily email must not need extra setup from the owner.
 **UI hint**: yes
 
@@ -279,7 +279,7 @@
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 51. In Memory Gallery and Audit Fixes | 1/1 | Live, owner review pending (FIX-03) | - |
-| 52. Photo Stories | 1/1 | Built, waiting for the migration and merge | - |
-| 53. Sharing and Owner Approval | 0/TBD | Not started | - |
+| 52. Photo Stories | 1/1 | Live (#63) | 2026-12-30 |
+| 53. Sharing and Owner Approval | 1/1 | Built, waiting for the migration and merge | - |
 | 54. Home Page | 0/TBD | Not started | - |
 | 55. Inviting Relatives | 0/TBD | Not started | - |

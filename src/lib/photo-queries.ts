@@ -6,6 +6,7 @@ import { NOT_DELETED, PUBLIC_PHOTO } from "@/lib/soft-delete";
 import { yearOf } from "@/lib/family-tree/tree";
 import { toPublicPhoto, toStoryPhoto } from "@/lib/public-photo";
 import type { PublicPhoto, PublicAlbumCard, StoryRow } from "@/lib/public-photo";
+import type { PublicMemory, SharedAbout } from "@/lib/shared-item";
 
 /**
  * Collection kind constants matching prisma/schema.prisma Collection.kind values.
@@ -234,6 +235,19 @@ export async function getPublicMemorialPhotos(): Promise<PublicPhoto[]> {
   });
 
   return withStories(rows.map((cp) => cp.photo));
+}
+
+/** Approved memories, newest first: about him, or about the family. */
+export async function getPublicMemories(about: SharedAbout): Promise<PublicMemory[]> {
+  "use cache: remote";
+  cacheTag(PUBLIC_PHOTOS_TAG);
+  cacheLife("hours");
+  const rows = await prisma.sharedItem.findMany({
+    where: { about, memory: { not: null }, approvedAt: { not: null }, deletedAt: null },
+    orderBy: [{ approvedAt: "desc" }, { id: "asc" }],
+    select: { name: true, memory: true, date: true, place: true },
+  });
+  return rows.map((r) => ({ ...r, memory: r.memory ?? "" }));
 }
 
 /** Each person's photos for their family tree entry, oldest first; undated ones last. */

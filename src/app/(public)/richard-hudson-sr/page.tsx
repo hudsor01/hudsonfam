@@ -1,9 +1,11 @@
 import { cache } from "react";
-import { getPublicMemorialPhotos } from "@/lib/photo-queries";
+import { getPublicMemorialPhotos, getPublicMemories } from "@/lib/photo-queries";
 import { connection } from "next/server";
 import { Metadata } from "next";
 import Link from "next/link";
 import AlbumPhotoGrid from "@/components/public/album-photo-grid";
+import { Memories } from "@/components/public/memories";
+import { ShareLink } from "@/components/public/share-link";
 import { MemorialPortrait } from "@/components/public/memorial-portrait";
 import { personHref, MEMORIAL_ID } from "@/lib/family-tree/tree";
 import type { PublicPhoto } from "@/lib/public-photo";
@@ -142,7 +144,7 @@ function MemorialJsonLd() {
 
 export default async function RichardHudsonSrMemorialPage() {
   await connection();
-  const photos = await getMemorialPhotos();
+  const [photos, memories] = await Promise.all([getMemorialPhotos(), getPublicMemories("memorial")]);
 
   return (
     <article itemScope itemType="https://schema.org/WebPage">
@@ -316,6 +318,20 @@ export default async function RichardHudsonSrMemorialPage() {
           <AlbumPhotoGrid photos={photos} from={1} />
         </section>
       )}
+
+      <section aria-labelledby="memorial-memories" className="max-w-5xl mx-auto px-6 sm:px-10 pb-14 sm:pb-20">
+        <h2
+          id="memorial-memories"
+          className="text-xs font-sans font-semibold tracking-[4px] text-primary uppercase"
+        >
+          Memories
+        </h2>
+        {memories.length > 0 && <Memories memories={memories} />}
+        <p className="mt-5 mb-4 text-muted-foreground leading-relaxed">
+          Do you have a photo of him, or a story to tell?
+        </p>
+        <ShareLink about="memorial" />
+      </section>
 
       {/* Scripture — full-width band */}
       <section className="bg-accent/10 border-t border-border">

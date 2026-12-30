@@ -6,13 +6,14 @@ import path from 'node:path';
 // QUAL-05 guardrail: every form is TanStack Form + zod (useZodForm), never
 // the other form library, and text inputs go through the shared Input so each one gets
 // the label and error wiring (raw <textarea>/<select> are caught too, and each
-// <form> needs its own useZodForm call). The upload file picker is the one raw input: it
+// <form> needs its own useZodForm call). The two file pickers are raw inputs: each
 // is a file control, not a text field, and has no validation of its own. The family
 // tree's depth slider is the other exception: it is a view control, not a form field.
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'src');
 const ALLOWED_RAW_INPUT: Record<string, RegExp> = {
   'src/app/(dashboard)/dashboard/photos/upload/upload-form.tsx': /type="file"/,
+  'src/app/(public)/share/share-form.tsx': /type="file"/,
   'src/components/family-tree/FamilyTree.tsx': /type="range"/,
 };
 

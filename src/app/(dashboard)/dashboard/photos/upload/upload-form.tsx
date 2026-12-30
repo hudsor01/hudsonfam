@@ -26,7 +26,7 @@ import {
   type FailReason,
   type UploadOutcome,
   type UploadedPhoto,
-} from "./prepare-image";
+} from "@/lib/prepare-image";
 
 interface Collection {
   id: string;

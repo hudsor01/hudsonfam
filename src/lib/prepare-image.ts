@@ -1,5 +1,5 @@
 // Client-only upload preparation (Phase 43, UPL-01/UPL-04, D-02/D-04/D-05).
-// Imported only by upload-form.tsx. Pure helpers are unit-tested; browser
+// Used by the dashboard upload form and /share. Pure helpers are unit-tested; browser
 // decode/encode paths are verified in UAT.
 
 import { UPLOAD_COPY } from "@/lib/upload-constants";
