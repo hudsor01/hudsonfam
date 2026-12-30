@@ -1,8 +1,7 @@
 import "server-only";
-import { redirect } from "next/navigation";
 import type { Session } from "@/lib/auth";
 import { isOwnerEmail } from "@/lib/auth-hooks";
-import { requireRole } from "@/lib/session";
+import { getActiveSession } from "@/lib/session";
 
 /**
  * One person edits the tree: the owner account whose verified address is
@@ -14,8 +13,11 @@ export function isFamilyTreeEditor(session: Session): boolean {
   return role === "owner" && emailVerified && isOwnerEmail(email);
 }
 
-export async function requireFamilyTreeEditor(): Promise<Session> {
-  const session = await requireRole(["owner"]);
-  if (!isFamilyTreeEditor(session)) redirect("/");
-  return session;
+/**
+ * For every action that changes the tree. An answer rather than a redirect:
+ * leaving the page would lose what was typed when the sign-in ran out.
+ */
+export async function canEditFamilyTree(): Promise<boolean> {
+  const session = await getActiveSession();
+  return session !== null && isFamilyTreeEditor(session);
 }

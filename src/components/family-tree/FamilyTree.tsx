@@ -1,27 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { History } from "lucide-react";
-import FamilyChart, {
-  START_TRACK,
-  START_VIEW,
-  focusPerson,
-  type ChartTrack,
-  type View,
-} from "@/components/family-tree/FamilyChart";
+import FamilyChart, { focusPerson } from "@/components/family-tree/FamilyChart";
 import DetailPanel from "@/components/family-tree/DetailPanel";
 import type { EditTask } from "@/components/family-tree/editor/person-editor";
 import type { LeaveGuard } from "@/components/family-tree/editor/unsaved-changes";
+import { START_TRACK, START_VIEW, type ChartTrack, type View } from "@/components/family-tree/view";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { matchesNames } from "@/lib/family-tree/names";
 import { lifespan, yearOf, type FamilyData } from "@/lib/family-tree/tree";
 import { buildFamilyLayout, type FamilyLayout } from "@/lib/family-tree/family";
+import type { Person } from "@/lib/family-tree/people";
 import type { RecentChange } from "@/lib/family-tree/store";
 
-// Fetched only for the owner: nobody else downloads the editor.
+// Fetched only for the owner: nobody else downloads the editor. Each is used in
+// a Suspense of its own, or the whole tree would go blank until it arrives.
 const PersonEditor = dynamic(() => import("./editor/person-editor"));
 const PersonTools = dynamic(() => import("./editor/person-tools"));
 const RecentChanges = dynamic(() => import("./editor/recent-changes"));
@@ -31,6 +28,9 @@ interface Editor {
   versions: Record<string, string>;
   changes: RecentChange[];
 }
+
+/** As the server names the page: the site's name comes from the root layout. */
+const PAGE_TITLE = "Hudson Family Tree | The Hudson Family";
 
 type Tab = "chart" | "people" | "about";
 
@@ -54,6 +54,9 @@ function openInAddress(id: string | null) {
   window.history.pushState(null, "", id ? `${pathname}?person=${encodeURIComponent(id)}` : pathname);
 }
 
+/** Upright on a phone or tablet, an open form lies over the chart and the People tab. */
+const formCovers = () => window.matchMedia("(width < 64rem) and (orientation: portrait)").matches;
+
 export default function FamilyTree({
   tree,
   editor,
@@ -71,7 +74,7 @@ export default function FamilyTree({
   const [showChanges, setShowChanges] = useState(false);
   const changesRef = useRef<HTMLButtonElement>(null);
   /** Just added or deleted: the address and the tree catch up a moment apart. */
-  const [settling, setSettling] = useState<string | null>(null);
+  const [settling, setSettling] = useState<{ id: string; gone?: boolean } | null>(null);
   /** Set while the form has something typed in it. */
   const guardRef = useRef<LeaveGuard | null>(null);
   const leaveForm = useCallback((go: () => void) => {
@@ -81,6 +84,16 @@ export default function FamilyTree({
 
   const linked = useSearchParams().get("person");
   const selected = linked && Object.hasOwn(tree.people, linked) ? linked : null;
+  // Once both have, a link to someone deleted says so again, as Back can lead there.
+  if (settling && (settling.gone ? linked !== settling.id : Object.hasOwn(tree.people, settling.id))) {
+    setSettling(null);
+  }
+
+  // Named in the title, so history, bookmarks and tabs can be told apart.
+  const openName = selected && tree.people[selected].name;
+  useEffect(() => {
+    document.title = openName ? `${openName} | ${PAGE_TITLE}` : PAGE_TITLE;
+  }, [openName]);
 
   // Someone beyond the chosen depth is not drawn, so go just deep enough.
   // Once per person: Depth can still be lowered past them afterwards.
@@ -159,7 +172,7 @@ export default function FamilyTree({
     >
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-4 py-2">
         <div>
-          <h1 className="text-[15px] font-semibold tracking-tight">
+          <h1 className="text-[0.9375rem] font-semibold tracking-tight">
             The Hudson Family Tree
           </h1>
           {/* Dropped on a phone held sideways, so the controls fit on one line. */}
@@ -172,7 +185,7 @@ export default function FamilyTree({
         <div
           role="group"
           aria-label="Show"
-          className="no-print flex gap-0.5 rounded-lg bg-band p-0.5 text-[13px]"
+          className="tree-tabs no-print flex gap-0.5 rounded-lg bg-band p-0.5 text-[0.8125rem]"
         >
           {(
             [
@@ -185,9 +198,13 @@ export default function FamilyTree({
               key={k}
               type="button"
               aria-pressed={tab === k}
-              // The Method tab has no panel, so a form would go with it.
-              onClick={() => (k === "about" && task ? leaveForm(() => { setTask(null); setTab(k); }) : setTab(k))}
-              className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition ${
+              // The Method tab has no panel, so a form goes with it. So does one lying over the tab.
+              onClick={() =>
+                task && (k === "about" || formCovers())
+                  ? leaveForm(() => { setTask(null); setTab(k); })
+                  : setTab(k)
+              }
+              className={`rounded-md px-3 py-1.5 text-[0.8125rem] font-medium transition ${
                 tab === k
                   ? "bg-brand text-paper"
                   : "text-ink hover:bg-paper/60"
@@ -235,10 +252,10 @@ export default function FamilyTree({
         )}
       </header>
 
-      {linked && !selected && linked !== settling && (
+      {linked && !selected && linked !== settling?.id && (
         <div
           role="status"
-          className="no-print flex shrink-0 items-center justify-between gap-3 border-b border-line bg-band px-4 py-2 text-[13px] text-ink"
+          className="no-print flex shrink-0 items-center justify-between gap-3 border-b border-line bg-band px-4 py-2 text-[0.8125rem] text-ink"
         >
           <p>That person isn&rsquo;t in the tree. They may have been removed, or the link is wrong.</p>
           <button
@@ -260,6 +277,10 @@ export default function FamilyTree({
               selectedId={selected}
               onSelect={select}
               onClear={close}
+              onShowParents={(id) => {
+                const { father, mother } = tree.people[id];
+                setMaxGen(depthShowing(tree, (father ?? mother)!, maxGen));
+              }}
               view={view}
               setView={setView}
               trackRef={trackRef}
@@ -285,25 +306,27 @@ export default function FamilyTree({
             className={`no-print max-w-[55%] shrink-0 max-lg:portrait:w-full max-lg:portrait:max-w-none ${
               // Upright, a phone has no room for the chart beside a form and a keyboard.
               task
-                ? "w-[440px] max-lg:portrait:absolute max-lg:portrait:inset-0 max-lg:portrait:z-10"
-                : "w-[370px] max-lg:portrait:h-[55%]"
+                ? "w-[27.5rem] max-lg:portrait:absolute max-lg:portrait:inset-0 max-lg:portrait:z-10"
+                : "w-[23.125rem] max-lg:portrait:h-[55%]"
             }`}
           >
             {editor && task ? (
-              <PersonEditor
-                key={`${task.kind} ${task.id} ${editor.versions[task.id]}`}
-                task={task}
-                people={tree.people}
-                versions={editor.versions}
-                guardRef={guardRef}
-                onClose={closeForm}
-                onCancel={() => setTask(null)}
-                onSaved={(id) => {
-                  setTask(null);
-                  setSettling(id);
-                  if (id !== selected) openInAddress(id);
-                }}
-              />
+              <Suspense>
+                <PersonEditor
+                  key={`${task.kind} ${task.id} ${editor.versions[task.id]}`}
+                  task={task}
+                  people={tree.people}
+                  versions={editor.versions}
+                  guardRef={guardRef}
+                  onClose={closeForm}
+                  onCancel={() => setTask(null)}
+                  onSaved={(id) => {
+                    setTask(null);
+                    setSettling({ id });
+                    if (id !== selected) openInAddress(id);
+                  }}
+                />
+              </Suspense>
             ) : (
               <DetailPanel
                 key={selected}
@@ -312,16 +335,27 @@ export default function FamilyTree({
                 onEdit={editor && (() => setTask({ kind: "edit", id: selected }))}
                 tools={
                   editor && (
-                    <PersonTools
-                      id={selected}
-                      tree={tree}
-                      isAncestor={whole.byId.get(selected)?.isAncestor ?? false}
-                      onAdd={(kind) => setTask({ kind, id: selected })}
-                      onDeleted={() => {
-                        setSettling(selected);
-                        openInAddress(null);
-                      }}
-                    />
+                    <Suspense fallback={<div className="h-[calc(3.5rem+1px)] shrink-0 border-b border-line" />}>
+                      <PersonTools
+                        id={selected}
+                        tree={tree}
+                        isAncestor={whole.byId.get(selected)?.isAncestor ?? false}
+                        onAdd={(kind) => setTask({ kind, id: selected })}
+                        onDeleted={() => {
+                          setSettling({ id: selected, gone: true });
+                          openInAddress(null);
+                        }}
+                        // Their own card has gone, so the keyboard goes to the nearest relative's.
+                        onDeletedFocus={() => {
+                          const { father, mother } = tree.people[selected];
+                          const children = Object.values(tree.people)
+                            .filter((p) => p.father === selected || p.mother === selected)
+                            .map((p) => p.id);
+                          const next = [father, mother, ...children].find((id) => id && shown.byId.has(id));
+                          if (next) focusPerson(rootRef.current, next);
+                        }}
+                      />
+                    </Suspense>
                   )
                 }
                 onClose={close}
@@ -333,18 +367,20 @@ export default function FamilyTree({
       </div>
 
       {editor && (
-        <RecentChanges
-          changes={editor.changes}
-          open={showChanges}
-          buttonRef={changesRef}
-          treeRef={rootRef}
-          onOpenChange={setShowChanges}
-          onSelect={(id) => {
-            setShowChanges(false);
-            setTab("chart");
-            select(id);
-          }}
-        />
+        <Suspense>
+          <RecentChanges
+            changes={editor.changes}
+            open={showChanges}
+            buttonRef={changesRef}
+            treeRef={rootRef}
+            onOpenChange={setShowChanges}
+            onSelect={(id) => {
+              setShowChanges(false);
+              setTab("chart");
+              select(id);
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );
@@ -385,27 +421,35 @@ function PeopleIndex({
   setQuery: (query: string) => void;
   onSelect: (id: string) => void;
 }) {
-  const groups = useMemo(() => {
+  const { groups, total } = useMemo(() => {
     const everyone = layout.nodes.map((n) => n.person);
     const matching = everyone.filter((p) =>
-      matchesNames(query, [p.name, p.birthName, p.nickname]),
+      matchesNames(query, [p.name, p.birthName, p.nickname, p.spouse]),
     );
 
+    // Someone who changed their surname is under both, as either may be looked for.
     const byFamily = new Map<string, typeof everyone>();
     for (const p of matching) {
-      const key = surnameOf(p.name);
-      byFamily.set(key, [...(byFamily.get(key) ?? []), p]);
+      for (const key of new Set([surnameOf(p.name), surnameOf(p.birthName ?? p.name)])) {
+        byFamily.set(key, [...(byFamily.get(key) ?? []), p]);
+      }
     }
     const year = (s?: string) => Number(yearOf(s) ?? Number.POSITIVE_INFINITY);
-    return [...byFamily.entries()]
+    const groups = [...byFamily.entries()]
       .map(([family, people]) => ({
         family,
         people: people.sort((a, b) => year(a.birth) - year(b.birth) || a.name.localeCompare(b.name)),
       }))
-      .sort((a, b) => b.people.length - a.people.length || a.family.localeCompare(b.family));
+      .sort((a, b) => a.family.localeCompare(b.family));
+    return { groups, total: matching.length };
   }, [layout, query]);
 
-  const total = groups.reduce((n, g) => n + g.people.length, 0);
+  /** What a name alone doesn't explain: why they are under this family, or match the search. */
+  const why = (p: Person, family: string) => {
+    if (surnameOf(p.name) !== family) return `born ${p.birthName}`;
+    const named = matchesNames(query, [p.name, p.birthName, p.nickname]);
+    return named ? "" : `married ${p.spouse}`;
+  };
 
   return (
     <div className="h-full overflow-y-auto px-5 py-8 print:h-auto">
@@ -421,10 +465,10 @@ function PeopleIndex({
         </label>
         <p className="mt-2 text-xs text-muted-foreground">
           {total} {total === 1 ? "person" : "people"}
-          {query.trim() ? " matching" : " in the tree"}, grouped by family name.
+          {query.trim() ? " matching" : " in the tree"}, by family name, A to Z.
         </p>
 
-        <div className="mt-8 space-y-9">
+        <div className="mt-8 space-y-6">
           {groups.map((g) => (
             <section key={g.family}>
               <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
@@ -441,7 +485,12 @@ function PeopleIndex({
                       onClick={() => onSelect(p.id)}
                       className="flex w-full items-baseline justify-between gap-3 rounded-md border border-transparent px-3 py-2 text-left transition hover:border-line hover:bg-paper"
                     >
-                      <span className="truncate text-[13px] text-ink">{p.name}</span>
+                      <span className="min-w-0 text-[0.8125rem] text-ink">
+                        <span className="block truncate">{p.name}</span>
+                        {why(p, g.family) && (
+                          <span className="block text-xs text-muted-foreground">{why(p, g.family)}</span>
+                        )}
+                      </span>
                       {lifespan(p) && (
                         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                           {lifespan(p)}
@@ -472,7 +521,7 @@ function About() {
       tabIndex={0}
       className="h-full overflow-y-auto px-5 py-8 print:h-auto"
     >
-      <div className="mx-auto max-w-2xl space-y-8 text-[14px] leading-relaxed text-ink">
+      <div className="mx-auto max-w-2xl space-y-8 text-sm leading-relaxed text-ink">
         <section>
           <h2 className="text-xl font-semibold text-ink">How this tree was built</h2>
           <p className="mt-3 text-muted-foreground">

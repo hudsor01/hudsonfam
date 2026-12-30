@@ -13,6 +13,8 @@ const description =
 export const metadata: Metadata = {
   title,
   description,
+  // One page to search engines, whoever is open in the address.
+  alternates: { canonical: "/family-tree" },
   // Set here, or a shared link would show the site's own preview.
   openGraph: {
     type: "website",

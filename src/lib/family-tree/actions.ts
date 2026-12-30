@@ -8,7 +8,7 @@ import prisma from "@/lib/prisma";
 import { isTransactionConflict } from "@/lib/prisma-errors";
 import { idSchema } from "@/lib/schemas";
 import { pickSlug, slugify } from "@/lib/slug";
-import { requireFamilyTreeEditor } from "./access";
+import { canEditFamilyTree } from "./access";
 import {
   assignParents,
   changesBetween,
@@ -25,7 +25,8 @@ import { loadChanges, loadPeople, toRow } from "./store";
 /**
  * `changed` is false when what was saved is what was already there. `unlikely`
  * means it can still be saved, by sending it again as confirmed. `stale` means
- * the form was opened with an older copy of them.
+ * the form was opened with an older copy of them, or that they have since been
+ * deleted. `signedOut` means whoever sent it can't edit the tree.
  */
 export type FamilyEditResult = { ok: true; changed: boolean } | Refusal;
 interface Refusal {
@@ -33,14 +34,22 @@ interface Refusal {
   message: string;
   unlikely?: boolean;
   stale?: boolean;
+  signedOut?: boolean;
 }
 
 const fail = (message: string): Refusal => ({ ok: false, message });
 const INVALID = "That didn't look right. Check the form and try again.";
 const GONE = "That person is no longer in the tree. Refresh the page.";
+const GONE_WHILE_OPEN =
+  "This person was deleted somewhere else after you opened this form. What you typed is still here: copy anything you want to keep, then load the latest.";
 const STALE =
   "This person was changed somewhere else after you opened this form. What you typed is still here: copy anything you want to keep, then load the latest.";
 const UNDO_STALE = "This changed since you opened the page. Refresh it and try again.";
+const SIGNED_OUT: Refusal = {
+  ok: false,
+  message: "You're no longer signed in as the owner. Sign in again in another tab, then come back and try again.",
+  signedOut: true,
+};
 const BUSY = "Something else was being saved at the same moment. Try again.";
 
 interface Edit {
@@ -105,7 +114,7 @@ async function commit(
       },
       { isolationLevel: "Serializable" },
     );
-    if (problem) return { ok: false, message: problem, unlikely, stale: problem === STALE };
+    if (problem) return { ok: false, message: problem, unlikely, stale: problem === STALE || problem === GONE_WHILE_OPEN };
   } catch (err) {
     if (isTransactionConflict(err)) return fail(BUSY);
     throw err;
@@ -134,7 +143,7 @@ const saveSchema = z.object({
 export async function savePerson(
   input: z.input<typeof saveSchema>,
 ): Promise<{ ok: true; changed: boolean; id: string } | Refusal> {
-  await requireFamilyTreeEditor();
+  if (!(await canEditFamilyTree())) return SIGNED_OUT;
   const parsed = saveSchema.safeParse(input);
   if (!parsed.success) return fail(INVALID);
   const { version, parentOf, values, confirmed } = parsed.data;
@@ -144,7 +153,7 @@ export async function savePerson(
     if (parsed.data.id) {
       const { id } = parsed.data;
       saved = id;
-      if (!people[id]) return GONE;
+      if (!people[id]) return GONE_WHILE_OPEN;
       if (versions[id] !== version) return STALE;
       const person = personFromForm(id, values, people);
       return { people: { ...people, [id]: person }, summary: `Edited ${person.name}` };
@@ -155,7 +164,7 @@ export async function savePerson(
     const next = { ...people, [id]: personFromForm(id, values, people) };
     if (parentOf) {
       const child = people[parentOf];
-      if (!child) return GONE;
+      if (!child) return GONE_WHILE_OPEN;
       if (child.father && child.mother) return `${child.name} already has two parents.`;
       const parents = assignParents(next, [child.father ?? child.mother ?? "", id]);
       next[parentOf] = { ...child, father: undefined, mother: undefined, ...parents };
@@ -166,7 +175,7 @@ export async function savePerson(
 }
 
 export async function deletePerson(id: string): Promise<FamilyEditResult> {
-  await requireFamilyTreeEditor();
+  if (!(await canEditFamilyTree())) return SIGNED_OUT;
   if (!idSchema.safeParse(id).success) return fail(INVALID);
 
   return commit((people) => {
@@ -178,7 +187,7 @@ export async function deletePerson(id: string): Promise<FamilyEditResult> {
 
 /** Puts everyone in one edit back as they were. The undo is itself an edit, so it can be undone. */
 export async function undoChange(id: string): Promise<FamilyEditResult> {
-  await requireFamilyTreeEditor();
+  if (!(await canEditFamilyTree())) return SIGNED_OUT;
   if (!idSchema.safeParse(id).success) return fail(INVALID);
 
   return commit(async (people, _versions, tx) => {

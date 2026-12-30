@@ -66,6 +66,78 @@ describe("FamilyTree", () => {
     expect(screen.getByText("4 gens")).toBeInTheDocument();
   });
 
+  it("goes one generation back from a card whose parents aren't drawn", () => {
+    const { container } = render(<FamilyTree tree={tree} />);
+    fireEvent.click(container.querySelector('[data-parents-of="richard-sr"]')!);
+    expect(screen.getByText("4 gens")).toBeInTheDocument();
+    expect(card(/^Robert Winston Hudson Sr/)).not.toBeNull();
+    expect(container.querySelector('[data-parents-of="richard-sr"]')).toBeNull();
+    expect(panel()).toBeNull();
+  });
+
+  it("does the same with the up arrow, and moves to a parent", () => {
+    render(<FamilyTree tree={tree} />);
+    const richard = card(/^Richard Wayne Hudson Sr.*up arrow for their parents/)!;
+    act(() => richard.focus());
+    fireEvent.keyDown(richard, { key: "ArrowUp" });
+    expect(screen.getByText("4 gens")).toBeInTheDocument();
+    expect(document.activeElement).toHaveAttribute("aria-level", "1");
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+    expect(document.activeElement).toHaveAttribute("aria-level", "2");
+  });
+
+  it("drags with the main button only, and swipes sideways", () => {
+    render(<FamilyTree tree={tree} />);
+    const chart = screen.getByRole("tree");
+    const place = () => {
+      const [, x, k] = chart.querySelector("g")!.getAttribute("transform")!.match(/\((.+?),.*scale\((.+?)\)/)!;
+      return { x: Number(x), k: Number(k) };
+    };
+    const start = place();
+    const drag = (button: number) => {
+      fireEvent.pointerDown(chart, { pointerId: 1, button, clientX: 0, clientY: 0 });
+      fireEvent.pointerMove(chart, { pointerId: 1, clientX: 30, clientY: 0 });
+      fireEvent.pointerUp(chart, { pointerId: 1, button });
+    };
+    drag(2);
+    expect(place()).toEqual(start);
+    drag(0);
+    expect(place()).toEqual({ x: start.x + 30, k: start.k });
+    fireEvent.wheel(chart, { deltaX: 40, deltaY: 5 });
+    expect(place()).toEqual({ x: start.x - 10, k: start.k });
+  });
+
+  it("names whoever is open in the page title", () => {
+    go("/family-tree?person=alice-moak");
+    render(<FamilyTree tree={tree} />);
+    expect(document.title).toBe("Alice Moak | Hudson Family Tree | The Hudson Family");
+    act(() => go("/family-tree"));
+    expect(document.title).toBe("Hudson Family Tree | The Hudson Family");
+  });
+
+  it("copies a link to whoever is open", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...window.navigator, clipboard: { writeText } });
+    go("/family-tree?person=alice-moak");
+    render(<FamilyTree tree={tree} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy a link to Alice Moak" }));
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    expect(writeText.mock.calls[0][0]).toMatch(/\?person=alice-moak$/);
+    vi.unstubAllGlobals();
+  });
+
+  it("finds a spouse, and lists people A to Z under both of their surnames", () => {
+    render(<FamilyTree tree={tree} />);
+    fireEvent.click(screen.getByRole("button", { name: "People" }));
+    const families = screen.getAllByRole("heading", { level: 2 }).map((h) => h.firstChild!.textContent!);
+    expect(families).toEqual([...families].sort((a, b) => a.localeCompare(b)));
+    expect(screen.getAllByRole("button", { name: /^John Leroy Hudson/ })).toHaveLength(2);
+    expect(screen.getByText("born John Gracie Wynne")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "jim johnson" } });
+    expect(screen.getByRole("button", { name: /^Alice Moak.*married Jim Johnson/ })).toBeInTheDocument();
+    expect(screen.getByText(/^1 person matching/)).toBeInTheDocument();
+  });
+
   it("closes the panel when Depth takes the person off the chart", () => {
     go("/family-tree?person=evan-luther");
     render(<FamilyTree tree={tree} />);
@@ -223,6 +295,23 @@ describe("FamilyTree, for the owner", () => {
     expect(refresh).not.toHaveBeenCalled();
     fireEvent.click(latest);
     expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the form open, with a way to sign in, when the sign-in has run out", async () => {
+    savePerson.mockResolvedValue({ ok: false, message: "No longer signed in.", signedOut: true });
+    await open();
+    const nickname = screen.getByLabelText("Nickname");
+    fireEvent.change(nickname, { target: { value: "Ev" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute("target", "_blank");
+    expect(nickname).toHaveValue("Ev");
+  });
+
+  it("fills in the other parent when there has only been one", async () => {
+    go("/family-tree?person=robert-winston");
+    render(<FamilyTree tree={tree} editor={editor} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add child" }));
+    expect(await screen.findByRole("button", { name: /^Other parent Nora/ })).toBeInTheDocument();
   });
 
   it("says who is chosen as a parent along with the label", async () => {

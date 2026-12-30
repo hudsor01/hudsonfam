@@ -8,12 +8,8 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
 }));
-const redirect = vi.fn((to: string) => {
-  throw new Error(`redirect ${to}`);
-});
-vi.mock("next/navigation", () => ({ redirect: (to: string) => redirect(to) }));
-const requireRole = vi.fn();
-vi.mock("@/lib/session", () => ({ requireRole: (roles: string[]) => requireRole(roles) }));
+const getActiveSession = vi.fn();
+vi.mock("@/lib/session", () => ({ getActiveSession: () => getActiveSession() }));
 vi.mock("@/lib/auth", () => ({ auth: {} }));
 
 import "../mocks/prisma";
@@ -36,8 +32,9 @@ import {
 import { matchesNames } from "@/lib/family-tree/names";
 import { PEOPLE } from "@/lib/family-tree/people";
 import { EMPTY_PERSON, personFormSchema } from "@/lib/family-tree/person-schema";
-import { fromRow, toRow } from "@/lib/family-tree/store";
-import { ROOT_ID } from "@/lib/family-tree/tree";
+import { isPrivateBirthday } from "@/lib/family-tree/dates";
+import { fromRow, getFamilyTree, toRow } from "@/lib/family-tree/store";
+import { ROOT_ID, partnersOf } from "@/lib/family-tree/tree";
 
 const problem = (next: People) => treeProblem(next, changesBetween(PEOPLE, next));
 const withPerson = (id: string, change: object): People => ({
@@ -96,8 +93,49 @@ describe("family tree rules", () => {
     expect(url("javascript:alert(1)")).toEqual(["sources.0.url"]);
     expect(url("https://www.spokeo.com/x")).toEqual(["sources.0.url"]);
     expect(issues({ sources: [{ label: "", url: "https://example.com", detail: "" }] })).toEqual(["sources.0.label"]);
-    expect(issues({ birth: "a while ago" })).toEqual(["birth"]);
     expect(issues({ living: true, death: "2001" })).toEqual(["death"]);
+  });
+
+  it("knows phone numbers and street addresses from years, names and record numbers", () => {
+    const refused = [
+      "2145550100", "+1 (214) 555-0100", "12145550100", "555-0100",
+      "1200 Main Street, Dallas TX 75201", "412 N. Oak Lane", "9 Elm St, Dallas", "77B Old Mill Road",
+    ];
+    for (const text of refused) expect(issues({ evidence: text }), text).toEqual(["evidence"]);
+    const kept = [
+      "1875-1964", "Certificate 8814520", "Find a Grave memorial 123456789", "pages 101-104",
+      "Married 15 June 1875 Mary Lane", "22 April 1910 St. Louis, Missouri", "In 1923 Dallas County Court",
+      "1940 Census, Gregg County, Texas",
+    ];
+    for (const text of kept) expect(issues({ evidence: text }), text).toEqual([]);
+  });
+
+  it("takes dates in any wording, but not ones that can't exist", () => {
+    const nextYear = new Date().getFullYear() + 1;
+    const refused = [
+      "a while ago", "12345", "9999", `about ${nextYear}`, "45 June 1931", "31 February 1931",
+      "June 31, 1931", "29 February 1900", "1931-13-01", "13/45/1931",
+    ];
+    for (const birth of refused) expect(issues({ birth }), birth).toEqual(["birth"]);
+    const kept = [
+      "about 1861, Missouri", "1860s", "before 26 November 1778", "September 1865", "June 7, 1931",
+      "7th of June 1931", "29 February 1700", "29 Feb 2000", "13/06/1931", "1931-06-07", "aged 45 about 1931",
+    ];
+    for (const birth of kept) expect(issues({ birth }), birth).toEqual([]);
+  });
+
+  it("warns about an exact birthday for anyone who may be living", () => {
+    expect(isPrivateBirthday("4 March 2015", "", false)).toBe(true);
+    expect(isPrivateBirthday("March 4, 2015", "", false)).toBe(true);
+    expect(isPrivateBirthday("4 March 1900", "", true)).toBe(true);
+    expect(isPrivateBirthday("March 2015", "", true)).toBe(false);
+    expect(isPrivateBirthday("4 March 1964", "2025", false)).toBe(false);
+    expect(isPrivateBirthday("4 March 1880", "", false)).toBe(false);
+  });
+
+  it("lists who someone had children with once each", () => {
+    expect(partnersOf(PEOPLE, "robert-winston").map((p) => p.id)).toEqual(["nora-odom"]);
+    expect(partnersOf(PEOPLE, "evan-luther")).toEqual([]);
   });
 });
 
@@ -193,7 +231,7 @@ describe("family tree actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("OWNER_EMAIL", "owner@test.com");
-    requireRole.mockResolvedValue(owner);
+    getActiveSession.mockResolvedValue(owner);
     passthroughTransaction();
     prismaMock.familyPerson.findMany.mockResolvedValue(
       Object.values(PEOPLE).map((p) => ({ ...toRow(p), id: p.id, createdAt: version, updatedAt: version })),
@@ -205,13 +243,13 @@ describe("family tree actions", () => {
     ["an unverified address", { ...owner.user, emailVerified: false }, "owner@test.com"],
     ["an admin with the address", { ...owner.user, role: "admin" }, "owner@test.com"],
     ["everyone when OWNER_EMAIL is unset", owner.user, ""],
+    ["someone whose sign-in ran out", null, "owner@test.com"],
   ])("turns away %s before touching the database", async (_who, user, setting) => {
     vi.stubEnv("OWNER_EMAIL", setting);
-    requireRole.mockResolvedValue({ user });
+    getActiveSession.mockResolvedValue(user && { user });
     for (const call of [add, () => deletePerson("evan-luther"), () => undoChange("c1")]) {
-      await expect(call()).rejects.toThrow("redirect /");
+      expect(await call()).toMatchObject({ ok: false, signedOut: true });
     }
-    expect(requireRole).toHaveBeenCalledWith(["owner"]);
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
@@ -221,6 +259,13 @@ describe("family tree actions", () => {
     expect(prismaMock.familyPerson.update.mock.calls[0][0].data).toMatchObject({ fatherId: "evan-luther" });
     expect(prismaMock.familyChange.create.mock.calls[0][0].data.summary).toBe("Added New Child");
     expect(updateTag).toHaveBeenCalledWith("family-tree");
+  });
+
+  it("leaves the Living mark out of what visitors are sent", async () => {
+    expect(Object.values(PEOPLE).some((p) => p.living)).toBe(true);
+    const { people } = await getFamilyTree();
+    expect(Object.keys(people)).toHaveLength(Object.keys(PEOPLE).length);
+    expect(Object.values(people).some((p) => "living" in p)).toBe(false);
   });
 
   it("asks about something unlikely, and saves it once confirmed", async () => {
@@ -238,6 +283,8 @@ describe("family tree actions", () => {
       savePerson({ id: evan.id, version: v, parentOf: null, values: { ...personToForm(evan), ...values }, confirmed: false });
     expect(await save("old", {})).toMatchObject({ ok: false, stale: true });
     expect(await save(version.toISOString(), { parentA: "" })).toMatchObject({ ok: false });
+    const gone = { id: "gone", version: "v", parentOf: null, values: personToForm(evan), confirmed: false };
+    expect(await savePerson(gone)).toMatchObject({ ok: false, stale: true });
     expect(await deletePerson("chris-luther")).toMatchObject({ ok: false });
     expect(await deletePerson(ROOT_ID)).toMatchObject({ ok: false });
     for (const write of ["create", "update", "delete"] as const) {

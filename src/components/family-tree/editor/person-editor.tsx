@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useRef, type RefObject } from "react";
 import { X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { personToForm } from "@/lib/family-tree/edit";
 import { EMPTY_PERSON } from "@/lib/family-tree/person-schema";
-import type { FamilyData } from "@/lib/family-tree/tree";
+import { partnersOf, type FamilyData } from "@/lib/family-tree/tree";
 import { PersonForm } from "./person-form";
 import { personOptions } from "./person-options";
 import type { LeaveGuard } from "./unsaved-changes";
@@ -45,6 +46,11 @@ export default function PersonEditor({
     (first ?? panelRef.current)?.focus({ preventScroll: true });
   }, [kind]);
 
+  // "Changes saved" from the last form would lie over this one's Save button.
+  useEffect(() => {
+    toast.dismiss();
+  }, []);
+
   const person = people[id];
   const title = {
     edit: `Edit ${person.name}`,
@@ -52,6 +58,13 @@ export default function PersonEditor({
     parent: `Add a parent of ${person.name}`,
   }[kind];
   const editing = kind === "edit";
+  // Filled in where there is no question who it is. It can still be changed.
+  const partners = kind === "child" ? partnersOf(people, id) : [];
+  const newPerson = {
+    ...EMPTY_PERSON,
+    parentA: kind === "child" ? id : "",
+    parentB: partners.length === 1 ? partners[0].id : "",
+  };
 
   return (
     <aside
@@ -75,7 +88,7 @@ export default function PersonEditor({
           id={editing ? id : null}
           version={editing ? versions[id] : null}
           parentOf={kind === "parent" ? id : undefined}
-          initial={editing ? personToForm(person) : { ...EMPTY_PERSON, parentA: kind === "child" ? id : "" }}
+          initial={editing ? personToForm(person) : newPerson}
           options={personOptions(people, editing ? id : undefined)}
           guardRef={guardRef}
           onCancel={onCancel}

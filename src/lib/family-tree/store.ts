@@ -76,6 +76,8 @@ export async function getFamilyTree(): Promise<FamilyData> {
   cacheLife("hours");
   const { people } = await loadPeople();
   if (!people[ROOT_ID]) throw new Error("The family tree has no data: apply the database migrations.");
+  // "Living" is a note for the owner, who is told it isn't public: leave it out.
+  for (const person of Object.values(people)) delete person.living;
   return { people, rootId: ROOT_ID };
 }
 

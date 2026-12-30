@@ -18,22 +18,23 @@
 
   /* Measured heights of the site header and footer in (public)/layout.tsx,
      subtracted so the chart fills the rest of the screen without scrolling.
+     In rem, as they grow with the reader's text size; the 1px is the border.
      Update these if the header or footer changes. */
-  --site-header: 73px;
-  --site-footer: 49px;
+  --site-header: calc(4.5rem + 1px);
+  --site-footer: calc(3rem + 1px);
 }
 
 /* The menu button makes the header taller. */
 @media (width < 48rem) {
   :root {
-    --site-header: 77px;
+    --site-header: calc(4.75rem + 1px);
   }
 }
 
 /* The footer stacks onto two lines. */
 @media (width < 40rem) {
   :root {
-    --site-footer: 69px;
+    --site-footer: calc(4.25rem + 1px);
   }
 }
 
@@ -64,6 +65,15 @@ svg[role="tree"] g[role="treeitem"]:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
   border-radius: 10px;
+}
+
+/* High contrast replaces the colours that set the chosen tab apart. */
+@media (forced-colors: active) {
+  .tree-tabs [aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 /* The chart is printed sideways, as it is far wider than it is tall. The class is

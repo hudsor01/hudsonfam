@@ -31,6 +31,7 @@ import { useReturnFocus } from "@/hooks/use-return-focus";
 import { ACTION_FALLBACK_MESSAGE } from "@/lib/action-result";
 import { savePerson } from "@/lib/family-tree/actions";
 import { personFormSchema, type PersonFormValues } from "@/lib/family-tree/person-schema";
+import { isPrivateBirthday } from "@/lib/family-tree/dates";
 import { fieldErrorMessage, useZodForm } from "@/lib/form-utils";
 import { ParentPicker, type PersonOption } from "./parent-picker";
 import { UnsavedChanges, type LeaveGuard } from "./unsaved-changes";
@@ -63,7 +64,7 @@ export function PersonForm({
   onSaved,
 }: PersonFormProps) {
   const router = useRouter();
-  const [refusal, setRefusal] = useState<{ message: string; stale?: boolean } | null>(null);
+  const [refusal, setRefusal] = useState<{ message: string; stale?: boolean; signedOut?: boolean } | null>(null);
   /** Something unlikely in what was typed, to confirm before it is saved. */
   const [doubt, setDoubt] = useState<string | null>(null);
   const confirmed = useRef(false);
@@ -98,7 +99,7 @@ export function PersonForm({
         form.reset();
         onSaved(result.id);
       } catch {
-        toast.error(ACTION_FALLBACK_MESSAGE);
+        setRefusal({ message: ACTION_FALLBACK_MESSAGE });
       }
     },
     // After the errors have rendered, move to the first one.
@@ -206,11 +207,11 @@ export function PersonForm({
       <Group title="Life">
         <div>
           {text("birth", "Born", "7 June 1931, or about 1984")}
-          <form.Subscribe selector={(s) => s.values.living && /\d{1,2} [A-Za-z]+ \d{4}/.test(s.values.birth)}>
+          <form.Subscribe selector={(s) => isPrivateBirthday(s.values.birth, s.values.death, s.values.living)}>
             {(exact) =>
               exact && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  This page is public. For someone living, the year alone is safer.
+                  This page is public. If they are living, the year alone is safer.
                 </p>
               )
             }
@@ -365,6 +366,11 @@ export function PersonForm({
           <Alert variant="destructive">
             <AlertDescription>
               {refusal.message}
+              {refusal.signedOut && (
+                <Button asChild variant="outline" size="sm" className="mt-2 text-foreground">
+                  <a href="/login" target="_blank">Sign in</a>
+                </Button>
+              )}
               {refusal.stale && (
                 <Button
                   type="button"

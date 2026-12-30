@@ -26,6 +26,14 @@ export function lifespan(p: Person): string {
   return "";
 }
 
+/** Everyone they had children with, who may or may not have been a spouse. */
+export function partnersOf(people: FamilyData["people"], id: string): Person[] {
+  const children = Object.values(people).filter((c) => c.father === id || c.mother === id);
+  return [...new Set(children.flatMap((c) => [c.father, c.mother]))]
+    .filter((x): x is string => Boolean(x) && x !== id && Boolean(people[x!]))
+    .map((x) => people[x]);
+}
+
 export function yearOf(s?: string): string | null {
   if (!s) return null;
   const m = s.match(/\d{4}/);
