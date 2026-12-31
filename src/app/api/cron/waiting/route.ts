@@ -7,7 +7,8 @@ import { UPLOAD_TIMEZONE } from "@/lib/upload-limits";
 
 /**
  * GET /api/cron/waiting: each morning (vercel.json), emails the owner if
- * something sent in from /share is waiting. At most one a day.
+ * anything is still waiting. At most one a day. The email about a new send goes
+ * out when it arrives (src/lib/owner-notice.ts).
  */
 export async function GET(request: NextRequest) {
   const answer = (body: object, status = 200) =>

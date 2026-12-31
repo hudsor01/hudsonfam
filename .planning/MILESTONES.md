@@ -1,5 +1,28 @@
 # Milestones (Shipped)
 
+## v8.0 — Family Stories
+
+**Shipped:** 2026-12-31
+**Phases:** 51-55 (5 phases, 5 plans)
+**Requirements:** 32/32
+**Tag:** `v8.0`
+**Archive:** [v8.0-ROADMAP.md](milestones/v8.0-ROADMAP.md) · [v8.0-REQUIREMENTS.md](milestones/v8.0-REQUIREMENTS.md) · [v8.0-MILESTONE-AUDIT.md](milestones/v8.0-MILESTONE-AUDIT.md)
+
+### Key Accomplishments
+
+- **In Memory:** the page shows all the photos the owner adds, with the portrait first, and the memories relatives share. It and the family tree link to each other.
+- **Photo stories:** a photo can say what it shows, when, where and who is in it. People link to their family tree entry, and the entry shows their photos.
+- **Sharing without an account:** anyone can send photos or a memory from `/share`. Nothing is public until the owner approves it, and junk is limited without an outside service.
+- **Relatives can be invited:** they get their own simple pages, and their photos wait for the owner's approval.
+- **Home page:** the newest photos and memories, with direct links to the family tree and the In Memory page.
+- **Easier to read and share:** link previews on every public page, darker small text, recipes that open by chapter on a phone, numbered recipe steps, and 19 photo descriptions reviewed by the owner.
+
+**Shipped through:** PRs #62-#69, 2026-12-30 to 2026-12-31.
+
+**Known deferred items at close:** what has not been tried on the live site is listed in the audit. 6 seeds are still marked dormant, and the open rows in STATE.md → Deferred Items carry over.
+
+---
+
 ## v7.0 — Security & Dependency Hardening
 
 **Shipped:** 2026-12-29

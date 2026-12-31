@@ -26,7 +26,7 @@ import { MENU_RAW_MAX } from '@/lib/menu-limits';
 import { ALT_CAPTION_MAX, ALT_COPY } from '@/lib/alt-text-config';
 import { FIELD_TOO_LONG_MESSAGE, INVITE_EMAIL_ERROR } from '@/lib/action-result';
 
-const NULL_FIELDS = { collectionId: null, published: null, title: null, caption: null, takenAt: null };
+const NULL_FIELDS = { collectionId: null, published: null, title: null, caption: null, takenAt: null, sendId: null };
 
 describe('zod under the security policy', () => {
   it('never probes for eval, which the policy blocks', () => {
@@ -69,6 +69,7 @@ describe('server primitives', () => {
     expect(uploadTextFieldsSchema.safeParse({ ...NULL_FIELDS, title: 'a'.repeat(256) }).success).toBe(false);
     expect(uploadTextFieldsSchema.safeParse({ ...NULL_FIELDS, published: 'yes' }).success).toBe(false);
     expect(uploadTextFieldsSchema.safeParse({ ...NULL_FIELDS, takenAt: 'a'.repeat(33) }).success).toBe(false);
+    expect(uploadTextFieldsSchema.safeParse({ ...NULL_FIELDS, sendId: 'not-a-uuid' }).success).toBe(false);
   });
 
   it('menuSlugsSchema', () => {

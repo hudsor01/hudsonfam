@@ -20,6 +20,9 @@ vi.mock('@/lib/images', () => ({
   deleteImageFiles: deleteImageFilesMock,
 }));
 
+const { tellOwner } = vi.hoisted(() => ({ tellOwner: vi.fn() }));
+vi.mock('@/lib/owner-notice', () => ({ tellOwner }));
+
 import '../mocks/prisma';
 import { prismaMock, passthroughTransaction } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';
@@ -206,6 +209,16 @@ describe('POST /api/photos upload authorization (AUTHZ-04, D-06/D-07)', () => {
     const res = await POST(request(undefined, asked));
     expect(res.status).toBe(201);
     expect(prismaMock.photo.create.mock.calls[0][0].data.published).toBe(published);
+    // The owner is told about everyone's photos but their own.
+    expect(tellOwner).toHaveBeenCalledTimes(role === 'owner' ? 0 : 1);
+  });
+
+  it('tells the owner nothing when the photo is not saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    getSessionMock.mockResolvedValue(session('member'));
+    prismaMock.photo.create.mockRejectedValue(new Error('db'));
+    expect((await POST(request())).status).toBe(500);
+    expect(tellOwner).not.toHaveBeenCalled();
   });
 
   it('returns 404 for an unknown collectionId', async () => {

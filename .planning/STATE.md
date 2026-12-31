@@ -2,42 +2,43 @@
 gsd_state_version: 1.0
 milestone: v8.0
 milestone_name: Family Stories
-status: executing
-last_updated: "2026-12-30T19:36:10.237Z"
-last_activity: 2026-12-30
+status: complete
+last_updated: "2026-12-31T21:00:00.000Z"
+last_activity: 2026-12-31
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 5
   completed_plans: 5
-  percent: 0
+  percent: 100
 ---
 
 # State
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-12-30)
+See: `.planning/PROJECT.md` (updated 2026-12-31)
 
 **Core value:** A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
-**Current focus:** v8.0 Family Stories
+**Current focus:** none; v8.0 is closed
 
 ## Current Position
 
-Phase: 55 (Inviting Relatives), last of 51-55
-Plan: 55-01 live
-Status: Phases 51 to 55 are live (#62 to #66). Left before the close-out: the owner's review of the 19 photo descriptions (FIX-03)
-Last activity: 2026-12-30 — Phase 55 live
+Phase: none (v8.0 closed, phases 51-55)
+Plan: none
+Status: v8.0 Family Stories shipped 2026-12-31
+Last activity: 2026-12-31 — v8.0 closed; the owner reviewed all 19 photo descriptions (FIX-03)
 
 ## What's Done
 
 - v5.0 shipped 2026-06-03 (tag `v5.0`) — 24/24 REQs, phases 32-36 complete
 - v6.0 Photo Management Overhaul shipped 2026-06-27: 12/12 REQs, phases 37-40
 - v7.0 Security & Dependency Hardening shipped 2026-12-29 (tag `v7.0`): 61/61 REQs, phases 41-50, PRs #27-#39 and #41-#46
+- v8.0 Family Stories shipped 2026-12-31 (tag `v8.0`): 32/32 REQs, phases 51-55, PRs #62-#69
 
 ## What's Next
 
-v8.0 Family Stories: roadmap approved by the owner 2026-12-30. Phases 51 to 55 are live. The milestone close-out follows the owner's review of the photo descriptions (FIX-03).
+No milestone is open. The first real invite and the first real share are still to be tried (see the v8.0 audit).
 
 ## Accumulated Context
 
@@ -76,6 +77,8 @@ v8.0 Family Stories: roadmap approved by the owner 2026-12-30. Phases 51 to 55 a
 | deps | Remove the `typescript@<6.1.0` override when typescript-eslint runs on TypeScript 7 (typescript-eslint issue 13496; owner-approved 2026-12-29). It makes bun.lock version 3; Vercel detects that and installs with its own Bun 1.4, so `vercel.json` needs no install setting | when typescript-eslint ships support |
 | deps | effect stays at 3.22.6 (owner, 2026-12-29): 4.x breaks @prisma/config 7.10.1 without a custom patch and fixes no known advisory; it arrives with Prisma 8 | with Prisma 8 |
 | deps | react-day-picker 10.0.3 held by the 48h minimum age on 2026-12-14T14:52:55Z (installed 10.0.2; would clear 2026-12-15T11:48:41Z) | RESOLVED 2026-12-14: landed ^10.0.3 (3ea9d08) via a one-time Safe-Chain minimum-age bypass the owner approved for react-day-picker@10.0.3 only ("yes", 2026-12-14T15:26:21Z); lockfile touched react-day-picker only, full gate green |
+| test | v8.0 not tried on the live site: invite and confirmation emails, a send from `/share` and its approval, the email about a send, the morning reminder, Google sign-up, a real iPhone, a screen reader | open; the first real invite covers most of it |
+| a11y | The "admin" role label in Dashboard > Members is 3.76:1 (shared `Badge` primary) | open; only shows when someone is an admin |
 
 ## Key Decisions (v6.0)
 
@@ -180,4 +183,4 @@ v8.0 Family Stories: roadmap approved by the owner 2026-12-30. Phases 51 to 55 a
 
 ## Operator Next Steps
 
-- Plan the first phase with /gsd-plan-phase 51
+- Start the next milestone with /gsd-new-milestone

@@ -10,6 +10,9 @@ vi.mock('@/lib/images', async (importOriginal) => ({
   deleteImageFiles,
 }));
 
+const { tellOwner } = vi.hoisted(() => ({ tellOwner: vi.fn() }));
+vi.mock('@/lib/owner-notice', () => ({ tellOwner }));
+
 import { passthroughTransaction, prismaMock } from '../mocks/prisma';
 import { POST as sendWords } from '@/app/api/share/route';
 import { POST as sendPhoto } from '@/app/api/share/photo/route';
@@ -73,6 +76,12 @@ describe('POST /api/share', () => {
       data: { id: ID, about: 'memorial', name: 'Ann', memory: 'He taught me to fish.', who: null, date: null, place: null },
     });
     expect(counted()).toEqual([`${SENDER}words`, 'share|all|words']);
+    expect(tellOwner.mock.calls).toEqual([[{ via: 'share', send: ID }]]);
+  });
+
+  it('tells the owner nothing yet when only photos are coming', async () => {
+    expect((await words({ memory: '' })).status).toBe(201);
+    expect(tellOwner).not.toHaveBeenCalled();
   });
 
   it('never lets the sender approve it', async () => {
@@ -146,6 +155,7 @@ describe('POST /api/share/photo', () => {
     expect(processImage).toHaveBeenCalledWith(expect.anything(), data.id, 'unassigned');
     expect(prismaMock.photo.create).not.toHaveBeenCalled();
     expect(counted().every((k) => !String(k).startsWith('upload|'))).toBe(true);
+    expect(tellOwner.mock.calls).toEqual([[{ via: 'share', send: ID }]]);
   });
 
   it('needs an open item, before any limit is counted', async () => {
@@ -188,5 +198,6 @@ describe('POST /api/share/photo', () => {
     arrange();
     expect((await photo()).status).toBe(status);
     expect(deleteImageFiles).toHaveBeenCalledWith(processImage.mock.calls[0][1], 'o');
+    expect(tellOwner).not.toHaveBeenCalled();
   });
 });

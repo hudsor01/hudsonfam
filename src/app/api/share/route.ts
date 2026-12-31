@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { prismaErrorCode } from "@/lib/prisma-errors";
 import { errorCode } from "@/lib/error-summary";
+import { tellOwner } from "@/lib/owner-notice";
 import { shareSchema } from "@/lib/shared-item";
 import { allowShare, SHARE_COPY, stillOpen } from "@/lib/shared-items";
 import { UPLOAD_COPY } from "@/lib/upload-constants";
@@ -62,5 +63,7 @@ export async function POST(request: NextRequest) {
     console.error("share: save failed", { code: errorCode(err) });
     return refuse(UPLOAD_COPY.server, 500);
   }
+  // With only photos, there is nothing to look at until the first one is saved.
+  if (data.memory) tellOwner({ via: "share", send: id });
   return NextResponse.json({ ok: true }, { status: 201 });
 }

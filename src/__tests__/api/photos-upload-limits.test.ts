@@ -19,6 +19,8 @@ vi.mock('@/lib/images', () => ({
   deleteImageFiles: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@/lib/owner-notice', () => ({ tellOwner: vi.fn() }));
+
 import '../mocks/prisma';
 import { prismaMock, passthroughTransaction } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';

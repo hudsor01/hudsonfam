@@ -73,6 +73,8 @@ export const uploadTextFieldsSchema = z.object({
   title: z.string().max(TEXT_LIMITS.title).nullable(),
   caption: z.string().max(TEXT_LIMITS.caption).nullable(),
   takenAt: z.string().max(32).nullable(),
+  // The same for every photo of one send, so the owner gets one email for it.
+  sendId: z.uuid().nullable(),
 });
 // Shape-only: elements are filtered by sanitizeMenuSlugs, never rejected here.
 export const menuSlugsSchema = z.array(z.unknown()).max(MENU_RAW_MAX);

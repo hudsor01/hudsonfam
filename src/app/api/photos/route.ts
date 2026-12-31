@@ -31,6 +31,7 @@ import { checkUploadLimits, recordUnusableUpload } from "@/lib/upload-limits";
 import { errorCode, errorSummary } from "@/lib/error-summary";
 import { uploadTextFieldsSchema } from "@/lib/schemas";
 import { NOT_DELETED } from "@/lib/soft-delete";
+import { tellOwner } from "@/lib/owner-notice";
 import { nextSortOrder } from "@/lib/sort-order";
 
 /**
@@ -69,6 +70,7 @@ export function resolvePublished(
  *   - title: photo title (optional)
  *   - caption: photo caption (optional)
  *   - takenAt: camera wall-clock time "YYYY-MM-DDTHH:mm:ss" (optional)
+ *   - sendId: the same uuid for every photo of one send (optional)
  *
  * Text field types and lengths are parsed (zod) right after the file check and
  * before the collection checks; a File or over-long value returns
@@ -142,6 +144,7 @@ export async function POST(request: NextRequest) {
     title: formData.get("title"),
     caption: formData.get("caption"),
     takenAt: formData.get("takenAt"),
+    sendId: formData.get("sendId"),
   });
   if (!fields.success) {
     return NextResponse.json(
@@ -155,6 +158,7 @@ export async function POST(request: NextRequest) {
     title,
     caption,
     takenAt: takenAtRaw,
+    sendId,
   } = fields.data;
 
   // Validate collectionId if provided. All checks run before the buffer read and
@@ -307,6 +311,10 @@ export async function POST(request: NextRequest) {
   // DATA-08: a route handler cannot use updateTag; expire: 0 means the next
   // public read refetches instead of serving the pre-upload entry.
   revalidateTag(PUBLIC_PHOTOS_TAG, { expire: 0 });
+
+  if (!canPublish(actor)) {
+    tellOwner({ via: "relative", send: `${actor.id}|${sendId ?? ""}`, from: session.user.name });
+  }
 
   return NextResponse.json(
     {
