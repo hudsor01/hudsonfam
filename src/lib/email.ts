@@ -32,20 +32,24 @@ export const RECIPIENT_CAP_WINDOW_MS = 3_600_000;
 const RESEND_URL = "https://api.resend.com/emails";
 const VERIFY_CALLBACK = "/verify/complete";
 
-/** Resend triple-brace variables do not HTML-escape, so escape here. */
-export function escapeUserName(name: string | null | undefined): string {
-  const cleaned = (name ?? "")
+const cleanUserName = (name: string | null | undefined): string =>
+  (name ?? "")
     .replace(/[\u0000-\u001f\u007f-\u009f]/g, "")
     .trim()
     .slice(0, 80)
     .trim();
-  if (!cleaned) return "there";
-  return cleaned
+
+const escapeHtml = (text: string): string =>
+  text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+
+/** Resend triple-brace variables do not HTML-escape, so escape here. */
+export function escapeUserName(name: string | null | undefined): string {
+  return escapeHtml(cleanUserName(name)) || "there";
 }
 
 /** D-24: never trust the caller's callbackURL. */
@@ -180,25 +184,51 @@ async function postEmail(
   };
 }
 
-/**
- * Tells the owner that shared items are waiting. `day` (YYYY-MM-DD) keeps it to
- * one a day. Nothing the senders wrote goes into the email.
- */
-export async function sendWaitingEmail(to: string, count: number, day: string): Promise<SendResult> {
+/** A plain email to the owner that links to the approval list. */
+async function emailOwner(to: string, subject: string, line: string, idempotencyKey: string): Promise<SendResult> {
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) return { ok: false, reason: "missing_key" };
   if (!z.email().safeParse(to).success) return { ok: false, reason: "invalid" };
   const url = `${SITE_URL}/dashboard/shared`;
-  const what = count === 1 ? "1 thing is" : `${count} things are`;
+  const text = `${line} Nothing appears on the site until you approve it.`;
   return postEmail(
     {
       to: [to],
-      subject: `${what} waiting for you on The Hudson Family`,
-      text: `${what} waiting for you to look at. Nothing appears on the site until you approve it.\n\n${url}`,
-      html: `<p>${what} waiting for you to look at. Nothing appears on the site until you approve it.</p><p><a href="${url}">See what was sent</a></p><p>${url}</p>`,
+      subject,
+      text: `${text}\n\n${url}`,
+      html: `<p>${escapeHtml(text)}</p><p><a href="${url}">See what was sent</a></p><p>${url}</p>`,
     },
     key,
+    idempotencyKey,
+  );
+}
+
+/**
+ * The morning reminder that things are still waiting. `day` (YYYY-MM-DD) keeps
+ * it to one a day.
+ */
+export function sendWaitingEmail(to: string, count: number, day: string): Promise<SendResult> {
+  const what = count === 1 ? "1 thing is" : `${count} things are`;
+  return emailOwner(
+    to,
+    `${what} waiting for you on The Hudson Family`,
+    `${what} waiting for you to look at.`,
     `waiting/${day}`,
+  );
+}
+
+/**
+ * Tells the owner that something was just sent in. `from` is the account name of
+ * a signed-in relative. Nothing typed on /share goes in: anyone can write there.
+ */
+export function sendNoticeEmail(to: string, send: string, from?: string | null): Promise<SendResult> {
+  const name = cleanUserName(from);
+  const what = name ? `${name} sent photos` : "Someone sent a photo or memory";
+  return emailOwner(
+    to,
+    `${what} to The Hudson Family`,
+    `${what} for you to look at.`,
+    `notice/${createHash("sha256").update(send).digest("hex").slice(0, 40)}`,
   );
 }
 

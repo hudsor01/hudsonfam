@@ -24,6 +24,8 @@ vi.mock('@/lib/window-counter', () => ({
   bumpWindowCounter: vi.fn(async () => 1),
 }));
 
+vi.mock('@/lib/owner-notice', () => ({ tellOwner: vi.fn() }));
+
 import '../mocks/prisma';
 import { prismaMock, passthroughTransaction } from '../mocks/prisma';
 import { POST } from '@/app/api/photos/route';

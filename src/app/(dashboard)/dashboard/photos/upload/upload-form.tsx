@@ -204,6 +204,7 @@ export function UploadForm({ collections = [], waits = false }: UploadFormProps)
     let failedCount = 0;
     let finished = 0;
     const doneIds: string[] = [];
+    const sendId = crypto.randomUUID();
 
     const finish = (entry: Picked, next: EntryState) => {
       patch(entry.id, next);
@@ -241,7 +242,8 @@ export function UploadForm({ collections = [], waits = false }: UploadFormProps)
         if (selectedCollection && selectedCollection !== "__none__") {
           body.append("collectionId", selectedCollection);
         }
-        if (!waits) body.append("published", "true");
+        if (waits) body.append("sendId", sendId);
+        else body.append("published", "true");
         body.append("title", photoTitle(entry.file.name));
         if (prepared.takenAt) body.append("takenAt", prepared.takenAt);
       } catch (err) {

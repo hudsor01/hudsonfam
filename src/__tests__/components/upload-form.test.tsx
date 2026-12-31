@@ -757,4 +757,26 @@ describe('UploadForm for a relative', () => {
     expect((fetchMock.mock.calls[0][1].body as FormData).has('published')).toBe(false);
     expect(screen.getByRole('link', { name: 'Next: say who is in it' })).toHaveAttribute('href', '/dashboard/photos');
   });
+
+  it('marks the photos of one send as one, and the next send as another', async () => {
+    let n = 0;
+    fetchMock.mockImplementation(async () => created(`p${++n}`));
+    render(<UploadForm waits />);
+    const pick = (...names: string[]) =>
+      fireEvent.change(screen.getByLabelText('Your photos'), { target: { files: names.map((name) => jpeg(name)) } });
+    const sendIds = () => fetchMock.mock.calls.map((c) => (c[1].body as FormData).get('sendId'));
+
+    pick('a.jpg', 'b.jpg');
+    fireEvent.click(screen.getByRole('button', { name: 'Send 2 photos' }));
+    await waitFor(() => expect(sendIds()).toHaveLength(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send photos' })).toBeInTheDocument());
+    pick('c.jpg');
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1 photo' }));
+    await waitFor(() => expect(sendIds()).toHaveLength(3));
+
+    const [first, second, third] = sendIds();
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
 });

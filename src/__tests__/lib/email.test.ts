@@ -13,6 +13,7 @@ import {
   sendAuthEmail,
   sendInviteEmail,
   sendTemplatedEmail,
+  sendNoticeEmail,
   sendWaitingEmail,
   withVerifyCallback,
 } from "@/lib/email";
@@ -92,6 +93,29 @@ describe("sendWaitingEmail", () => {
     vi.stubEnv("RESEND_API_KEY", "");
     expect(await sendWaitingEmail(ADDR, 1, "2026-12-30")).toEqual({ ok: false, reason: "missing_key" });
     expect(captured).toHaveLength(0);
+  });
+});
+
+describe("sendNoticeEmail", () => {
+  it("names a relative, links to the list, and repeats as the same email", async () => {
+    respondWith(ok);
+    await sendNoticeEmail(ADDR, "u1|s1", "Ann <b>\r\nBcc: x");
+    await sendNoticeEmail(ADDR, "u1|s1", "Ann");
+    await sendNoticeEmail(ADDR, "u1|s2", "Ann");
+    const { subject, text, html } = captured[0].body as Record<string, string>;
+    expect(subject).toBe("Ann <b>Bcc: x sent photos to The Hudson Family");
+    expect(text).toContain("/dashboard/shared");
+    expect(html).toContain("Ann &lt;b&gt;Bcc: x sent photos for you to look at.");
+    const keys = captured.map((c) => c.headers.get("idempotency-key"));
+    expect(keys[0]).toMatch(/^notice\/[0-9a-f]{40}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it("says someone when it came from the Share page", async () => {
+    respondWith(ok);
+    await sendNoticeEmail(ADDR, "item");
+    expect(captured[0].body).toMatchObject({ subject: "Someone sent a photo or memory to The Hudson Family" });
   });
 });
 

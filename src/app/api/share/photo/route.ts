@@ -4,6 +4,7 @@ import { z } from "zod";
 import { errorCode } from "@/lib/error-summary";
 import { sniffImageType } from "@/lib/image-sniff";
 import { deleteImageFiles, ImageDecodeError, processImage } from "@/lib/images";
+import { tellOwner } from "@/lib/owner-notice";
 import prisma from "@/lib/prisma";
 import { SHARED_PHOTOS_MAX } from "@/lib/shared-item";
 import { allowShare, SHARE_COPY, SHARED_STORE_MAX, stillOpen } from "@/lib/shared-items";
@@ -62,7 +63,10 @@ export async function POST(request: NextRequest) {
       });
       return null;
     });
-    if (!problem) return NextResponse.json({ ok: true }, { status: 201 });
+    if (!problem) {
+      tellOwner({ via: "share", send: itemId });
+      return NextResponse.json({ ok: true }, { status: 201 });
+    }
     await removeFiles(id, originalPath);
     return refuse(problem, 409);
   } catch (err) {
