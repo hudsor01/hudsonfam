@@ -1,7 +1,7 @@
 # thehudsonfam.com
 
 ## What This Is
-Custom family website. Next.js 16.5.3 App Router with Tailwind CSS v4.3.5, shadcn/ui, Prisma 7, Better Auth, on managed cloud (Vercel + Neon + Cloudflare R2). The family content hub — Grandma Hudson's digitized 1,000-recipe collection with a full UX layer (search, checkboxes, print, breadcrumbs, build-your-own-menu), plus Photos and an In Memory page — under a light-only theme (nav: Home · Recipes · Photos · In Memory). Photo alt text is drafted by a local alt-text worker and reviewed in the dashboard, and a daily hydration monitor watches production. **Blog and Family Updates were removed entirely in v5.0** (the site was consolidated to what it has real content for); the job-search pipeline was removed in v4.0; homelab monitoring is parked until the cluster returns.
+Custom family website. Next.js 16.5.3 App Router with Tailwind CSS v4.3.5, shadcn/ui, Prisma 7, Better Auth, on managed cloud (Vercel + Neon + Cloudflare R2). The family content hub — Grandma Hudson's digitized 1,000-recipe collection with a full UX layer (search, checkboxes, print, breadcrumbs, build-your-own-menu), plus Photos, an In Memory page, the Hudson Family Tree, and a Share page where anyone can send a photo or memory for the owner to approve — under a light-only theme. Photo alt text is drafted by a local alt-text worker and reviewed in the dashboard, and a daily hydration monitor watches production. **Blog and Family Updates were removed entirely in v5.0** (the site was consolidated to what it has real content for); the job-search pipeline was removed in v4.0; homelab monitoring is parked until the cluster returns.
 
 ## Core Value
 A single home for the Hudson family — content for everyone, and Grandma Hudson's recipes preserved and made readable for even the oldest relatives.
@@ -35,35 +35,25 @@ _(Pre-v4.0 the app deployed via GitHub Actions → GHCR → Flux → K3s behind 
 
 ## Current State
 
-**Shipped:** **v7.0 Security & Dependency Hardening, closed 2026-12-29 (tag `v7.0`).** 61/61 requirements across 10 phases (41-50), live in production. _(Prior: v6.0 Photo Management Overhaul, closed 2026-06-27.)_
+**Shipped:** **v8.0 Family Stories, closed 2026-12-31 (tag `v8.0`).** 32/32 requirements across 5 phases (51-55), live in production. _(Prior: v7.0 Security & Dependency Hardening, closed 2026-12-29.)_
 
-**Current milestone:** v8.0 Family Stories (below).
+**Current milestone:** none. The next one starts with `/gsd-new-milestone`.
 **Re-platform context:** K3s homelab offline indefinitely (flood; equipment in storage). Data is safe but disconnected — recoverable later via FUTURE-01.
 
-## Current Milestone: v8.0 Family Stories
+## Last Milestone: v8.0 Family Stories (shipped 2026-12-31)
 
-**Goal:** Make it easy for relatives to add photos and memories, and make what is already here tell its story: who, when and where.
+- **In Memory:** the page shows all the photos the owner adds, with the portrait first, and the memories relatives share. It and the family tree link to each other.
+- **Photo stories:** a photo can say what it shows, when, where and who is in it. People link to their family tree entry, and the entry shows their photos.
+- **Sharing without an account:** anyone can send photos or a memory from `/share`. Nothing is public until the owner approves it, and junk is limited without an outside service.
+- **Relatives can be invited:** they get their own simple pages, and their photos wait for the owner's approval.
+- **Home page:** the newest photos and memories, with direct links to the family tree and the In Memory page.
+- **Easier to read and share:** link previews on every public page, darker small text, recipes that open by chapter on a phone, numbered recipe steps, and 19 photo descriptions reviewed by the owner.
 
-**Target features:**
-- The In Memory page shows all his photos and the memories relatives share
-- Photos show who, when and where, and link to the family tree
-- A "Share a photo or memory" button that needs no account; the owner approves everything first
-- Ready to invite about five relatives, whose uploads also wait for approval
-- A home page with the newest photos and memories, the tree and the In Memory page
-- The smaller fixes from the 2026-12-30 audit: link previews, photo descriptions, faint text, recipes on a phone
+Details: `.planning/milestones/v8.0-ROADMAP.md`.
 
-Requirements: `.planning/REQUIREMENTS.md` (32). Phases continue from 51.
+## Next Milestone Goals
 
-## Last Milestone: v7.0 Security & Dependency Hardening (shipped 2026-12-29)
-
-- **Access locked down:** invite-only signup enforced on the server, Better Auth admin endpoints blocked, Memorial and Featured owner-only, and bans or role changes end sessions at once.
-- **Uploads that work from a phone:** HEIC conversion and resize in the browser, file-type and size validation, rate limits, and atomic upload and delete.
-- **Safer responses:** security headers with a Report-Only CSP, private caching for unpublished photos, published-only public queries, and environment checks at startup.
-- **Account lifecycle:** email verification, password reset and emailed invites through Resend; owner promotion requires a verified email.
-- **Data integrity:** foreign keys and enums, a 30-day Trash with daily purge and R2 orphan sweep, and album locking verified on real Postgres.
-- **Quality gates:** lint, typecheck, tests, build and `bun audit` required on main, plus a daily production hydration check and reviewed AI alt text.
-
-Details: `.planning/milestones/v7.0-ROADMAP.md`.
+Not chosen yet. Let the first invites and shared photos show what relatives need before planning more.
 
 ### Validated (all milestones)
 - v1.0: Core site, auth, CRUD, homelab dashboard, K8s deployment, memorial
@@ -79,6 +69,7 @@ Details: `.planning/milestones/v7.0-ROADMAP.md`.
 - **v5.0 (2026-06-03):** Blog + Family Updates pruned end-to-end (routes, MDX, `BlogPost`/`FamilyUpdate` models + migration, dashboard CRUD, redirects, prune-guard test) · recipes-first homepage · R2 photo pipeline fixed (album-less auth-gate D-01 data fix + `R2_ENDPOINT` normalization) · navbar/footer rebuilt to surviving IA (Home, Recipes, Photos, Events, In Memory at the time; Events was removed later) with active-route + a11y · quality gate (lint 0, 233 tests, build 1036 pages). 24/24 REQs (PRUNE/HOME/PHOTO/NAV/FOOT/DASH/QUAL). Shipped + verified live.
 - **v6.0 (2026-06-27):** Photo Management Overhaul — `featured` surface collection drives a 3×3 homepage grid curated from a dashboard manager (live preview + drag + max-9 add-from-library); collections are the single organizing unit (album-exclusive membership, "All Photos" = uncollected); public /photos = collection cards + All Photos; no rendered filenames; no publish step (all uploads public). 3 starter collections seeded, "Moving to Dallas" removed (photos kept). 12/12 REQs (FEAT/COLL/PHOTOS/VIS) across phases 37–40. Shipped + verified live. _(Note: the Events feature and the theme switcher were also removed in standalone work between v5.0 and v6.0; nav is now Home · Recipes · Photos · In Memory, light-only.)_
 - **v7.0 (2026-12-29):** Security & Dependency Hardening: invite-only signup and role lockdown, upload pipeline, HTTP hardening, account email lifecycle, data integrity with Trash, required CI and audit gates, accessibility and AI alt text. 61/61 REQs (AUTHZ/SEC/DEPS/UPL/ACCT/DATA/QUAL) across phases 41-50. Shipped + verified live.
+- **v8.0 (2026-12-31):** Family Stories: In Memory gallery and memories, photo details linked to the family tree, sharing without an account, owner approval, relatives' pages, new home page, and the audit fixes. 32/32 REQs (MEM/STORY/SHARE/REVIEW/INVITE/HOME/FIX) across phases 51-55. Live in production.
 
 ## Backlog
 
@@ -99,7 +90,7 @@ Details: `.planning/milestones/v7.0-ROADMAP.md`.
 - TanStack Table for admin data tables
 - Never remove unused shadcn components — integrate instead
 - All colors via globals.css @theme tokens — zero hardcoded Tailwind colors
-- Single PR branch per milestone, merge only when complete
+- One pull request per phase, live as soon as it is ready (since v7.0; before that, one branch per milestone)
 - **(v4.0)** Host on Vercel; Postgres on Neon; images on Cloudflare R2 — all free tier, no self-hosted dependency
 - **(v4.0)** Sessions via better-auth on Postgres — Redis dropped entirely
 - **(v4.0)** Job-search pipeline removed; homelab monitoring parked until cluster returns
@@ -139,4 +130,4 @@ This document evolves at phase transitions and milestone boundaries.
 3. Audit Out of Scope — reasons still valid?
 4. Update Context with current state
 
-Last updated: 2026-12-30, milestone v8.0 started
+Last updated: 2026-12-31, milestone v8.0 closed

@@ -70,6 +70,36 @@
 
 ---
 
+## Milestone: v8.0 — Family Stories
+
+**Shipped:** 2026-12-31
+**Phases:** 5 (51-55) | **Plans:** 5
+
+### What Was Built
+- **In Memory:** the page shows all the photos the owner adds, with the portrait first, and the memories relatives share. It and the family tree link to each other.
+- **Photo stories:** a photo can say what it shows, when, where and who is in it. People link to their family tree entry, and the entry shows their photos.
+- **Sharing without an account:** anyone can send photos or a memory from `/share`. Nothing is public until the owner approves it, and junk is limited without an outside service.
+- **Relatives can be invited:** they get their own simple pages, and their photos wait for the owner's approval.
+- **Home page:** the newest photos and memories, with direct links to the family tree and the In Memory page.
+- **Easier to read and share:** link previews on every public page, darker small text, recipes that open by chapter on a phone, numbered recipe steps, and 19 photo descriptions reviewed by the owner.
+
+### What Worked
+- One plan and one pull request per phase, each live before the next one started.
+- Walking each path in a browser on a local copy, at phone size. It found what tests missed: a pop-up over the next button, a page wider than the screen, lost keyboard focus.
+- Asking for a separate go before each production database change.
+
+### What Was Inefficient
+- The photo crop in #66 cut faces off an album cover, because it was only checked on test photos. #67 fixed it after checking all 18 live photos.
+- Small contrast problems came out one at a time over #67, #68 and #69. One search for every use of the faint label would have found them together.
+- `ws` needed two security updates in two days.
+
+### Key Lessons
+1. Check a change to how photos look against the real photos before it goes live.
+2. When one use of a shared style fails a check, look at all of its uses in the same pull request.
+3. Look at the scheduled results on main before starting work (again: the audit had failed that morning).
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -79,6 +109,7 @@
 | v4.0 | — | 3 (29-31) | Cloud re-platform; GSD milestone tooling |
 | v5.0 | 1 | 5 (32-36) | Per-phase code-review→fix gate; live-prod verification gap surfaced |
 | v7.0 | — | 10 (41-50) | One PR or more per phase; required CI, build and audit checks |
+| v8.0 | — | 5 (51-55) | One plan and one PR per phase, walked in a browser on a local copy |
 
 ### Cumulative Quality
 
@@ -87,6 +118,7 @@
 | v4.0 | 245 | green | aged-pinned only |
 | v5.0 | 233 | 1036 pages, exit 0 | 0 new packages |
 | v7.0 | 2343 | green | see v7.0-ROADMAP.md |
+| v8.0 | 2681 | green | 0 new packages |
 
 *(v5.0 test count is lower than v4.0 because pruning Blog/Family removed their test suites.)*
 
