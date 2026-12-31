@@ -112,6 +112,7 @@ Not chosen yet. Let the first invites and shared photos show what relatives need
 - **(v7.0, Phase 45)** No `.env.example`. This is a private family project, not open source, so no env template is kept. The env var names are documented in the CLAUDE.md "Environment Variables" section, and values live only in `.env.local` and Vercel. New env vars (e.g. `RESEND_API_KEY`) are added to CLAUDE.md and `src/lib/env.ts`, never to a template file.
 - **(v7.0, close)** Stay on Prisma 7 for now (2026-12-29): Prisma 8 needs a full data-layer rewrite, and 8.0.1 fails `bun audit` through `tar` 7.5.24. Prisma 7 is maintained until 2028-06-22. Until a stable 7.x ships a patched `mysql2`, an owner-approved override pins it to 3.27.0
 - **(v8.0)** Anything sent in by someone other than the owner waits for the owner's approval before it is public
+- **(v8.0)** The owner is emailed when something is sent, once per send (2026-12-31). At most 20 a day from `/share` and 20 from relatives, so junk can't use up the email allowance that invites and password resets share; the morning reminder covers the rest
 - **(v8.0)** Faint gold and grey text is darkened to 4.5:1. This changes the Phase 49 D-13 decision for that text only; button and link colours stay
 
 ## Evolution

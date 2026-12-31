@@ -77,7 +77,7 @@ No milestone is open. The first real invite and the first real share are still t
 | deps | Remove the `typescript@<6.1.0` override when typescript-eslint runs on TypeScript 7 (typescript-eslint issue 13496; owner-approved 2026-12-29). It makes bun.lock version 3; Vercel detects that and installs with its own Bun 1.4, so `vercel.json` needs no install setting | when typescript-eslint ships support |
 | deps | effect stays at 3.22.6 (owner, 2026-12-29): 4.x breaks @prisma/config 7.10.1 without a custom patch and fixes no known advisory; it arrives with Prisma 8 | with Prisma 8 |
 | deps | react-day-picker 10.0.3 held by the 48h minimum age on 2026-12-14T14:52:55Z (installed 10.0.2; would clear 2026-12-15T11:48:41Z) | RESOLVED 2026-12-14: landed ^10.0.3 (3ea9d08) via a one-time Safe-Chain minimum-age bypass the owner approved for react-day-picker@10.0.3 only ("yes", 2026-12-14T15:26:21Z); lockfile touched react-day-picker only, full gate green |
-| test | v8.0 not tried on the live site: invite and confirmation emails, a send from `/share` and its approval, the morning email, Google sign-up, a real iPhone, a screen reader | open; the first real invite covers most of it |
+| test | v8.0 not tried on the live site: invite and confirmation emails, a send from `/share` and its approval, the email about a send, the morning reminder, Google sign-up, a real iPhone, a screen reader | open; the first real invite covers most of it |
 | a11y | The "admin" role label in Dashboard > Members is 3.76:1 (shared `Badge` primary) | open; only shows when someone is an admin |
 
 ## Key Decisions (v6.0)

@@ -118,7 +118,7 @@
 | v4.0 | 245 | green | aged-pinned only |
 | v5.0 | 233 | 1036 pages, exit 0 | 0 new packages |
 | v7.0 | 2343 | green | see v7.0-ROADMAP.md |
-| v8.0 | 2681 | green | 0 new packages |
+| v8.0 | 2690 | green | 0 new packages |
 
 *(v5.0 test count is lower than v4.0 because pruning Blog/Family removed their test suites.)*
 
