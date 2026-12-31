@@ -129,7 +129,7 @@ export default async function RecipePage({ params }: PageProps) {
       {/* Recipe header */}
       <header className="mb-8">
         <div className="flex items-center gap-3 mb-3">
-          <Badge variant="primary">{category}</Badge>
+          <Badge variant="primary" className="text-foreground">{category}</Badge>
         </div>
         <h1 className="text-3xl sm:text-4xl font-serif text-foreground font-normal mb-3 text-balance">
           {title}
